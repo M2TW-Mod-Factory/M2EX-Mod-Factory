@@ -461,7 +461,7 @@ let THUMB_QUEUE = Promise.resolve();
 function _ensureThumbGL() {
   if (THUMB_GL.gl) return THUMB_GL;
   const cvs = document.createElement("canvas"); cvs.width = 96; cvs.height = 96;
-  const gl = cvs.getContext("webgl", { preserveDrawingBuffer: true }) || cvs.getContext("experimental-webgl", { preserveDrawingBuffer: true });
+  const gl = _getWebGL(cvs, false);
   if (!gl) return null;
   const vs = `attribute vec3 aPos,aNorm; uniform mat4 uMVP; varying vec3 vN; void main(){ vN=aNorm; gl_Position=uMVP*vec4(aPos,1.0); }`;
   const fs = `precision mediump float; varying vec3 vN; void main(){ float d=abs(dot(normalize(vN),normalize(vec3(0.5,0.8,0.6)))); gl_FragColor=vec4(vec3(0.45+0.45*d, 0.48+0.42*d, 0.54+0.35*d), 1.0); }`;
@@ -679,13 +679,39 @@ async function sendToDoll(uid) {
   document.getElementById("composeLog").textContent = `已載入基底：${uid} (${m3.mesh_rel_path})${m3.mount_name ? " ＋坐騎：" + m3.mount_name : ""}`;
 }
 
+let _GL_FAIL_REASON = "";
+function _getWebGL(cvs, wantAA) {
+  const attempts = [
+    { antialias: !!wantAA, preserveDrawingBuffer: true },
+    { preserveDrawingBuffer: true },
+    { antialias: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: false, powerPreference: "default" },
+    {},
+  ];
+  cvs.addEventListener("webglcontextcreationerror", ev => { _GL_FAIL_REASON = ev.statusMessage || _GL_FAIL_REASON; }, { once: false });
+  for (const attrs of attempts) {
+    for (const kind of ["webgl", "experimental-webgl"]) {
+      try {
+        const g = cvs.getContext(kind, attrs);
+        if (g) return g;
+      } catch (e) { _GL_FAIL_REASON = String(e); }
+    }
+  }
+  return null;
+}
+
+function _webglHelpText() {
+  return "⚠️ 瀏覽器 WebGL 未啟用" + (_GL_FAIL_REASON ? `（${_GL_FAIL_REASON}）` : "") +
+    "。請在瀏覽器設定開啟「使用硬體加速」，或以 `--ignore-gpu-blocklist --enable-unsafe-swiftshader` 啟動 Chrome/Brave（Brave 請關閉該網站 Shields 的「封鎖指紋辨識」），然後重新整理。";
+}
+
 function initGL() {
   if (M3D.gl) return;
   const cvs = document.getElementById("glCanvas");
-  const gl = cvs.getContext("webgl", { antialias: true, preserveDrawingBuffer: true }) || cvs.getContext("experimental-webgl", { antialias: true, preserveDrawingBuffer: true });
+  if (cvs._has2d) { const fresh = cvs.cloneNode(false); cvs.parentNode.replaceChild(fresh, cvs); fresh.id = "glCanvas"; return initGL(); }
+  const gl = _getWebGL(cvs, true);
   if (!gl) {
     const st = document.getElementById("glStatus");
-    if (st) st.textContent = "⚠️ 此瀏覽器環境未啟用 WebGL（已顯示 2D 線框預覽）";
+    if (st) st.textContent = _webglHelpText();
     return;
   }
   M3D.gl = gl;
@@ -992,7 +1018,7 @@ function loadGeomIntoGL(geom, rig, roles, uvLayout) {
   document.getElementById("rigBadge").textContent = `${rig?.rig_family || "?"} (max_bone=${rig?.max_bone ?? "?"})`;
   if (!gl) {
     _draw2DFallback(document.getElementById("glCanvas"), geom, roles);
-    document.getElementById("glStatus").textContent = `✅ ${geom.vertex_count} 頂點 (2D 線框預覽 · WebGL 未啟用)`;
+    document.getElementById("glStatus").textContent = `✅ ${geom.vertex_count} 頂點 (2D 線框預覽) · ${_webglHelpText()}`;
     renderPartsBar();
     return;
   }
@@ -1007,6 +1033,7 @@ function _draw2DFallback(cvs, geom, roles) {
   if (!cvs || !geom?.positions?.length) return;
   const ctx = cvs.getContext("2d");
   if (!ctx) return;
+  cvs._has2d = true;
   const w = cvs.width || 640, h = cvs.height || 460;
   ctx.fillStyle = "#080a0f";
   ctx.fillRect(0, 0, w, h);
