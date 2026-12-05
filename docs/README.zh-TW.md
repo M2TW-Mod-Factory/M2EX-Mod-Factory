@@ -11,23 +11,30 @@
 | 文件 | 定位 | 核心內容 |
 | :--- | :--- | :--- |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | **系統架構規範（最高約束）** | Microkernel 邊界、`packages/m2tw-*` / `orchestrator/` / `shells/` 目錄、資料契約、AI 開發護欄 |
-| [M2EX_MODULAR_FEATURES.zh-TW.md](M2EX_MODULAR_FEATURES.zh-TW.md) | **M2EX 模組化輸出與 DB/Docker** | `m2ex_modules.py`、原生上下馬、獨立 `.db` Volume 與 Docker 中央/唯讀模式 |
+| [guides/M2EX_MODULAR_FEATURES.zh-TW.md](guides/M2EX_MODULAR_FEATURES.zh-TW.md) | **M2EX 模組化輸出與 DB/Docker** | `m2ex_modules.py`、原生上下馬、獨立 `.db` Volume 與 Docker 中央/唯讀模式 |
 | [../CONTRIBUTING.zh-TW.md](../CONTRIBUTING.zh-TW.md) | **貢獻指南** | 環境建置、測試指令與新增 M2EX 官方特性／Lint 規則流程 |
 | [../COPYRIGHT_AND_ASSETS.zh-TW.md](../COPYRIGHT_AND_ASSETS.zh-TW.md) | **版權與素材立場聲明** | Apache 2.0 授權、零第三方資產聲明與隔離保護機制 |
-| [BACKLOG.md](BACKLOG.md) | **待辦清單** | 已完成基建清單與執行項目 |
-| [PLAIN_GUIDE.md](PLAIN_GUIDE.md) | **白話版總覽指南** | 非技術用語的目標與能力總覽 |
-| [HANDOFF_FOR_GEMINI_WEB.md](HANDOFF_FOR_GEMINI_WEB.md) | **現況交接總覽** | 資料庫規模與模組整合摘要 |
+| [planning/BACKLOG.zh-TW.md](planning/BACKLOG.zh-TW.md) | **待辦清單** | 已完成基建清單與執行項目 |
+| [guides/PLAIN_GUIDE.zh-TW.md](guides/PLAIN_GUIDE.zh-TW.md) | **白話版總覽指南** | 非技術用語的目標與能力總覽 |
+| [planning/HANDOFF_FOR_GEMINI_WEB.md](planning/HANDOFF_FOR_GEMINI_WEB.md) | **現況交接總覽** | 資料庫規模與模組整合摘要 |
 
 ---
 
 ## 二、核心規格書（`01` – `06`）
 
-- [01_SHARED_CORE_AND_DATA_MODEL.md](01_SHARED_CORE_AND_DATA_MODEL.md)
-- [02_ASSET_COMPOSER_SPEC.md](02_ASSET_COMPOSER_SPEC.md)
-- [03_MOD_GENERATOR_AND_OPS_SPEC.md](03_MOD_GENERATOR_AND_OPS_SPEC.md)
-- [04_M2EX_RUNTIME_AND_LIMITATIONS.md](04_M2EX_RUNTIME_AND_LIMITATIONS.md)
-- [05_GAME_MECHANICS_SPEC.md](05_GAME_MECHANICS_SPEC.md)
-- [06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md](06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md)
+- [specs/01_SHARED_CORE_AND_DATA_MODEL.md](specs/01_SHARED_CORE_AND_DATA_MODEL.md)
+- [specs/02_ASSET_COMPOSER_SPEC.md](specs/02_ASSET_COMPOSER_SPEC.md)
+- [specs/03_MOD_GENERATOR_AND_OPS_SPEC.md](specs/03_MOD_GENERATOR_AND_OPS_SPEC.md)
+- [specs/04_M2EX_RUNTIME_AND_LIMITATIONS.md](specs/04_M2EX_RUNTIME_AND_LIMITATIONS.md)
+- [specs/05_GAME_MECHANICS_SPEC.md](specs/05_GAME_MECHANICS_SPEC.md)
+- [specs/06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md](specs/06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md)
+
+---
+
+## 三、架構稽核與開發規劃
+
+- **架構稽核（`docs/architecture/`）**：[`ARCHITECTURE_CONVERGENCE.md`](architecture/ARCHITECTURE_CONVERGENCE.md)、[`ATOMICITY_AUDIT.md`](architecture/ATOMICITY_AUDIT.md)、[`SPEC_DRIFT_REPORT.md`](architecture/SPEC_DRIFT_REPORT.md)、[`PROJECT_ROADMAP_BLUEPRINT.md`](architecture/PROJECT_ROADMAP_BLUEPRINT.md)
+- **開發規劃（`docs/planning/`）**：[`BACKLOG.zh-TW.md`](planning/BACKLOG.zh-TW.md)、[`DEV_DIARY.md`](planning/DEV_DIARY.md)、[`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
 
 ---
 

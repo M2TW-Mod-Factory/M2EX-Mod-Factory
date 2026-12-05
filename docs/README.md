@@ -11,12 +11,12 @@
 | Document | Role | Summary |
 | :--- | :--- | :--- |
 | [../ARCHITECTURE.md](../ARCHITECTURE.md) | **System Architecture** | Microkernel boundaries (`packages/m2tw-*`, `orchestrator/`, `shells/`), contracts, and AI guardrails |
-| [M2EX_MODULAR_FEATURES.md](M2EX_MODULAR_FEATURES.md) | **M2EX Modules, DB & Docker** | `m2ex_modules.py`, native dismount, independent `.db` volume, and Docker Central / Showcase modes |
+| [guides/M2EX_MODULAR_FEATURES.md](guides/M2EX_MODULAR_FEATURES.md) | **M2EX Modules, DB & Docker** | `m2ex_modules.py`, native dismount, independent `.db` volume, and Docker Central / Showcase modes |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | **Contributing Guide** | Dev setup, test suite, and how to add new official M2EX features & lint rules |
 | [../COPYRIGHT_AND_ASSETS.md](../COPYRIGHT_AND_ASSETS.md) | **Copyright & Asset Policy** | Apache 2.0 code license, zero third-party assets policy, and isolation mechanisms |
-| [BACKLOG.md](BACKLOG.md) | **Backlog** | Completed milestones & roadmap |
-| [PLAIN_GUIDE.md](PLAIN_GUIDE.md) | **Plain-Language Guide** | Non-jargon overview of goals and capabilities |
-| [HANDOFF_FOR_GEMINI_WEB.md](HANDOFF_FOR_GEMINI_WEB.md) | **Handoff Summary** | Database scale, module inventory, and studio integration summary |
+| [planning/BACKLOG.md](planning/BACKLOG.md) | **Backlog** | Completed milestones & roadmap |
+| [guides/PLAIN_GUIDE.md](guides/PLAIN_GUIDE.md) | **Plain-Language Guide** | Non-jargon overview of goals and capabilities |
+| [planning/HANDOFF_FOR_GEMINI_WEB.md](planning/HANDOFF_FOR_GEMINI_WEB.md) | **Handoff Summary** | Database scale, module inventory, and studio integration summary |
 
 ---
 
@@ -24,12 +24,19 @@
 
 | Document | Scope |
 | :--- | :--- |
-| [01_SHARED_CORE_AND_DATA_MODEL.md](01_SHARED_CORE_AND_DATA_MODEL.md) | Shared core, CAS ingestion, SQLite/JSON/CUE data model |
-| [02_ASSET_COMPOSER_SPEC.md](02_ASSET_COMPOSER_SPEC.md) | Asset Composer, `.mesh`/`.cas`/`.texture`, Paperdoll WebGL 3D & animations |
-| [03_MOD_GENERATOR_AND_OPS_SPEC.md](03_MOD_GENERATOR_AND_OPS_SPEC.md) | Layered Mod Builder, `reconstruct`, `convert-m2ex`, `validate`/`lint`, UTF-16LE |
-| [04_M2EX_RUNTIME_AND_LIMITATIONS.md](04_M2EX_RUNTIME_AND_LIMITATIONS.md) | M2EX x64 runtime capabilities, limits, and Quirrel 4.41 sandbox |
-| [05_GAME_MECHANICS_SPEC.md](05_GAME_MECHANICS_SPEC.md) | Campaign logistics, diplomacy, recruitment & `.nut` AI mechanics |
-| [06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md](06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md) | Historical blueprints and reference Mod compatibility |
+| [specs/01_SHARED_CORE_AND_DATA_MODEL.md](specs/01_SHARED_CORE_AND_DATA_MODEL.md) | Shared core, CAS ingestion, SQLite/JSON/CUE data model |
+| [specs/02_ASSET_COMPOSER_SPEC.md](specs/02_ASSET_COMPOSER_SPEC.md) | Asset Composer, `.mesh`/`.cas`/`.texture`, Paperdoll WebGL 3D & animations |
+| [specs/03_MOD_GENERATOR_AND_OPS_SPEC.md](specs/03_MOD_GENERATOR_AND_OPS_SPEC.md) | Layered Mod Builder, `reconstruct`, `convert-m2ex`, `validate`/`lint`, UTF-16LE |
+| [specs/04_M2EX_RUNTIME_AND_LIMITATIONS.md](specs/04_M2EX_RUNTIME_AND_LIMITATIONS.md) | M2EX x64 runtime capabilities, limits, and Quirrel 4.41 sandbox |
+| [specs/05_GAME_MECHANICS_SPEC.md](specs/05_GAME_MECHANICS_SPEC.md) | Campaign logistics, diplomacy, recruitment & `.nut` AI mechanics |
+| [specs/06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md](specs/06_HISTORICAL_BLUEPRINTS_AND_SOURCES.md) | Historical blueprints and reference Mod compatibility |
+
+---
+
+## 3. Architecture Audits & Planning
+
+- **Architecture Audits (`docs/architecture/`)**: [`ARCHITECTURE_CONVERGENCE.md`](architecture/ARCHITECTURE_CONVERGENCE.md), [`ATOMICITY_AUDIT.md`](architecture/ATOMICITY_AUDIT.md), [`SPEC_DRIFT_REPORT.md`](architecture/SPEC_DRIFT_REPORT.md), [`PROJECT_ROADMAP_BLUEPRINT.md`](architecture/PROJECT_ROADMAP_BLUEPRINT.md)
+- **Planning & Logs (`docs/planning/`)**: [`BACKLOG.md`](planning/BACKLOG.md), [`DEV_DIARY.md`](planning/DEV_DIARY.md), [`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
 
 ---
 

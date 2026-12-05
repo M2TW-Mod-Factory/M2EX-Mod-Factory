@@ -1,0 +1,94 @@
+{
+  "timestamp": "2026-12-05T13:23:45.402674+00:00",
+  "os": "Linux 7.3.5-arch1-1 (x86_64)",
+  "python": "3.14.10",
+  "total": 16,
+  "passed": 16,
+  "skipped": 0,
+  "failed": 0,
+  "errors": 0,
+  "elapsed_sec": 0.419,
+  "ok": true,
+  "cases": [
+    {
+      "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_case_insensitive_path_and_unit_card_isolation",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_factory_config_relative_paths_resolve_against_config_dir",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_utf16le_crlf_and_runtime_db_mesh_tags",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_indexer_db_and_parsers.TestIndexerDBAndParsers.test_db_schema_and_asset_classification",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_indexer_db_and_parsers.TestIndexerDBAndParsers.test_ingest_and_bit_for_bit_reconstruct",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_indexer_db_and_parsers.TestIndexerDBAndParsers.test_m2tw_script_parser_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_linter_and_orchestrator.TestLinterAndOrchestrator.test_install_unit_cards_checks_unit_cards_and_media_objects",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_linter_and_orchestrator.TestLinterAndOrchestrator.test_linter_detects_bad_utf16_and_passes_clean_mod",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_linter_and_orchestrator.TestLinterAndOrchestrator.test_logistics_and_mongol_simulators",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_emblem_uv_overlap_detection",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_modeldb_roundtrip_and_length_prefix",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_studio_tga_unit_card_and_eligibility",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_web_api_and_deployment.TestWebAPIAndDeployment.test_cli_build_parser_succeeds_on_python314",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_web_api_and_deployment.TestWebAPIAndDeployment.test_demo_mode_allows_asset_free_recipe_zip_and_blocks_mutations",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_web_api_and_deployment.TestWebAPIAndDeployment.test_docker_and_ui_files_exist",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_web_api_and_deployment.TestWebAPIAndDeployment.test_voice_api_and_tts_command",
+      "status": "PASS",
+      "detail": ""
+    }
+  ]
+}

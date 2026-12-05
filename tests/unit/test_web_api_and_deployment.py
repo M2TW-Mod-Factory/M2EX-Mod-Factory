@@ -1,0 +1,76 @@
+"""Tests for CLI, FastAPI Web Studio, Voice API, and Docker deployment artifacts."""
+
+from __future__ import annotations
+
+import io
+import os
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from m2tw_core.config import FactoryConfig
+from m2tw_studio.campaign_service import seed_campaign_workspace
+from m2tw_studio.voice_studio import build_tts_command
+from shells.cli.main import build_parser
+from shells.web.api import create_app
+from shells.web.campaign_api import api_campaign_export_recipe_zip
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class TestWebAPIAndDeployment(unittest.TestCase):
+    def test_cli_build_parser_succeeds_on_python314(self) -> None:
+        parser = build_parser()
+        args = parser.parse_args(["doctor", "--strict"])
+        self.assertEqual(args.command, "doctor")
+        self.assertTrue(args.strict)
+
+    def test_demo_mode_allows_asset_free_recipe_zip_and_blocks_mutations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = FactoryConfig(
+                factory_root=REPO_ROOT,
+                data_vault=tmp_path / "data_vault",
+                media_vault=tmp_path / "media_vault",
+                inbox_dir=tmp_path / "inbox",
+                projects_dir=tmp_path / "projects",
+            )
+            ws = seed_campaign_workspace(cfg, base_mod_id="kingdoms_teutonic_data@official")
+            resp = api_campaign_export_recipe_zip({"workspace": ws, "include_runner": True})
+            self.assertEqual(resp.status_code, 200)
+            zf = zipfile.ZipFile(io.BytesIO(resp.body), "r")
+            self.assertIn("recipe.json", zf.namelist())
+            self.assertIn("build_mod.py", zf.namelist())
+
+            with patch.dict(os.environ, {"M2EX_APP_MODE": "demo"}):
+                app = create_app()
+                with TestClient(app) as client:
+                    r_mut = client.post("/api/campaign/assemble", json={})
+                    self.assertEqual(r_mut.status_code, 403)
+
+    def test_voice_api_and_tts_command(self) -> None:
+        cmd, stdin_txt = build_tts_command("edge-tts", text="Forward!", output_wav="out.wav")
+        self.assertEqual(cmd[1:3], ["-m", "edge_tts"])
+        self.assertIsNone(stdin_txt)
+
+        app = create_app()
+        with TestClient(app) as client:
+            r_eng = client.get("/api/voice/engines")
+            self.assertEqual(r_eng.status_code, 200)
+            self.assertIn("engines", r_eng.json())
+
+    def test_docker_and_ui_files_exist(self) -> None:
+        self.assertTrue((REPO_ROOT / "docker" / "Dockerfile").is_file())
+        self.assertTrue((REPO_ROOT / "docker" / "docker-compose.yml").is_file())
+        self.assertTrue((REPO_ROOT / "docker" / "docker-compose.simple.yml").is_file())
+        composer_html = (REPO_ROOT / "shells" / "web" / "static" / "composer.html").read_text(encoding="utf-8")
+        self.assertIn("uStudioMode", composer_html)
+        self.assertIn("rig_family", composer_html)
+
+
+if __name__ == "__main__":
+    unittest.main()
