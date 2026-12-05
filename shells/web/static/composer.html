@@ -38,14 +38,20 @@
   .part-tile:hover { border-color:var(--accent); transform:translateY(-1px); }
   .part-tile img { width:72px; height:72px; background:#080a0f; border-radius:6px; display:block; margin:0 auto 5px; object-fit:contain; }
   .log-box { background:#090b0f; border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-family:monospace; font-size:11px; color:var(--muted); max-height:110px; overflow:auto; white-space:pre-wrap; }
-  .doll-stage { display:grid; grid-template-columns:minmax(0, 1fr) 440px; gap:14px; align-items:start; }
-  .doll-stage.drawer-left { grid-template-columns:440px minmax(0, 1fr); }
+  .doll-stage { display:grid; grid-template-columns:minmax(0, 1fr) 370px; gap:14px; align-items:start; }
+  .doll-stage.drawer-left { grid-template-columns:370px minmax(0, 1fr); }
   .doll-stage.drawer-collapsed { grid-template-columns:minmax(0, 1fr); }
   .doll-viewport-card { width:100%; margin-bottom:0; min-width:0; }
-  .doll-canvas-wrap { background:radial-gradient(circle at 50% 42%, #131824 0%, #07090e 85%); border:1px solid var(--border); border-radius:10px; position:relative; height:clamp(480px, calc(100vh - 255px), 780px); overflow:hidden; }
+  .doll-canvas-wrap { background:radial-gradient(circle at 50% 42%, #131824 0%, #07090e 85%); border:1px solid var(--border); border-radius:10px; position:relative; height:clamp(500px, calc(100vh - 245px), 800px); overflow:hidden; }
   .doll-drawer { width:100%; max-height:calc(100vh - 108px); overflow-y:auto; margin-bottom:0; position:sticky; top:70px; }
   .doll-drawer.collapsed { display:none; }
   .doll-drawer.dock-left { order:-1; }
+  .picker-flyout { display:none; position:fixed; top:84px; right:398px; width:min(640px, 56vw); max-height:calc(100vh - 116px); overflow-y:auto; z-index:80; background:rgba(20,24,33,0.97); backdrop-filter:blur(12px); border:1px solid rgba(212,164,74,0.45); border-radius:12px; padding:14px; box-shadow:0 20px 56px rgba(0,0,0,0.75); }
+  .picker-flyout.open { display:block; animation:pickerPop 0.14s ease-out; }
+  .picker-flyout.dock-left-flyout { right:auto; left:398px; }
+  @keyframes pickerPop { from { opacity:0; transform:translateY(6px) scale(0.985); } to { opacity:1; transform:none; } }
+  .picker-flyout .part-grid { grid-template-columns:repeat(auto-fill, minmax(116px, 1fr)); max-height:52vh; }
+  .slot-card { background:#10131a; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px; }
   .toolbar-group { display:inline-flex; align-items:center; gap:4px; background:#10131a; border:1px solid var(--border); border-radius:7px; padding:3px; }
   .toolbar-group .btn { border:0; background:transparent; padding:4px 8px; font-size:11px; }
   .toolbar-group .btn.btn-primary { background:var(--accent); color:#111; }
@@ -222,8 +228,15 @@
 
         <!-- STEP 1: BODY MESH + SKIN -->
         <div id="step-body" class="step-pane">
-          <div style="margin-bottom:10px;">
-            <strong style="font-size:12px;">外皮貼圖（原皮）</strong>
+          <div class="slot-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">士兵本體素體 (Body Mesh)</strong>
+              <span id="bodyPickedBadge" class="badge">點擊下方按鈕挑選</span>
+            </div>
+            <button class="btn btn-primary" style="width:100%;padding:8px 10px;" onclick="openPicker('body')">🧱 展開挑選素體 Mesh ▾</button>
+          </div>
+          <div class="slot-card">
+            <strong style="font-size:12px;">外皮貼圖（原皮 / 國家塗裝）</strong>
             <div class="row" style="margin-top:6px;">
               <select id="skinTexSel" onchange="applyBodySkin()" style="flex:1;"><option value="">(尚未載入主貼圖)</option></select>
             </div>
@@ -237,135 +250,162 @@
               <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="saveMeshUserTags()">💾 儲存標籤</button>
             </div>
           </details>
-          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
-            <strong style="font-size:12px;">士兵本體素體（自動隱藏武器）</strong>
-            <div class="row" style="gap:6px;">
-              <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;" title="依目前骨架軌道自動過濾相容 rig_family">
-                <input type="checkbox" id="chkRigAutoFilter" checked onchange="toggleRigAutoFilter(this.checked)" />
-                <span>rig_family 自動篩選</span>
-                <span id="rigFilterBadge" class="badge" style="font-size:10px;">humanoid_std,humanoid_ext</span>
-              </label>
-              <select id="bodyTagFilterSel" onchange="loadBodyWall(0)" style="width:130px;font-size:11px;">
-                <option value="">全部自訂標籤</option>
-              </select>
-              <input id="bodyQ" placeholder="關鍵字篩選本體..." oninput="loadBodyWall(0)" style="width:140px;" />
-            </div>
-          </div>
-          <div class="part-grid" id="bodyWall" style="max-height:260px;"></div>
-          <div class="row" style="justify-content:center;margin-top:6px;">
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadBodyWall(Math.max(0,(STATE.bodyOffset||0)-18))">◀ 上一頁</button>
-            <span id="bodyPageInfo" style="font-size:11px;color:var(--muted);"></span>
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((STATE.bodyOffset||0)+18<(STATE.bodyTotal||0)) loadBodyWall((STATE.bodyOffset||0)+18)">下一頁 ▶</button>
-          </div>
         </div>
 
         <!-- STEP 2: INFANTRY TRACK (SKELETON + LINKED WEAPONS) -->
         <div id="step-infantry" class="step-pane" style="display:none;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;padding:6px 8px;background:#10131a;border:1px solid var(--border);border-radius:6px;">
-            <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);">
-              <input type="checkbox" id="chkTrackInfantryPane" checked onchange="document.getElementById('chkTrackInfantry').checked=this.checked; onTrackToggle('infantry')" />
-              啟用步兵軌道 (Infantry Track)
-            </label>
-            <span id="infCompatHint" style="font-size:11px;color:var(--muted);">相容武器：sword, shield</span>
-          </div>
-          <div class="row" style="gap:6px;margin-bottom:8px;">
-            <select id="infSkelCatSel" onchange="onTrackCatChange('infantry')" style="min-width:120px;"><option value="">全部步兵分類</option></select>
-            <select id="infSkelSel" onchange="onTrackSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
-            <select id="infAnimSlotSel" style="max-width:160px;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
-            <button class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="playTrackAnim('infantry')">▶ 預覽步兵動作</button>
-          </div>
-          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
-            <strong style="font-size:12px;">步兵骨架連動武器庫（單品去重）</strong>
-            <div class="row" style="gap:4px;">
-              <select id="infSlotCatSel" onchange="loadTrackPartWall('infantry', 0)" style="font-size:11px;padding:3px 6px;">
-                <option value="">全部插槽</option>
-                <option value="primary">⚔ 主武器 Primary</option>
-                <option value="secondary">🗡 副武器 Secondary</option>
-                <option value="shield">🛡 盾牌 Shield</option>
-                <option value="equipment">🎒 裝備/箭袋</option>
-              </select>
-              <input id="infPartQ" placeholder="關鍵字篩選步兵武器..." oninput="loadTrackPartWall('infantry', 0)" style="width:140px;" />
+          <div class="slot-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">步兵骨架與動作</strong>
+              <span id="infCompatHint" style="font-size:11px;color:var(--muted);">相容：sword, shield</span>
             </div>
+            <div class="row" style="gap:6px;margin-bottom:6px;">
+              <select id="infSkelCatSel" onchange="onTrackCatChange('infantry')" style="flex:1;"><option value="">全部分類</option></select>
+              <select id="infSkelSel" onchange="onTrackSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
+            </div>
+            <div class="row" style="gap:6px;">
+              <select id="infAnimSlotSel" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('infantry')">▶ 預覽動作</button>
+            </div>
+            <input type="checkbox" id="chkTrackInfantryPane" checked style="display:none;" onchange="document.getElementById('chkTrackInfantry').checked=this.checked; onTrackToggle('infantry')" />
           </div>
-          <div id="infWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
-          <div class="part-grid" id="infPartWall" style="max-height:220px;"></div>
-          <div class="row" style="justify-content:center;margin-top:6px;">
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('infantry', Math.max(0,(TRACKS.infantry.partOffset||0)-18))">◀ 上一頁</button>
-            <span id="infPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.infantry.partOffset||0)+18<(TRACKS.infantry.partTotal||0)) loadTrackPartWall('infantry', (TRACKS.infantry.partOffset||0)+18)">下一頁 ▶</button>
-          </div>
-          <div class="row" style="margin-top:8px;justify-content:space-between;">
-            <span id="infMixInfo" style="font-size:12px;color:var(--muted);">步兵已掛載武器：0 個</span>
-            <div class="row">
+          <div class="slot-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">步兵武裝 (主/副武器・盾牌)</strong>
+              <span id="infMixInfo" style="font-size:11px;color:var(--muted);">已掛載：0 個</span>
+            </div>
+            <button class="btn btn-primary" style="width:100%;padding:8px 10px;margin-bottom:8px;" onclick="openPicker('infantry')">⚔ 展開挑選步兵武器 ▾</button>
+            <div class="row" style="justify-content:space-between;">
               <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="chkKeepBaseInf" onchange="TRACKS.infantry.keepBase=this.checked; for(const g of Object.keys(M3D.geom?.groups||{})){ if(_isAttGroup(g,M3D.groupRoles)) M3D.hiddenGroups[g]=!this.checked; } renderPartsBar(); uploadIndices(); if(TRACKS.infantry.extraParts.length) runComposePreview()" /> 保留自帶武器
               </label>
-              <button class="btn" onclick="clearTrackWeapons('infantry')">🔄 清空步兵武器</button>
-              <button class="btn btn-primary" onclick="runComposePreview()">🎨 同步 3D 預覽</button>
+              <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearTrackWeapons('infantry')">🔄 清空武器</button>
             </div>
           </div>
         </div>
 
         <!-- STEP 3: CAVALRY TRACK (SKELETON + MOUNT + LINKED WEAPONS) -->
         <div id="step-cavalry" class="step-pane" style="display:none;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;padding:6px 8px;background:#10131a;border:1px solid var(--border);border-radius:6px;">
-            <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);">
-              <input type="checkbox" id="chkTrackCavalryPane" onchange="document.getElementById('chkTrackCavalry').checked=this.checked; onTrackToggle('cavalry')" />
-              啟用騎兵軌道 (Cavalry Track)
-            </label>
-            <span id="cavCompatHint" style="font-size:11px;color:var(--muted);">相容武器：spear, shield</span>
-          </div>
-          <div class="row" style="gap:6px;margin-bottom:8px;">
-            <select id="cavSkelCatSel" onchange="onTrackCatChange('cavalry')" style="min-width:120px;"><option value="">全部騎兵分類</option></select>
-            <select id="cavSkelSel" onchange="onTrackSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_lance">騎槍騎兵 (mtw2_hr_lance)</option></select>
-            <select id="cavAnimSlotSel" style="max-width:160px;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
-            <button class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="playTrackAnim('cavalry')">▶ 預覽騎兵動作</button>
-          </div>
-          <div style="background:#10131a;border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;">
+          <div class="slot-card">
             <div class="row" style="justify-content:space-between;margin-bottom:6px;">
-              <strong style="font-size:12px;">坐騎選擇（依遊戲 `rider_offset` 對位）</strong>
-              <div class="row">
-                <input id="mountQ" placeholder="搜尋坐騎..." oninput="loadMountWall(0)" style="width:120px;" />
-                <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="clearMount()">🚶 卸下坐騎</button>
-              </div>
+              <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);">
+                <input type="checkbox" id="chkTrackCavalryPane" onchange="document.getElementById('chkTrackCavalry').checked=this.checked; onTrackToggle('cavalry')" />
+                啟用騎兵軌道（雙視窗對比）
+              </label>
+              <span id="cavCompatHint" style="font-size:11px;color:var(--muted);">spear, shield</span>
             </div>
-            <div class="part-grid" id="mountWall" style="max-height:140px;"></div>
-            <select id="mountTexSel" onchange="applyMountTex()" style="width:100%;margin-top:6px;"><option value="">(坐騎貼圖：尚未選坐騎)</option></select>
+            <div class="row" style="gap:6px;margin-bottom:6px;">
+              <select id="cavSkelCatSel" onchange="onTrackCatChange('cavalry')" style="flex:1;"><option value="">全部騎兵分類</option></select>
+              <select id="cavSkelSel" onchange="onTrackSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_lance">騎槍騎兵 (mtw2_hr_lance)</option></select>
+            </div>
+            <div class="row" style="gap:6px;">
+              <select id="cavAnimSlotSel" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('cavalry')">▶ 預覽動作</button>
+            </div>
+          </div>
+          <div class="slot-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">坐騎選擇（依 `rider_offset` 對位）</strong>
+              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="clearMount()">🚶 卸下</button>
+            </div>
+            <button class="btn btn-primary" style="width:100%;padding:8px 10px;margin-bottom:6px;" onclick="openPicker('mount')">🐎 展開挑選坐騎 ▾</button>
+            <select id="mountTexSel" onchange="applyMountTex()" style="width:100%;"><option value="">(坐騎貼圖：尚未選坐騎)</option></select>
             <div id="mountInfo" style="font-size:11px;color:var(--muted);margin-top:4px;">目前：尚未選擇坐騎</div>
           </div>
-          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
-            <strong style="font-size:12px;">騎兵骨架連動武器庫（單品去重）</strong>
-            <div class="row" style="gap:4px;">
-              <select id="cavSlotCatSel" onchange="loadTrackPartWall('cavalry', 0)" style="font-size:11px;padding:3px 6px;">
-                <option value="">全部插槽</option>
-                <option value="primary">⚔ 主武器 Primary</option>
-                <option value="secondary">🗡 副武器 Secondary</option>
-                <option value="shield">🛡 盾牌 Shield</option>
-                <option value="equipment">🎒 裝備/箭袋</option>
-              </select>
-              <input id="cavPartQ" placeholder="關鍵字篩選騎兵武器..." oninput="loadTrackPartWall('cavalry', 0)" style="width:140px;" />
+          <div class="slot-card">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">騎兵武裝</strong>
+              <span id="cavMixInfo" style="font-size:11px;color:var(--muted);">已掛載：0 個</span>
             </div>
-          </div>
-          <div id="cavWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
-          <div class="part-grid" id="cavPartWall" style="max-height:180px;"></div>
-          <div class="row" style="justify-content:center;margin-top:6px;">
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('cavalry', Math.max(0,(TRACKS.cavalry.partOffset||0)-18))">◀ 上一頁</button>
-            <span id="cavPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
-            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.cavalry.partOffset||0)+18<(TRACKS.cavalry.partTotal||0)) loadTrackPartWall('cavalry', (TRACKS.cavalry.partOffset||0)+18)">下一頁 ▶</button>
-          </div>
-          <div class="row" style="margin-top:8px;justify-content:space-between;">
-            <span id="cavMixInfo" style="font-size:12px;color:var(--muted);">騎兵已掛載武器：0 個</span>
-            <div class="row">
+            <button class="btn btn-primary" style="width:100%;padding:8px 10px;margin-bottom:8px;" onclick="openPicker('cavalry')">🔱 展開挑選騎兵武器 ▾</button>
+            <div class="row" style="justify-content:space-between;">
               <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="chkKeepBaseCav" onchange="TRACKS.cavalry.keepBase=this.checked; if(M3D.cavGeom) loadCavGeomIntoGL(M3D.cavGeom, M3D.cavGroupRoles, null); if(TRACKS.cavalry.extraParts.length) runComposePreview()" /> 保留自帶武器
               </label>
-              <button class="btn" onclick="clearTrackWeapons('cavalry')">🔄 清空騎兵武器</button>
-              <button class="btn btn-primary" onclick="runComposePreview()">🎨 同步 3D 預覽</button>
+              <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearTrackWeapons('cavalry')">🔄 清空武器</button>
             </div>
           </div>
         </div>
 
-        <div class="log-box" id="composeLog" style="margin-top:10px;">步驟提示：可先匯入 JSON 配方或由「兵種工坊」帶入，再依 1→2→3→4 順序組裝。</div>
+        <div class="log-box" id="composeLog" style="margin-top:10px;">步驟提示：點選右側按鈕展開動態選單，選完自動收合以保持 3D 視窗暢通。</div>
+      </div>
+
+      <!-- DYNAMIC EXPANDING PICKER FLYOUT -->
+      <div id="partPickerFlyout" class="picker-flyout">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+          <strong id="pickerFlyoutTitle" style="font-size:13px;color:var(--accent);">挑選零件</strong>
+          <div class="row" style="gap:8px;">
+            <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);">
+              <input type="checkbox" id="chkPinPicker" /> 📌 鎖定連續挑選
+            </label>
+            <button class="btn" style="padding:3px 9px;font-size:11px;" onclick="closeAllPickers()">✕ 關閉</button>
+          </div>
+        </div>
+
+        <div id="picker-body" class="picker-pane" style="display:none;">
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <input id="bodyQ" placeholder="關鍵字篩選本體..." oninput="loadBodyWall(0)" style="flex:1;min-width:140px;" />
+            <select id="bodyTagFilterSel" onchange="loadBodyWall(0)" style="width:130px;font-size:11px;"><option value="">全部自訂標籤</option></select>
+            <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;" title="依目前骨架軌道自動過濾相容 rig_family">
+              <input type="checkbox" id="chkRigAutoFilter" checked onchange="toggleRigAutoFilter(this.checked)" />
+              <span>rig_family</span>
+              <span id="rigFilterBadge" class="badge" style="font-size:10px;">humanoid_std,humanoid_ext</span>
+            </label>
+          </div>
+          <div class="part-grid" id="bodyWall"></div>
+          <div class="row" style="justify-content:center;margin-top:8px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadBodyWall(Math.max(0,(STATE.bodyOffset||0)-18))">◀ 上一頁</button>
+            <span id="bodyPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((STATE.bodyOffset||0)+18<(STATE.bodyTotal||0)) loadBodyWall((STATE.bodyOffset||0)+18)">下一頁 ▶</button>
+          </div>
+        </div>
+
+        <div id="picker-infantry" class="picker-pane" style="display:none;">
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <select id="infSlotCatSel" onchange="loadTrackPartWall('infantry', 0)" style="font-size:11px;">
+              <option value="">全部插槽</option>
+              <option value="primary">⚔ 主武器 Primary</option>
+              <option value="secondary">🗡 副武器 Secondary</option>
+              <option value="shield">🛡 盾牌 Shield</option>
+              <option value="equipment">🎒 裝備/箭袋</option>
+            </select>
+            <input id="infPartQ" placeholder="關鍵字篩選步兵武器..." oninput="loadTrackPartWall('infantry', 0)" style="flex:1;" />
+          </div>
+          <div id="infWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
+          <div class="part-grid" id="infPartWall"></div>
+          <div class="row" style="justify-content:center;margin-top:8px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('infantry', Math.max(0,(TRACKS.infantry.partOffset||0)-18))">◀ 上一頁</button>
+            <span id="infPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.infantry.partOffset||0)+18<(TRACKS.infantry.partTotal||0)) loadTrackPartWall('infantry', (TRACKS.infantry.partOffset||0)+18)">下一頁 ▶</button>
+          </div>
+        </div>
+
+        <div id="picker-mount" class="picker-pane" style="display:none;">
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <input id="mountQ" placeholder="搜尋坐騎..." oninput="loadMountWall(0)" style="flex:1;" />
+          </div>
+          <div class="part-grid" id="mountWall"></div>
+        </div>
+
+        <div id="picker-cavalry" class="picker-pane" style="display:none;">
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <select id="cavSlotCatSel" onchange="loadTrackPartWall('cavalry', 0)" style="font-size:11px;">
+              <option value="">全部插槽</option>
+              <option value="primary">⚔ 主武器 Primary</option>
+              <option value="secondary">🗡 副武器 Secondary</option>
+              <option value="shield">🛡 盾牌 Shield</option>
+              <option value="equipment">🎒 裝備/箭袋</option>
+            </select>
+            <input id="cavPartQ" placeholder="關鍵字篩選騎兵武器..." oninput="loadTrackPartWall('cavalry', 0)" style="flex:1;" />
+          </div>
+          <div id="cavWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
+          <div class="part-grid" id="cavPartWall"></div>
+          <div class="row" style="justify-content:center;margin-top:8px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('cavalry', Math.max(0,(TRACKS.cavalry.partOffset||0)-18))">◀ 上一頁</button>
+            <span id="cavPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.cavalry.partOffset||0)+18<(TRACKS.cavalry.partTotal||0)) loadTrackPartWall('cavalry', (TRACKS.cavalry.partOffset||0)+18)">下一頁 ▶</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1258,6 +1298,41 @@ function uploadIndices() {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxAtt); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(aIdx), gl.STATIC_DRAW); M3D.attCount = aIdx.length;
 }
 
+function openPicker(kind) {
+  const flyout = document.getElementById("partPickerFlyout");
+  const drawer = document.getElementById("dollDrawer");
+  if (!flyout) return;
+  const titles = {
+    body: "🧱 選擇士兵本體素體 (Body Mesh)",
+    infantry: "⚔ 挑選步兵武器與盾牌",
+    mount: "🐎 挑選坐騎 (Mount)",
+    cavalry: "🔱 挑選騎兵武器與盾牌",
+  };
+  document.getElementById("pickerFlyoutTitle").textContent = titles[kind] || "挑選零件";
+  document.querySelectorAll(".picker-pane").forEach(p => p.style.display = "none");
+  const pane = document.getElementById("picker-" + kind);
+  if (pane) pane.style.display = "block";
+  flyout.classList.toggle("dock-left-flyout", !!(drawer && drawer.classList.contains("dock-left")));
+  flyout.classList.add("open");
+  if (kind === "body" && !document.getElementById("bodyWall").children.length) loadBodyWall(0);
+  if (kind === "infantry" && !document.getElementById("infPartWall").children.length) loadTrackPartWall("infantry", 0);
+  if (kind === "cavalry" && !document.getElementById("cavPartWall").children.length) loadTrackPartWall("cavalry", 0);
+  if (kind === "mount" && !document.getElementById("mountWall").children.length) loadMountWall(0);
+}
+
+function closeAllPickers() {
+  const flyout = document.getElementById("partPickerFlyout");
+  if (flyout) flyout.classList.remove("open");
+}
+
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeAllPickers(); });
+document.addEventListener("pointerdown", e => {
+  const flyout = document.getElementById("partPickerFlyout");
+  if (!flyout || !flyout.classList.contains("open")) return;
+  if (flyout.contains(e.target) || e.target.closest("#dollDrawer")) return;
+  closeAllPickers();
+});
+
 function toggleDollDrawer(forceOpen) {
   const drawer = document.getElementById("dollDrawer");
   const stage = drawer?.closest(".doll-stage");
@@ -1851,6 +1926,9 @@ async function pickPart(cat, sha, name, group = "", submeshName = "") {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxMount); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mIdx), gl.STATIC_DRAW);
       M3D.mountCount = mIdx.length;
     }
+    if (!document.getElementById("chkPinPicker")?.checked) closeAllPickers();
+    const bBadge = document.getElementById("bodyPickedBadge");
+    if (bBadge && cat === "body") bBadge.textContent = name || sha.slice(0, 8);
     if (!TRACKS.cavalry.enabled && typeof setTrackEnabled === "function") {
       setTrackEnabled("cavalry", true);
     }
@@ -1899,6 +1977,9 @@ async function pickPart(cat, sha, name, group = "", submeshName = "") {
       }
     } catch {}
     await runComposePreview();
+    const bBadge = document.getElementById("bodyPickedBadge");
+    if (bBadge) bBadge.textContent = name || sha.slice(0, 8);
+    if (!document.getElementById("chkPinPicker")?.checked) closeAllPickers();
   } else if (cat === "infantry" || cat === "cavalry") {
     const tr = TRACKS[cat];
     const dom = TRACK_DOM[cat];
@@ -1910,6 +1991,7 @@ async function pickPart(cat, sha, name, group = "", submeshName = "") {
     document.getElementById(dom.mixInfo).textContent = `${label}已掛載武器：${tr.extraParts.length} 個 (${tr.extraParts.map(x => x.name).join(", ")})`;
     if (!tr.enabled) setTrackEnabled(cat, true);
     await runComposePreview();
+    if (!document.getElementById("chkPinPicker")?.checked) closeAllPickers();
   } else {
     const wt = TRACKS.infantry.weaponType || "";
     if (!TRACKS.infantry.extraParts.some(x => x.mesh_sha === sha && (x.weapon_type || "") === wt)) {
