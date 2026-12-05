@@ -1,0 +1,7 @@
+# M2EX-Mod-Factory — Headless Linux / NAS / LAN Web Server Requirements
+# Excludes pywebview (desktop window wrapper) so it installs cleanly on headless Linux servers.
+
+fastapi>=0.115.0
+uvicorn>=0.30.0
+Pillow>=10.0.0
+pydantic>=2.0.0

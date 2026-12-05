@@ -1,0 +1,34 @@
+# 1) Simple Mode: Standalone M2EX-Mod-Factory (no Traefik, direct port 8765)
+# Usage:
+#   Single-user:           M2EX_APP_MODE=single_user docker compose -f docker-compose.simple.yml up -d --build
+#   Demo Showcase (:ro):   M2EX_APP_MODE=demo M2EX_VAULT_MOUNT_MODE=ro docker compose -f docker-compose.simple.yml up -d --build
+
+services:
+  m2ex-mod-factory:
+    build:
+      context: .
+      dockerfile: ${M2EX_DOCKERFILE:-Dockerfile}
+      args:
+        GIT_REPO: ${M2EX_GIT_REPO:-https://github.com/OWNER/M2EX-Mod-Factory.git}
+        GIT_REF: ${M2EX_GIT_REF:-main}
+        CACHE_BUST: ${M2EX_CACHE_BUST:-1}
+    container_name: m2ex-mod-factory
+    restart: unless-stopped
+    ports:
+      - "${M2EX_PORT:-8765}:8765"
+    environment:
+      M2EX_DEV_ROOT: /data
+      M2EX_CATALOG_DB: /data/db/factory.db
+      M2EX_RUNTIME_DB: /data/runtime/runtime.db
+      M2EX_DB_BACKEND: "${M2EX_DB_BACKEND:-sqlite}"
+      M2EX_APP_MODE: "${M2EX_APP_MODE:-single_user}"
+      M2EX_SHOWCASE_READONLY: "${M2EX_SHOWCASE_READONLY:-0}"
+    volumes:
+      - ${M2EX_DATA_VAULT:-../m2ex-data-vault}:/data/m2ex-data-vault:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_ASSET_VAULT:-../asset-vault}:/data/asset-vault:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_PROJECTS_DIR:-../projects}:/data/projects:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_DB_DIR:-../m2ex-data-vault/db}:/data/db:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - m2ex_runtime:/data/runtime
+
+volumes:
+  m2ex_runtime:

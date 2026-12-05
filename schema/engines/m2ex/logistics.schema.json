@@ -1,0 +1,112 @@
+{
+  "$comment": "M2EX provincial CAP, neighbor overflow, Royal Stockpile, royal authority & Refit logistics spec (docs/14).",
+  "type": "object",
+  "required": ["schema_version", "engine", "resources", "goods", "provincial_cap", "royal_stockpile", "recipes", "ai_policy"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "engine": { "type": "string", "const": "m2ex" },
+    "resources": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["engine_resource"],
+        "additionalProperties": false,
+        "properties": {
+          "engine_resource": { "type": "string", "minLength": 1 },
+          "base_growth": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "goods": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["category"],
+        "additionalProperties": false,
+        "properties": {
+          "category": { "type": "string", "enum": ["mount", "melee", "firearm", "armor", "supply", "other"] },
+          "tier": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "trade_value": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "provincial_cap": {
+      "type": "object",
+      "required": ["base_cap", "overflow_by_transport"],
+      "additionalProperties": false,
+      "properties": {
+        "base_cap": { "type": "integer", "minimum": 0 },
+        "overflow_by_transport": { "type": "boolean" },
+        "tax_share_by_level": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+        }
+      }
+    },
+    "royal_stockpile": {
+      "type": "object",
+      "required": ["authority", "battle_death_penalty", "diplomacy_arms_trade"],
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "type": "object",
+          "required": ["king", "heir", "family_general", "other_general"],
+          "additionalProperties": false,
+          "properties": {
+            "king": { "type": "number", "minimum": 0, "maximum": 1 },
+            "heir": { "type": "number", "minimum": 0, "maximum": 1 },
+            "family_general": { "type": "number", "minimum": 0, "maximum": 1 },
+            "other_general": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "battle_death_penalty": {
+          "type": "object",
+          "required": ["defeat_cap_ratio", "victory_cap_ratio"],
+          "additionalProperties": false,
+          "properties": {
+            "defeat_cap_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
+            "victory_cap_ratio": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "diplomacy_arms_trade": { "type": "boolean" }
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["building", "level", "inputs", "outputs"],
+        "additionalProperties": false,
+        "properties": {
+          "building": { "type": "string", "minLength": 1 },
+          "level": { "type": "integer", "minimum": 1 },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "outputs": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 1 }
+          },
+          "requires_region_resource": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["building", "min_level", "transport_weight"],
+        "additionalProperties": false,
+        "properties": {
+          "building": { "type": "string", "minLength": 1 },
+          "min_level": { "type": "integer", "minimum": 1 },
+          "transport_weight": { "type": "number", "minimum": 0 },
+          "sea_link": { "type": "boolean" }
+        }
+      }
+    },
+    "ai_policy": { "type": "string", "enum": ["strict", "relaxed", "custom"] }
+  }
+}

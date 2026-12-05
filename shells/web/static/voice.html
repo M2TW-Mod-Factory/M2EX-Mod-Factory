@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX Voice Workshop — 🎭 AI 聲音導演</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a;
+    --ok: #3fb950; --info: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; gap:12px; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; }
+  .nav-link { font-size:12px; color:var(--muted); text-decoration:none; border:1px solid var(--border); padding:3px 8px; border-radius:5px; }
+  .nav-link:hover { border-color:var(--accent); color:var(--accent); }
+  main { padding:16px; max-width:1540px; margin:0 auto; }
+  .layout { display:grid; grid-template-columns:340px 1fr; gap:14px; align-items:start; }
+  @media (max-width: 980px) { .layout { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .card h3 { margin:0 0 10px; font-size:14px; color:var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .field { display:flex; flex-direction:column; gap:4px; margin-bottom:8px; flex:1; min-width:120px; }
+  .field label { font-size:11px; color:var(--muted); }
+  input, select, textarea { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 11px; cursor:pointer; font-size:12px; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(88,166,255,0.15); color:var(--info); }
+  .vocal-list { max-height:620px; overflow:auto; display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+  .vocal-item { background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; cursor:pointer; }
+  .vocal-item:hover, .vocal-item.active { border-color:var(--accent); background:rgba(212,164,74,0.08); }
+  .clip-row { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--panel-2); border:1px solid var(--border); border-radius:6px; padding:6px 10px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🎭 AI 聲音導演工坊 — M2EX Voice Workshop</span>
+    <a class="nav-link" href="/">← 主頁</a>
+    <a class="nav-link" href="/composer">🧊 紙娃娃工坊</a>
+    <a class="nav-link" href="/buildings">🏛 建築工坊</a>
+  </div>
+  <div style="font-size:12px;color:var(--muted);">原版 + 4 DLC 雙軌劇本 × 靜音自動切段 × IMA-ADPCM 壓縮歸檔</div>
+</header>
+
+<main>
+  <div class="layout">
+    <aside class="card">
+      <h3>📜 136 戰場語音事件參考</h3>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="vSearch" placeholder="搜尋 vocal key / 語意 / 台詞..." oninput="loadVocals()" style="flex:1;" />
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="vCategory" onchange="loadVocals()" style="flex:1;">
+          <option value="">全部分類</option>
+          <option value="group_order">group_order</option>
+          <option value="unit_order">unit_order</option>
+          <option value="formation">formation</option>
+          <option value="missile">missile</option>
+          <option value="siege">siege</option>
+          <option value="state_toggle">state_toggle</option>
+          <option value="reaction">reaction</option>
+        </select>
+        <select id="vTone" onchange="loadVocals()" style="flex:1;">
+          <option value="">全部語氣</option>
+          <option value="command">command</option>
+          <option value="urgent">urgent</option>
+          <option value="battle_cry">battle_cry</option>
+          <option value="confirm">confirm</option>
+          <option value="warning">warning</option>
+        </select>
+      </div>
+      <div style="font-size:11px;color:var(--muted);" id="vCountLabel">載入中...</div>
+      <div id="vocalList" class="vocal-list"></div>
+    </aside>
+
+    <section>
+      <div class="card">
+        <h3>🎭 AI Studio 聲音導演（選劇本 → 複製 &lt;...&gt; → 上傳切段壓縮）</h3>
+        <div style="font-size:12px;color:var(--muted);line-height:1.55;margin-bottom:10px;">
+          <b>步驟：</b>① 挑選下方勢力／兵種劇本，點「📋 生成並複製 &lt;...&gt;」；
+          ② 貼進 <a href="https://aistudio.google.com/" target="_blank" style="color:var(--accent);">🔗 Google AI Studio</a> → <code>Generate media → Speech</code>（Flash TTS，男聲推薦 <code>Charon</code> / <code>Fenrir</code>）下載長 <code>.wav</code>；
+          ③ 上傳長 <code>.wav</code> 自動切段、轉 <code>IMA-ADPCM</code> 小體積歸檔並於下方小播放器即時試聽。
+        </div>
+
+        <div class="row" style="gap:6px;">
+          <div class="field">
+            <label>來源 (Vanilla + 4 DLC)</label>
+            <select id="batchFilterSource" onchange="renderBatchPresetOptions()">
+              <option value="">全部來源</option>
+              <option value="vanilla">原版 (24 勢力)</option>
+              <option value="americas">美洲 DLC</option>
+              <option value="british_isles">不列顛 DLC</option>
+              <option value="crusades">十字軍 DLC</option>
+              <option value="teutonic">條頓 DLC</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>兵種階級 (Unit Class)</label>
+            <select id="batchFilterClass" onchange="renderBatchPresetOptions()">
+              <option value="">全部兵種</option>
+              <option value="General">將軍 (General)</option>
+              <option value="Heavy">重型 (Heavy)</option>
+              <option value="Light">輕型 (Light)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>語系風格 (Style)</label>
+            <select id="batchFilterStyle" onchange="renderBatchPresetOptions()">
+              <option value="">全部語系</option>
+              <option value="accent_en">英語口音版</option>
+              <option value="native">真實母語 / 拉丁語</option>
+            </select>
+          </div>
+          <div class="field" style="max-width:130px;">
+            <label>性別 (Gender)</label>
+            <select id="batchFilterGender" onchange="renderBatchPresetOptions()">
+              <option value="">男女皆可</option>
+              <option value="male">男 (Male)</option>
+              <option value="female">女 (Female)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field" style="flex:1;">
+            <label>🎭 套用戰場劇本預設（選取後自動生成 &lt;...&gt; 導演劇本）</label>
+            <select id="batchPresetSel" onchange="applyBatchPreset(this.value)">
+              <option value="">-- 載入劇本預設中 --</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field" style="flex:1.5;">
+            <label>台詞清單（<code>語氣 | 台詞</code>，可自由微調）</label>
+            <textarea id="batchLinesInput" rows="8"></textarea>
+          </div>
+          <div class="field" style="flex:0.8;">
+            <label>對應輸出檔名（切段後自動命名）</label>
+            <textarea id="batchNamesInput" rows="8"></textarea>
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom:8px;">
+          <button class="btn btn-primary" type="button" onclick="genAndCopyDirectorPrompt()">📋 生成並複製 &lt;...&gt; 導演劇本</button>
+          <span id="copyStatus" style="font-size:12px;color:var(--ok);"></span>
+          <input id="batchOutDir" placeholder="指定歸檔資料夾（留空=自動存進 projects/voice_...）" style="flex:1;" />
+        </div>
+        <textarea id="batchPromptBox" rows="5" readonly placeholder="點上方「生成並複製」或切換預設後會顯示完整 &lt;...&gt; 連唸劇本" style="width:100%;margin-bottom:10px;font-family:monospace;font-size:11px;"></textarea>
+
+        <div class="row" style="gap:6px;align-items:center;">
+          <input id="batchWavFile" type="file" accept=".wav" style="flex:1;" />
+          <select id="batchAudioProfile" style="min-width:250px;">
+            <option value="22050|ima_adpcm">22050 Hz IMA-ADPCM 4-bit (小 4 倍 · M2TW 原生)</option>
+            <option value="16000|ima_adpcm">16000 Hz IMA-ADPCM 4-bit (極致壓縮 ~8 KB/秒)</option>
+            <option value="22050|pcm16">22050 Hz PCM16 Mono (M2TW 標準無損)</option>
+            <option value="16000|pcm16">16000 Hz PCM16 Mono (輕量無損)</option>
+          </select>
+          <button class="btn btn-primary" onclick="uploadAndSplitBatchWav()">✂ 上傳長 .wav 並自動切段歸檔</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🔊 劇本片段試聽小播放器</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <audio id="clipPlayer" controls style="height:34px;flex:1;"></audio>
+          <span id="clipNowPlaying" style="font-size:12px;color:var(--muted);">上傳長 .wav 切段後，可在此直接點播每一句</span>
+        </div>
+        <div id="batchSplitClips" style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:12px;color:var(--muted);">尚未匯入切段音檔</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+let vocalsCache = [];
+let selectedVocalKey = "Unit_Move";
+let batchPresetsCache = [];
+let currentBatchPreset = null;
+
+async function loadVocals() {
+  const q = encodeURIComponent(document.getElementById("vSearch").value || "");
+  const cat = encodeURIComponent(document.getElementById("vCategory").value || "");
+  const tone = encodeURIComponent(document.getElementById("vTone").value || "");
+  const res = await fetch(`/api/voice/vocals?q=${q}&category=${cat}&tone=${tone}`);
+  const data = await res.json();
+  vocalsCache = data.items || [];
+  document.getElementById("vCountLabel").textContent = `顯示 ${vocalsCache.length} / ${data.total} 個語音事件`;
+  const list = document.getElementById("vocalList");
+  list.innerHTML = vocalsCache.map(v => `
+    <div class="vocal-item ${v.vocal_key === selectedVocalKey ? 'active' : ''}" onclick="selectVocal('${v.vocal_key}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:12px;">${v.vocal_key}</strong>
+        <span class="badge">${v.category}</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;">${v.semantic_intent}</div>
+    </div>
+  `).join("");
+}
+
+function selectVocal(key) {
+  selectedVocalKey = key;
+  loadVocals();
+}
+
+function renderBatchPresetOptions() {
+  const sel = document.getElementById("batchPresetSel");
+  if (!sel) return;
+  const src = document.getElementById("batchFilterSource").value || "";
+  const ucls = document.getElementById("batchFilterClass").value || "";
+  const sty = document.getElementById("batchFilterStyle").value || "";
+  const gen = document.getElementById("batchFilterGender").value || "";
+  const filtered = batchPresetsCache.filter(p =>
+    (!src || p.source_mod === src) &&
+    (!ucls || p.unit_class === ucls) &&
+    (!sty || p.style === sty) &&
+    (!gen || p.gender === gen)
+  );
+  sel.innerHTML = `<option value="">-- 選擇戰場劇本預設 (${filtered.length} / ${batchPresetsCache.length} 套) --</option>` +
+    filtered.map(p => `<option value="${p.preset_id}">${p.label}</option>`).join("");
+}
+
+async function loadBatchPresets() {
+  try {
+    const res = await fetch("/api/voice/script-presets");
+    const data = await res.json();
+    batchPresetsCache = data.presets || [];
+    renderBatchPresetOptions();
+    if (batchPresetsCache.length > 0) {
+      const def = batchPresetsCache.find(p => p.preset_id === "england_general_male") || batchPresetsCache[0];
+      document.getElementById("batchPresetSel").value = def.preset_id;
+      applyBatchPreset(def.preset_id);
+    }
+  } catch (_) {}
+}
+
+function applyBatchPreset(pid) {
+  const p = batchPresetsCache.find(x => x.preset_id === pid);
+  if (!p) return;
+  currentBatchPreset = p;
+  document.getElementById("batchLinesInput").value = (p.lines || []).join("\n");
+  document.getElementById("batchNamesInput").value = (p.names || []).join("\n");
+  if (!document.getElementById("batchOutDir").value.trim()) {
+    document.getElementById("batchOutDir").placeholder = `projects/voice_${p.preset_id}`;
+  }
+  genAndCopyDirectorPrompt(true);
+}
+
+function buildPromptClientFallback(lines, accent, role) {
+  const blocks = lines.map(raw => {
+    const idx = raw.indexOf("|");
+    const tone = idx >= 0 ? raw.slice(0, idx).trim() : "urgent, gritty war-movie battlefield shout, brisk pace";
+    const txt = idx >= 0 ? raw.slice(idx + 1).trim() : raw;
+    return txt ? `<${accent} ${role}, ${tone}:>\n${txt}` : "";
+  }).filter(Boolean);
+  return "<Perform each line below in character with its exact intensity and pacing. Leave a clear 1.5-second silent pause between lines:>\n\n" +
+    blocks.join("\n\n... ... ...\n\n");
+}
+
+async function copyTextWithFallback(el, text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {}
+  }
+  try {
+    el.focus();
+    el.select();
+    el.setSelectionRange(0, text.length);
+    return document.execCommand("copy");
+  } catch (_) {
+    return false;
+  }
+}
+
+async function genAndCopyDirectorPrompt(autoTriggered = false) {
+  const statusEl = document.getElementById("copyStatus");
+  const lines = document.getElementById("batchLinesInput").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (lines.length === 0) {
+    if (statusEl) { statusEl.style.color = "#f85149"; statusEl.textContent = "⚠ 台詞清單為空"; }
+    return;
+  }
+  const accent = currentBatchPreset?.accent || "English";
+  const role = currentBatchPreset?.role || "medieval commander shouting on a battlefield";
+  let promptText = "";
+  try {
+    const res = await fetch("/api/voice/director-prompt", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ lines, accent, role }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      promptText = data.prompt || "";
+    }
+  } catch (_) {}
+  if (!promptText) {
+    promptText = buildPromptClientFallback(lines, accent, role);
+  }
+  const box = document.getElementById("batchPromptBox");
+  box.value = promptText;
+  const copied = autoTriggered ? false : await copyTextWithFallback(box, promptText);
+  if (statusEl) {
+    statusEl.style.color = copied || autoTriggered ? "var(--ok)" : "#d29922";
+    statusEl.textContent = autoTriggered
+      ? `✅ 已生成 (${lines.length} 句)，點左側按鈕複製`
+      : (copied ? `✅ 已生成並複製到剪貼簿 (${lines.length} 句)` : "⚠ 已生成並全選，請按 Ctrl+C 複製");
+  }
+}
+
+function playSplitClip(idx, name, b64) {
+  const player = document.getElementById("clipPlayer");
+  player.src = `data:audio/wav;base64,${b64}`;
+  player.play().catch(() => {});
+  document.getElementById("clipNowPlaying").textContent = `▶ 正在播放 #${idx + 1}: ${name}`;
+}
+
+async function uploadAndSplitBatchWav() {
+  const inp = document.getElementById("batchWavFile");
+  const f = inp?.files?.[0];
+  if (!f) { alert("請先選擇從 AI Studio 下載的長 .wav 檔"); return; }
+  const clipsBox = document.getElementById("batchSplitClips");
+  clipsBox.innerHTML = `<div style="font-size:12px;color:var(--muted);">切段與壓縮轉檔中...</div>`;
+  const buf = await f.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  const wav_b64 = btoa(bin);
+  const names = document.getElementById("batchNamesInput").value.split(/[\r\n,]+/).map(s => s.trim()).filter(Boolean);
+  const pid = currentBatchPreset?.preset_id || "custom";
+  const outDir = document.getElementById("batchOutDir").value.trim() || `projects/voice_${pid}`;
+  const profRaw = document.getElementById("batchAudioProfile").value || "22050|ima_adpcm";
+  const [targetRateStr, encoding] = profRaw.split("|");
+  const target_rate = Number(targetRateStr) || 22050;
+
+  const res = await fetch("/api/voice/split-archive", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ wav_b64, names, out_dir: outDir, target_rate, encoding }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    clipsBox.innerHTML = `<div style="color:#f85149;font-size:12px;">ERROR: ${data.detail || res.status}</div>`;
+    return;
+  }
+  const lines = document.getElementById("batchLinesInput").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const clips = data.clips || [];
+  clipsBox.innerHTML = `<div style="font-size:12px;color:var(--ok);margin-bottom:4px;">✅ 已切出 ${data.clip_count} 段 (${data.sample_rate}Hz ${data.encoding}) → ${outDir}</div>` +
+    clips.map((c, idx) => {
+      const lineTxt = (lines[idx] || "").split("|").pop().trim();
+      return `
+        <div class="clip-row">
+          <div style="flex:1;min-width:0;">
+            <strong>${c.name}</strong>
+            <span style="color:var(--muted);margin-left:6px;">(${c.duration_ms} ms · ${(c.bytes / 1024).toFixed(1)} KB)</span>
+            <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lineTxt}</div>
+          </div>
+          <button class="btn btn-primary" onclick="playSplitClip(${idx}, '${c.name.replace(/'/g, "\\'")}', '${c.wav_b64}')">▶ 試聽</button>
+        </div>`;
+    }).join("");
+  if (clips.length > 0) {
+    playSplitClip(0, clips[0].name, clips[0].wav_b64);
+  }
+}
+
+loadVocals();
+loadBatchPresets();
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

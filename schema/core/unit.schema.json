@@ -1,0 +1,41 @@
+{
+  "$comment": "Engine-neutral unit identity document (v1). Volatile metrics (grades) and relations (pairs) live OUTSIDE this document so the sha256 id stays stable and acyclic.",
+  "type": "object",
+  "required": ["_v", "engine", "unit_key", "stats", "anim_set", "atoms", "culture_tags", "recruitable"],
+  "properties": {
+    "_v": { "type": "integer", "const": 1 },
+    "engine": { "$ref": "base.schema.json#/$defs/EngineId" },
+    "unit_key": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "dictionary": { "type": "string" },
+    "category": { "type": "string" },
+    "unit_class": { "type": "string" },
+    "soldier_model": { "type": "string" },
+    "mount": { "type": "string" },
+    "ownership": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "culture_tags": { "type": "array", "items": { "$ref": "base.schema.json#/$defs/Tag" }, "uniqueItems": true },
+    "armour_models": { "type": "array", "items": { "type": "string" } },
+    "names": { "type": "object", "additionalProperties": { "type": "string" } },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "soldiers": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "cost": { "type": "integer", "minimum": 0 },
+        "upkeep": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "anim_set": { "type": "array", "items": { "type": "string", "pattern": "^fs_[a-z0-9_]+$" }, "uniqueItems": true },
+    "atoms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sha256", "role"],
+        "properties": {
+          "sha256": { "$ref": "base.schema.json#/$defs/Sha256" },
+          "role": { "type": "string", "enum": ["geometry", "skin", "normal", "attachment", "card", "other"] }
+        }
+      }
+    },
+    "recruitable": { "type": "boolean" },
+    "derived_from": { "$ref": "base.schema.json#/$defs/Sha256" }
+  }
+}

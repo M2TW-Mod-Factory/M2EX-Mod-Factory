@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Asset Copyright &amp; Attribution Stance · 素材版權立場 · 素材の著作権方針</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+  }
+  .brand { font-weight: 700; font-size: 16px; color: var(--accent); }
+  .btn, select {
+    background: #12151c; border: 1px solid var(--border); color: var(--text);
+    padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; text-decoration: none;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin-bottom: 16px; }
+  .notice { border-color: rgba(212,164,74,0.45); background: rgba(212,164,74,0.08); }
+  h2 { margin: 0 0 10px; font-size: 17px; color: var(--accent); }
+  p, li { font-size: 13.5px; color: #d3d8e2; }
+  code { background: #0c0e12; border: 1px solid var(--border); padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #f2c97d; }
+  .lang-sec { display: none; }
+  .lang-sec.active { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" id="copyTitle">⚖ 素材版權與授權立場聲明</div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <select id="copyLangSel" onchange="setCopyLang(this.value)">
+      <option value="zh-TW">🌐 繁體中文</option>
+      <option value="en">🌐 English</option>
+      <option value="ja">🌐 日本語</option>
+    </select>
+    <a class="btn" href="/manual">📖 手冊 / Manual</a>
+    <a class="btn" href="/">← 返回主工作台</a>
+  </div>
+</header>
+
+<main>
+  <!-- ZH-TW -->
+  <section id="sec-zh-TW" class="lang-sec active">
+    <div class="card notice">
+      <h2>核心原則：工具程式碼與遊戲／社群素材嚴格分離</h2>
+      <p><strong>M2EX-Mod-Factory</strong> 是一個 Mod 開發、編譯與技術展示工作台。本專案公開倉庫僅包含原創工具程式碼、結構規格與測試腳本，<strong>不包含也不直接散佈任何《Medieval II: Total War》官方檔案或第三方社群 Mod 的美術／音訊二進位資產</strong>。</p>
+    </div>
+    <div class="card">
+      <h2>一、官方原版與 Kingdoms DLC 素材立場</h2>
+      <ul>
+        <li>原版《Medieval II: Total War》及四大官方 DLC（Americas / British Isles / Crusades / Teutonic）所有模型、貼圖與語音之智慧財產權皆歸屬於原著作權人（Creative Assembly / SEGA）。</li>
+        <li>本機使用或自行測試編譯時，必須由使用者指向<strong>自行合法購買並安裝的正版遊戲目錄</strong>（透過 <code>factory configure</code> / <code>ingest</code> 匯入本機使用）。</li>
+        <li>線上 Showcase Demo 僅供非營利之 3D 渲染管線與工具鏈技術展示，不提供遊戲安裝檔或獨立可玩套件下載。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>二、第三方社群 Mod 素材零擅自轉散佈原則</h2>
+      <ul>
+        <li>任何透過 <code>ingest</code> 匯入個人開發環境進行技術分析、相容性測試或私人整併的社群 Mod，其原創模型、貼圖與腳本<strong>著作權及署名權 100% 歸屬於原作者與原開發團隊</strong>。</li>
+        <li>系統內建 <code>CopyrightManifest</code>（產出 <code>copyright_manifest.json</code> 與 <code>COPYRIGHT_MANIFEST.md</code>）追蹤每一顆 SHA-256 資產的來源層級（<code>vanilla</code> / <code>official_dlc</code> / <code>original_author</code> / <code>third_party_mod</code>）。</li>
+        <li>對外匯出美術包（<code>export_art_pack</code>）與公開 Showcase 時，會主動透過 <code>scope</code> 機制<strong>排除未授權再分發的第三方 Mod 素材（<code>third_party_mod</code>）</strong>，絕不將他人心血佔為己有或未經授權對外提供下載。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>三、權利人聯繫與立即配合下架</h2>
+      <p>若任何原版著作權人或社群 Mod 作者認為 Showcase 頁面展示之預覽、文字標註或來源歸屬有任何不當或疑慮，請透過本專案 GitHub Issues 告知，我們將第一時間配合更正或下架移除。</p>
+    </div>
+  </section>
+
+  <!-- EN -->
+  <section id="sec-en" class="lang-sec">
+    <div class="card notice">
+      <h2>Core Principle: Strict Separation of Tooling Code and Game Assets</h2>
+      <p><strong>M2EX-Mod-Factory</strong> is an engineering toolchain, compiler, and technical showcase workbench. The public source repository contains only original software, schemas, and tests—it <strong>never bundles or redistributes official Medieval II: Total War files or third-party community mod binary assets</strong>.</p>
+    </div>
+    <div class="card">
+      <h2>1. Official Vanilla &amp; Kingdoms DLC Assets</h2>
+      <ul>
+        <li>All original models, textures, and audio from Medieval II: Total War and its Kingdoms expansions remain the sole intellectual property of their rightful owners (Creative Assembly / SEGA).</li>
+        <li>Local development and mod compilation require the user's own legitimately purchased local game installation (ingested locally via <code>factory configure</code> / <code>ingest</code>).</li>
+        <li>Public Showcase deployments are strictly non-commercial technical demonstrations of the 3D viewer and compiler pipeline.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>2. Zero Unauthorized Redistribution of Community Mod Assets</h2>
+      <ul>
+        <li>Any third-party community mod ingested into a private local environment for research, compatibility testing, or personal builds remains <strong>100% the intellectual property of its original authors and teams</strong>.</li>
+        <li>Every asset SHA-256 is tracked via <code>CopyrightManifest</code> (emitting <code>copyright_manifest.json</code> and <code>COPYRIGHT_MANIFEST.md</code>) with explicit source tiers (<code>vanilla</code>, <code>official_dlc</code>, <code>original_author</code>, <code>third_party_mod</code>).</li>
+        <li>Art-pack &amp; Showcase exports enforce <code>scope</code> filtering to <strong>automatically exclude <code>third_party_mod</code> assets</strong> that lack redistribution permission. Credit is never stripped and third-party work is never claimed as original.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>3. Attribution &amp; Immediate Takedown</h2>
+      <p>If any rights holder or community mod creator has concerns regarding attribution or preview content on a Showcase instance, please open a GitHub Issue and the content will be promptly corrected or removed.</p>
+    </div>
+  </section>
+
+  <!-- JA -->
+  <section id="sec-ja" class="lang-sec">
+    <div class="card notice">
+      <h2>基本方針：ツール本体とゲーム／コミュニティ素材の厳格分離</h2>
+      <p><strong>M2EX-Mod-Factory</strong> は Mod 開発・コンパイル・技術展示用のツールチェーンです。公開リポジトリにはオリジナルのプログラムとテストのみが含まれ、<strong>公式ゲームファイルや第三者 Mod のバイナリ資産は一切同梱・再配布しません</strong>。</p>
+    </div>
+    <div class="card">
+      <h2>1. 公式バニラおよび Kingdoms DLC 素材について</h2>
+      <ul>
+        <li>Medieval II: Total War および各拡張（Americas / British Isles / Crusades / Teutonic）のモデル・テクスチャ・音声の著作権は、すべて権利元（Creative Assembly / SEGA）に帰属します。</li>
+        <li>ローカルでの利用・ビルドには、ユーザー自身が正当に購入・インストールした製品版ディレクトリが必要です。</li>
+        <li>公開 Showcase は 3D パイプラインの非営利技術デモ専用であり、実行可能なゲーム資産パッケージの配布は行いません。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>2. コミュニティ Mod 素材の無断再配布禁止</h2>
+      <ul>
+        <li>ローカル開発環境で技術検証のために取り込んだコミュニティ Mod の著作物・クレジットは、<strong>100% 原作者および開発チームに帰属します</strong>。</li>
+        <li><code>CopyrightManifest</code>（<code>copyright_manifest.json</code> / <code>COPYRIGHT_MANIFEST.md</code>）により、すべての SHA-256 資産の出所階層（<code>vanilla</code> / <code>official_dlc</code> / <code>original_author</code> / <code>third_party_mod</code>）を記録します。</li>
+        <li>Showcase やアートパック出力時は <code>scope</code> フィルタにより <strong><code>third_party_mod</code> 素材を自動除外</strong>し、許可のない公開や再配布を防止します。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>3. 権利者からのご連絡・削除対応</h2>
+      <p>権利者または Mod 制作者様からクレジット表記や展示内容に関するご指摘があった場合は、GitHub Issues 経由でご連絡いただければ速やかに修正・削除いたします。</p>
+    </div>
+  </section>
+</main>
+
+<script>
+const STORAGE_KEY = "m2ex_ui_lang";
+const TITLES = {
+  "zh-TW": "⚖ 素材版權與授權立場聲明",
+  "en": "⚖ Asset Copyright & Attribution Policy",
+  "ja": "⚖ 素材の著作権・クレジット方針",
+};
+function setCopyLang(lang) {
+  const norm = ["zh-TW", "en", "ja"].includes(lang) ? lang : "zh-TW";
+  try { localStorage.setItem(STORAGE_KEY, norm); } catch {}
+  document.documentElement.lang = norm;
+  document.getElementById("copyLangSel").value = norm;
+  document.getElementById("copyTitle").textContent = TITLES[norm];
+  document.querySelectorAll(".lang-sec").forEach(el => el.classList.remove("active"));
+  const target = document.getElementById("sec-" + norm);
+  if (target) target.classList.add("active");
+}
+window.addEventListener("message", (ev) => {
+  if (ev.data && ev.data.type === "m2ex_lang") setCopyLang(ev.data.lang);
+});
+(function init() {
+  let lang = "zh-TW";
+  try {
+    const qs = new URLSearchParams(window.location.search).get("lang");
+    lang = (qs && ["zh-TW", "en", "ja"].includes(qs)) ? qs : (localStorage.getItem(STORAGE_KEY) || "zh-TW");
+  } catch {}
+  setCopyLang(lang);
+})();
+</script>
+</body>
+</html>

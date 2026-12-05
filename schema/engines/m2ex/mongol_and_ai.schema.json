@@ -1,0 +1,63 @@
+{
+  "$comment": "M2EX AI .nut behavior & Mongol dual-path event spec (docs/blueprints/07).",
+  "type": "object",
+  "required": ["schema_version", "engine", "ai_behavior", "mongol_event"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "engine": { "type": "string", "const": "m2ex" },
+    "ai_behavior": {
+      "type": "object",
+      "required": ["refit_rotation", "merge_armies", "fort_nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "refit_rotation": { "type": "boolean" },
+        "merge_armies": { "type": "boolean" },
+        "flank_or_assault": { "type": "boolean" },
+        "fort_nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["region", "x", "y"],
+            "additionalProperties": false,
+            "properties": {
+              "region": { "type": "string", "minLength": 1 },
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 },
+              "priority": { "type": "integer", "minimum": 1, "maximum": 10 }
+            }
+          }
+        }
+      }
+    },
+    "mongol_event": {
+      "type": "object",
+      "required": ["faction", "trigger_on_first_conquest", "westernize_path", "vassal_path"],
+      "additionalProperties": false,
+      "properties": {
+        "faction": { "type": "string", "minLength": 1 },
+        "trigger_on_first_conquest": { "type": "boolean", "const": true },
+        "westernize_path": {
+          "type": "object",
+          "required": ["unlock_buildings", "start_from_current_level"],
+          "additionalProperties": false,
+          "properties": {
+            "unlock_buildings": { "type": "boolean", "const": true },
+            "start_from_current_level": { "type": "boolean", "const": true }
+          }
+        },
+        "vassal_path": {
+          "type": "object",
+          "required": ["lock_buildings", "tribute_output_ratio", "decline_region_threshold", "resurrect_at_capital"],
+          "additionalProperties": false,
+          "properties": {
+            "lock_buildings": { "type": "boolean", "const": true },
+            "tribute_output_ratio": { "type": "number", "minimum": 0.01, "maximum": 1.0 },
+            "decline_region_threshold": { "type": "integer", "minimum": 1 },
+            "resurrect_at_capital": { "type": "boolean", "const": true }
+          }
+        }
+      }
+    }
+  }
+}

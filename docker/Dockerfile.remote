@@ -1,0 +1,40 @@
+# Standalone remote-build Dockerfile (clones directly from GitHub without CI/CD).
+# Example:
+#   docker build -f Dockerfile.remote --build-arg GIT_REPO=https://github.com/OWNER/M2EX-Mod-Factory.git --build-arg CACHE_BUST=$(date +%s) -t m2ex-factory .
+FROM python:3.11-slim
+
+ARG GIT_REPO=https://github.com/OWNER/M2EX-Mod-Factory.git
+ARG GIT_REF=main
+ARG CACHE_BUST=1
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    M2EX_DEV_ROOT=/data \
+    M2EX_RUNTIME_DB=/data/runtime/runtime.db
+
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+RUN echo "cache_bust=${CACHE_BUST}" >/dev/null \
+    && git clone --depth 1 --branch "${GIT_REF}" "${GIT_REPO}" . \
+    && pip install --no-cache-dir \
+        "fastapi>=0.115.0" \
+        "uvicorn[standard]>=0.30.0" \
+        "pydantic>=2.0.0" \
+        "Pillow>=10.0.0" \
+    && pip install --no-cache-dir --no-deps -e .
+
+RUN useradd --create-home --shell /bin/bash m2ex \
+    && mkdir -p /data/m2ex-data-vault /data/asset-vault /data/projects /data/inbox /data/runtime /data/db \
+    && chown -R m2ex:m2ex /app /data
+
+USER m2ex
+EXPOSE 8765
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=3)"
+
+CMD ["uvicorn", "shells.web.api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8765", "--proxy-headers", "--forwarded-allow-ips=*"]

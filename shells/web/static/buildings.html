@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX Building Editor — 🏛 建築工坊</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --info: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; gap:12px; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; }
+  .nav { display:flex; gap:8px; flex-wrap:wrap; }
+  .nav-btn { background:transparent; border:1px solid transparent; color:var(--muted); padding:7px 13px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .nav-btn.active { background:var(--accent-soft); color:var(--accent); border-color:rgba(212,164,74,0.4); font-weight:600; }
+  main { padding:16px; max-width:1540px; margin:0 auto; }
+  .layout { display:grid; grid-template-columns:340px 1fr; gap:14px; align-items:start; }
+  @media (max-width: 980px) { .layout { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input, select, textarea { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; width:100%; resize:vertical; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 11px; cursor:pointer; font-size:12px; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  .btn:disabled { opacity:0.45; cursor:not-allowed; }
+  .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(88,166,255,0.15); color:var(--info); }
+  .badge-m2ex { background:rgba(212,164,74,0.22); color:var(--accent); }
+  .badge-ok { background:rgba(63,185,80,0.2); color:var(--ok); }
+  .badge-bad { background:rgba(248,81,73,0.2); color:var(--bad); }
+  .b-list { max-height:640px; overflow:auto; display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .b-item { background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; cursor:pointer; display:flex; align-items:center; gap:10px; }
+  .b-item:hover, .b-item.active { border-color:var(--accent); background:rgba(212,164,74,0.08); }
+  .b-item img { width:36px; height:36px; object-fit:contain; background:#090b10; border-radius:5px; flex-shrink:0; }
+  .tab { display:none; } .tab.active { display:block; }
+  .tree-chain { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0; }
+  .lvl-node { background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px 12px; cursor:pointer; font-size:12px; }
+  .lvl-node.active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .arrow { color:var(--muted); font-size:14px; }
+  .icon-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px; }
+  .icon-tile { background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px; text-align:center; font-size:11px; }
+  .icon-tile img { width:56px; height:56px; object-fit:contain; background:#090b10; border-radius:5px; margin-bottom:4px; }
+  .chip { background:var(--panel-2); border:1px solid var(--border); border-radius:999px; padding:4px 10px; font-size:11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .chip:hover { border-color:var(--accent); color:var(--accent); }
+  .pre-box { background:#090b0f; border:1px solid var(--border); border-radius:6px; padding:10px; font-family:ui-monospace, monospace; font-size:11px; color:var(--muted); max-height:280px; overflow:auto; white-space:pre-wrap; }
+  .kv-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; margin-top:8px; }
+  .kv-box { background:#11141b; border:1px solid var(--border); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .kv-box span { display:block; font-size:10px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🏛 建築工坊 — M2EX Building Editor</span>
+    <a href="/" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 主頁</a>
+    <a href="/composer" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">🧊 紙娃娃工坊</a>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="switchTab('tree', this)">📋 建築樹與關聯</button>
+    <button class="nav-btn" onclick="switchTab('cas3d', this)">🧱 3D .cas 建築預覽</button>
+    <button class="nav-btn" onclick="switchTab('json', this)">📝 JSON 匯出 / 編輯驗證</button>
+  </div>
+</header>
+
+<main>
+  <div class="layout">
+    <!-- LEFT SIDEBAR: BUILDING SEARCH & LIST -->
+    <aside class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <input id="bSearch" placeholder="搜尋建築名稱 / 等級 / 宗教..." oninput="loadBuildings(0)" style="flex:1;min-width:160px;" />
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="bMod" onchange="loadBuildings(0)" style="flex:1;"><option value="">全部來源 Mod</option></select>
+        <select id="bCulture" onchange="loadBuildings(0)" style="flex:1;"><option value="">全部文化圈 (動態)</option></select>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="bOnlyM2ex" onchange="loadBuildings(0)" /> 僅顯示含 M2EX 欄位
+        </label>
+        <span id="bSummary" style="font-size:11px;color:var(--muted);"></span>
+      </div>
+      <div id="buildingList" class="b-list"></div>
+      <div class="row" style="justify-content:center;margin-top:10px;">
+        <button class="btn" onclick="prevPage()">◀</button>
+        <span id="bPageInfo" style="font-size:11px;color:var(--muted);">1 / 1</span>
+        <button class="btn" onclick="nextPage()">▶</button>
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE -->
+    <section>
+      <!-- TAB 1: TREE & RELATIONS -->
+      <div id="tab-tree" class="tab active">
+        <div class="card" id="detailEmpty">
+          <div style="color:var(--muted);font-size:13px;">請從左側選擇一個建築鏈（EDB Building），以檢視等級樹、前置建築、可招募兵種、動態文化建築圖示與 M2EX 轉換成本。</div>
+        </div>
+        <div id="detailPane" style="display:none;">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <h2 id="dTitle" style="margin:0;font-size:18px;color:var(--accent);"></h2>
+                <div id="dMeta" style="font-size:12px;color:var(--muted);margin-top:4px;"></div>
+              </div>
+              <div class="row">
+                <button class="btn" onclick="openExportTab()">📝 編輯 / 匯出 JSON</button>
+              </div>
+            </div>
+            <div id="dM2exGrid" class="kv-grid"></div>
+          </div>
+
+          <div class="card">
+            <strong style="font-size:13px;color:var(--accent);">🏛 建築等級樹 (Levels)</strong>
+            <div id="dLevelsChain" class="tree-chain"></div>
+            <div id="dLevelDetail" style="margin-top:10px;"></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+            <div class="card">
+              <strong style="font-size:13px;color:var(--accent);">🔗 前置建築 & 被依賴建築</strong>
+              <div style="font-size:11px;color:var(--muted);margin:6px 0 4px;">前置需求 (requires_building)：</div>
+              <div id="dRequires" class="row"></div>
+              <div style="font-size:11px;color:var(--muted);margin:10px 0 4px;">解鎖後續 (required_by)：</div>
+              <div id="dRequiredBy" class="row"></div>
+            </div>
+            <div class="card">
+              <strong style="font-size:13px;color:var(--accent);">⚔️ 可招募兵種 (recruits_unit)</strong>
+              <div id="dRecruits" class="row" style="margin-top:8px;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <strong style="font-size:13px;color:var(--accent);">🖼 動態文化建築圖示 (has_building_icon)</strong>
+            <div id="dIcons" class="icon-grid" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="card">
+            <strong style="font-size:13px;color:var(--accent);">🧱 關聯靜態 .cas 建築模型</strong>
+            <div id="dCasList" class="row" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: 3D .CAS VIEWER (SINGLE BLOCK vs FULL CITY ASSEMBLY) -->
+      <div id="tab-cas3d" class="tab">
+        <div class="card">
+          <div class="row" style="gap:8px;margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:8px;">
+            <button id="btnModeSingle" class="btn btn-primary" onclick="setCasViewMode('single')">🧱 單一建築積木（連動上方建築）</button>
+            <span style="width:1px;height:18px;background:var(--border);"></span>
+            <button id="btnModeCity" class="btn" onclick="setCasViewMode('city')">🏙️ 戰術全城市拼裝（另選佈局）</button>
+            <span id="casStats" class="badge" style="margin-left:auto;">尚未載入模型</span>
+          </div>
+          <div id="panelSingleCas" class="row" style="margin-bottom:10px;">
+            <span id="linkedCasHint" style="font-size:12px;color:var(--muted);">可點上方「建築樹」的關聯 .cas 按鈕，或依關鍵字篩選單棟積木：</span>
+            <input id="casSearch" placeholder="篩選單棟 .cas 積木..." oninput="loadCasList(0)" style="min-width:190px;" />
+            <select id="casSelect" onchange="loadCasMesh(this.value)" style="flex:1;min-width:220px;">
+              <option value="">選擇單一建築 .cas 積木...</option>
+            </select>
+          </div>
+          <div id="panelCityAssembly" class="row" style="margin-bottom:10px;display:none;">
+            <select id="cityCultureFilter" onchange="loadCityList()" style="min-width:150px;">
+              <option value="">全部文化城市</option>
+            </select>
+            <select id="cityWorldSel" style="flex:1;min-width:240px;">
+              <option value="">選擇戰術城市佈局 (.world)...</option>
+            </select>
+            <button class="btn btn-primary" onclick="loadCityAssembly()">🏙️ 拼裝全城市 3D</button>
+            <button class="btn" onclick="checkCityAssembly()">🩺 檢查擺放診斷</button>
+          </div>
+          <div style="background:#080a0f;border:1px solid var(--border);border-radius:10px;position:relative;height:460px;overflow:hidden;">
+            <canvas id="casCanvas" width="760" height="460" style="width:100%;height:100%;display:block;touch-action:none;cursor:grab;"></canvas>
+            <div id="casOverlay" style="position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--muted);background:rgba(10,12,18,0.82);padding:4px 8px;border-radius:5px;">
+              拖曳旋轉 / 滾輪縮放
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn" onclick="C3D.autoSpin=!C3D.autoSpin">▶ 自動旋轉</button>
+            <button class="btn" onclick="C3D.flipY=!C3D.flipY; reloadCasTextures()">↕ 翻轉 UV</button>
+            <button class="btn" onclick="C3D.zoom=Math.max(0.4,C3D.zoom*0.85)">🔍＋</button>
+            <button class="btn" onclick="C3D.zoom=Math.min(5.0,C3D.zoom*1.18)">🔍－</button>
+            <select id="casRenderMode" onchange="C3D.renderMode=+this.value">
+              <option value="0">💡 完整光影</option>
+              <option value="1">🎨 純 Diffuse</option>
+              <option value="2">🧭 法線著色</option>
+            </select>
+            <label style="font-size:12px;display:flex;align-items:center;gap:4px;margin-left:auto;">
+              <input type="checkbox" id="chkSymbol" onchange="reloadCurrentCas()" /> 顯示 symbol 節點
+            </label>
+          </div>
+          <div id="casNodesInfo" class="pre-box" style="margin-top:10px;max-height:140px;"></div>
+          <div id="casNavmeshSummary" class="card" style="margin-top:10px;margin-bottom:0;background:#11141b;display:none;">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;color:var(--accent);">🧭 NavMesh 幾何分析 (Walkable / Wall / Headroom)</strong>
+              <span id="navmeshStatusBadge" class="badge">待分析</span>
+            </div>
+            <div id="navmeshKvGrid" class="kv-grid"></div>
+          </div>
+          <div id="cityCheckSummary" class="card" style="margin-top:10px;margin-bottom:0;background:#11141b;display:none;">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;color:var(--accent);">🩺 城市槽位邊界 / 重疊 / 多邊形預算診斷</strong>
+              <span id="cityCheckBadge" class="badge">待檢查</span>
+            </div>
+            <div id="cityCheckKvGrid" class="kv-grid" style="margin-bottom:8px;"></div>
+            <div id="cityCheckDetails" class="pre-box" style="max-height:160px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: JSON EXPORT / VALIDATE -->
+      <div id="tab-json" class="tab">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+            <strong style="font-size:13px;color:var(--accent);">📝 建築 JSON 定義編輯與驗證</strong>
+            <div class="row">
+              <button class="btn" onclick="validateJsonEditor()">✅ 驗證 JSON</button>
+              <button class="btn btn-primary" onclick="importJsonEditor()">📥 匯入並正規化</button>
+              <button class="btn" onclick="downloadJsonEditor()">💾 下載 JSON</button>
+            </div>
+          </div>
+          <textarea id="jsonEditor" rows="16" placeholder='{"building": "barracks", "levels": {...}}'></textarea>
+          <div id="jsonStatus" style="margin-top:10px;font-size:12px;"></div>
+          <div style="margin-top:10px;">
+            <strong style="font-size:12px;color:var(--muted);">export_descr_buildings.txt 預覽：</strong>
+            <pre id="edbPreview" class="pre-box" style="margin-top:6px;"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const STATE = {
+  offset: 0, limit: 30, total: 0,
+  currentBuilding: null, currentLevel: null,
+  currentCasSha: "",
+};
+
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (name === "cas3d") {
+    initCasGL();
+    const sel = document.getElementById("casSelect");
+    if (sel && sel.options.length <= 1) loadCasList(0);
+  }
+}
+
+async function loadCultures() {
+  const res = await fetch("/api/buildings/cultures");
+  const data = await res.json();
+  const sel = document.getElementById("bCulture");
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">全部文化圈 (動態)</option>';
+  (data.cultures || []).forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c; opt.textContent = c;
+    sel.appendChild(opt);
+  });
+  sel.value = prev;
+}
+
+async function loadBuildings(offset = 0) {
+  STATE.offset = Math.max(0, offset);
+  const params = new URLSearchParams({
+    q: document.getElementById("bSearch").value,
+    mod_id: document.getElementById("bMod").value,
+    culture: document.getElementById("bCulture").value,
+    has_m2ex: document.getElementById("bOnlyM2ex").checked ? "true" : "false",
+    limit: String(STATE.limit),
+    offset: String(STATE.offset),
+  });
+  const res = await fetch("/api/buildings?" + params.toString());
+  const data = await res.json();
+  STATE.total = data.total || 0;
+
+  const modSel = document.getElementById("bMod");
+  if (modSel.options.length <= 1 && data.mods) {
+    data.mods.forEach(m => {
+      const o = document.createElement("option");
+      o.value = m.mod_id; o.textContent = m.name || m.mod_id;
+      modSel.appendChild(o);
+    });
+  }
+  const culSel = document.getElementById("bCulture");
+  if (culSel.options.length <= 1 && data.cultures) {
+    data.cultures.forEach(c => {
+      const o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      culSel.appendChild(o);
+    });
+  }
+
+  document.getElementById("bSummary").textContent = `共 ${STATE.total} 筆`;
+  const maxPage = Math.max(1, Math.ceil(STATE.total / STATE.limit));
+  const curPage = Math.floor(STATE.offset / STATE.limit) + 1;
+  document.getElementById("bPageInfo").textContent = `${curPage} / ${maxPage}`;
+
+  const list = document.getElementById("buildingList");
+  list.innerHTML = "";
+  (data.items || []).forEach(item => {
+    const div = document.createElement("div");
+    div.className = "b-item" + (STATE.currentBuilding && STATE.currentBuilding.building === item.building ? " active" : "");
+    div.onclick = () => selectBuilding(item.record_key, item.mod_id);
+    const imgHtml = item.preview_icon_sha256
+      ? `<img src="/api/buildings/icon/${item.preview_icon_sha256}.png" alt="" />`
+      : `<div style="width:36px;height:36px;background:#090b10;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:16px;">🏛</div>`;
+    const m2Badge = item.has_m2ex ? `<span class="badge badge-m2ex">M2EX</span>` : "";
+    const relBadge = item.religion ? `<span class="badge">${item.religion}</span>` : "";
+    div.innerHTML = `${imgHtml}<div style="min-width:0;flex:1;">
+      <div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.building}</div>
+      <div style="font-size:11px;color:var(--muted);display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
+        <span>${item.level_count} 等級</span> ${m2Badge} ${relBadge}
+      </div>
+    </div>`;
+    list.appendChild(div);
+  });
+}
+
+function prevPage() { if (STATE.offset > 0) loadBuildings(STATE.offset - STATE.limit); }
+function nextPage() { if (STATE.offset + STATE.limit < STATE.total) loadBuildings(STATE.offset + STATE.limit); }
+
+async function selectBuilding(key, modId = "") {
+  const qs = modId ? `?mod_id=${encodeURIComponent(modId)}` : "";
+  const res = await fetch(`/api/buildings/${encodeURIComponent(key)}${qs}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  STATE.currentBuilding = d;
+  document.getElementById("detailEmpty").style.display = "none";
+  document.getElementById("detailPane").style.display = "block";
+  document.getElementById("dTitle").textContent = d.building;
+  document.getElementById("dMeta").textContent = `Mod: ${d.mod_name || d.mod_id || "-"} | SHA: ${d.record_sha256.slice(0, 12)}`;
+
+  const m2 = d.m2ex || {};
+  const m2Fields = [
+    ["religion", m2.religion || "-"],
+    ["convert_to", m2.convert_to || "-"],
+    ["convert_cost", m2.convert_cost ?? "-"],
+    ["downgrade_cost", m2.downgrade_cost ?? "-"],
+    ["sidegrade_cost", m2.sidegrade_cost ?? "-"],
+    ["dismantle_cost", m2.dismantle_cost ?? "-"],
+  ];
+  document.getElementById("dM2exGrid").innerHTML = m2Fields
+    .map(([k, v]) => `<div class="kv-box"><span>${k}</span><strong>${v}</strong></div>`)
+    .join("");
+
+  const bdef = d.building_def || {};
+  const order = bdef.levels_order || Object.keys(bdef.levels || {});
+  const chainEl = document.getElementById("dLevelsChain");
+  chainEl.innerHTML = "";
+  order.forEach((lname, idx) => {
+    if (idx > 0) {
+      const arr = document.createElement("span");
+      arr.className = "arrow"; arr.textContent = "→";
+      chainEl.appendChild(arr);
+    }
+    const btn = document.createElement("div");
+    btn.className = "lvl-node" + (idx === 0 ? " active" : "");
+    btn.textContent = lname;
+    btn.onclick = () => {
+      document.querySelectorAll(".lvl-node").forEach(n => n.classList.remove("active"));
+      btn.classList.add("active");
+      renderLevelDetail(lname, (bdef.levels || {})[lname]);
+    };
+    chainEl.appendChild(btn);
+  });
+  if (order.length) renderLevelDetail(order[0], (bdef.levels || {})[order[0]]);
+
+  const reqEl = document.getElementById("dRequires");
+  reqEl.innerHTML = (d.requires_buildings || []).length
+    ? d.requires_buildings.map(r => `<span class="chip" onclick="selectBuilding('${r.building}')">🏛 ${r.building}</span>`).join("")
+    : `<span style="font-size:11px;color:var(--muted);">無</span>`;
+
+  const depEl = document.getElementById("dRequiredBy");
+  depEl.innerHTML = (d.required_by || []).length
+    ? d.required_by.map(r => `<span class="chip" onclick="selectBuilding('${r.building}')">🏛 ${r.building}</span>`).join("")
+    : `<span style="font-size:11px;color:var(--muted);">無</span>`;
+
+  const recEl = document.getElementById("dRecruits");
+  recEl.innerHTML = (d.recruits || []).length
+    ? d.recruits.map(u => `<span class="chip">${u.card_sha256 ? `<img src="/api/card/${u.card_sha256}.png" style="width:18px;height:24px;object-fit:cover;border-radius:3px;" />` : "⚔️"} ${u.unit_key}</span>`).join("")
+    : `<span style="font-size:11px;color:var(--muted);">無招募兵種</span>`;
+
+  const iconsEl = document.getElementById("dIcons");
+  iconsEl.innerHTML = "";
+  Object.entries(d.icons || {}).forEach(([cul, list]) => {
+    list.forEach(ic => {
+      const tile = document.createElement("div");
+      tile.className = "icon-tile";
+      tile.innerHTML = `<img src="${ic.url}" alt="${cul}" /><div><strong>${cul}</strong></div><div style="color:var(--muted);word-break:break-all;">${(ic.rel_path || "").split("/").pop()}</div>`;
+      iconsEl.appendChild(tile);
+    });
+  });
+  if (!iconsEl.children.length) iconsEl.innerHTML = `<span style="font-size:11px;color:var(--muted);">無關聯建築圖示</span>`;
+
+  const casEl = document.getElementById("dCasList");
+  casEl.innerHTML = (d.cas_assets || []).length
+    ? d.cas_assets.map(c => `<button class="btn" onclick="openCasInViewer('${c.sha256}')">🧱 ${c.name}</button>`).join("")
+    : `<span style="font-size:11px;color:var(--muted);">未找到同名前綴 .cas 建築模型</span>`;
+
+  document.getElementById("jsonEditor").value = JSON.stringify({ building_def: d.building_def }, null, 2);
+  document.getElementById("edbPreview").textContent = d.edb_text || "";
+}
+
+function renderLevelDetail(lname, lvl) {
+  if (!lvl) { document.getElementById("dLevelDetail").innerHTML = ""; return; }
+  const props = Object.entries(lvl.props || {}).map(([k, v]) => `${k}: ${v}`).join(" | ");
+  const pools = (lvl.recruit_pools || []).map(p => `• ${p.unit} (init:${p.initial}, rate:${p.rate}, max:${p.max}, exp:${p.exp}) ${p.requires || ""}`).join("\n");
+  const caps = (lvl.capabilities || []).join("\n");
+  document.getElementById("dLevelDetail").innerHTML = `
+    <div style="font-size:12px;margin-bottom:6px;">
+      <span class="badge">${lvl.settlement_type || "city"}</span>
+      <span style="color:var(--muted);margin-left:6px;">${lvl.requires || "無額外條件"}</span>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">${props || "無 props"}</div>
+    <pre class="pre-box">${[pools, caps].filter(Boolean).join("\n") || "(無 capability / recruit_pool)"}</pre>
+  `;
+}
+
+function openExportTab() {
+  const btn = document.querySelectorAll(".nav-btn")[2];
+  switchTab("json", btn);
+}
+
+function openCasInViewer(sha) {
+  const btn = document.querySelectorAll(".nav-btn")[1];
+  switchTab("cas3d", btn);
+  setCasViewMode("single");
+  loadCasMesh(sha);
+}
+
+function setCasViewMode(mode) {
+  const isCity = mode === "city";
+  document.getElementById("panelSingleCas").style.display = isCity ? "none" : "flex";
+  document.getElementById("panelCityAssembly").style.display = isCity ? "flex" : "none";
+  document.getElementById("casNavmeshSummary").style.display = isCity ? "none" : (STATE.currentCasSha ? "block" : "none");
+  document.getElementById("cityCheckSummary").style.display = isCity ? "block" : "none";
+  document.getElementById("btnModeSingle").classList.toggle("btn-primary", !isCity);
+  document.getElementById("btnModeCity").classList.toggle("btn-primary", isCity);
+  if (isCity) loadCityList();
+}
+
+async function loadCityList() {
+  const cul = document.getElementById("cityCultureFilter")?.value || "";
+  const res = await fetch(`/api/buildings/cities?culture=${encodeURIComponent(cul)}&limit=120`);
+  const data = await res.json();
+  const sel = document.getElementById("cityWorldSel");
+  const curVal = sel.value;
+  sel.innerHTML = '<option value="">選擇戰術城市佈局 (.world)...</option>';
+  const culSet = new Set();
+  (data.cities || []).forEach(c => {
+    if (c.culture) culSet.add(c.culture);
+    const o = document.createElement("option");
+    o.value = c.world_sha256;
+    o.textContent = `[${c.culture || "?"}] ${c.name}`;
+    sel.appendChild(o);
+  });
+  const culSel = document.getElementById("cityCultureFilter");
+  if (culSel && culSel.options.length <= 1) {
+    Array.from(culSet).sort().forEach(c => {
+      const o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      culSel.appendChild(o);
+    });
+  }
+  if (curVal) sel.value = curVal;
+}
+
+async function loadCityAssembly() {
+  initCasGL();
+  const worldSha = document.getElementById("cityWorldSel")?.value || "";
+  if (!worldSha) return;
+  const cul = document.getElementById("cityCultureFilter")?.value || "";
+  document.getElementById("casStats").textContent = "拼裝城市中...";
+  const res = await fetch(`/api/buildings/cities/assemble?world_sha=${encodeURIComponent(worldSha)}&culture=${encodeURIComponent(cul)}`);
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("casStats").textContent = "拼裝失敗: " + (data.detail || res.status);
+    return;
+  }
+  const posAll = [], normAll = [], uvAll = [], idxAll = [];
+  let vBase = 0;
+  let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+  const summaryLines = [];
+  for (const pl of (data.placements || [])) {
+    const px = (pl.position && pl.position[0]) || 0;
+    const py = (pl.position && pl.position[1]) || 0;
+    const pz = (pl.position && pl.position[2]) || 0;
+    const ry = ((pl.rotation && pl.rotation[1]) || 0) * Math.PI / 180.0;
+    const cy = Math.cos(ry), sy = Math.sin(ry);
+    const g = pl.geometry;
+    summaryLines.push(`• [${pl.slot_category || "slot"}] ${pl.building_key} @ (${px.toFixed(1)}, ${py.toFixed(1)}, ${pz.toFixed(1)}) -> ${(pl.cas_path || "無 .cas").split("/").pop()}`);
+    if (!g || !g.positions || !g.positions.length) continue;
+    const nVerts = g.positions.length / 3;
+    for (let i = 0; i < nVerts; i++) {
+      const vx = g.positions[i*3], vy = g.positions[i*3+1], vz = g.positions[i*3+2];
+      const wx = vx * cy + vz * sy + px;
+      const wy = vy + py;
+      const wz = -vx * sy + vz * cy + pz;
+      posAll.push(wx, wy, wz);
+      minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
+      maxX = Math.max(maxX, wx); maxY = Math.max(maxY, wy); maxZ = Math.max(maxZ, wz);
+      const nx = g.normals[i*3] || 0, ny = g.normals[i*3+1] || 1, nz = g.normals[i*3+2] || 0;
+      normAll.push(nx * cy + nz * sy, ny, -nx * sy + nz * cy);
+      uvAll.push((g.uvs && g.uvs[i*2]) || 0, (g.uvs && g.uvs[i*2+1]) || 0);
+    }
+    Object.values(g.groups || {}).forEach(arr => arr.forEach(sub => {
+      for (const idx of (sub.indices || [])) {
+        if (vBase + idx < 65535) idxAll.push(vBase + idx);
+      }
+    }));
+    vBase += nVerts;
+  }
+  const cx = posAll.length ? (minX + maxX) * 0.5 : 0;
+  const cy = posAll.length ? (minY + maxY) * 0.5 : 0;
+  const cz = posAll.length ? (minZ + maxZ) * 0.5 : 0;
+  const rad = posAll.length ? Math.max(1.0, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5) : 1.0;
+  C3D.geom = {
+    positions: new Float32Array(posAll),
+    normals: new Float32Array(normAll),
+    uvs: new Float32Array(uvAll),
+    indices: new Uint16Array(idxAll),
+    bounds: { center: [cx, cy, cz], radius: rad },
+  };
+  C3D.hasTex = 0;
+  const gl = C3D.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.posBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.positions, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.normBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.normals, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.uvBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.uvs, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, C3D.idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, C3D.geom.indices, gl.STATIC_DRAW);
+  document.getElementById("casStats").textContent = `全城市拼裝 | 槽位 ${data.slot_count} | 擺放 ${data.placement_count} | ${vBase} 頂點`;
+  document.getElementById("casOverlay").textContent = `${data.settlement?.name || "City"} (${data.settlement?.culture || ""}) — 拖曳旋轉 / 滾輪縮放`;
+  document.getElementById("casNodesInfo").textContent = summaryLines.join("\n") || "(無可拼裝建築槽位)";
+  checkCityAssembly();
+}
+
+async function checkCityAssembly() {
+  const worldSha = document.getElementById("cityWorldSel")?.value || "";
+  if (!worldSha) return;
+  const cul = document.getElementById("cityCultureFilter")?.value || "";
+  const box = document.getElementById("cityCheckSummary");
+  const badge = document.getElementById("cityCheckBadge");
+  const grid = document.getElementById("cityCheckKvGrid");
+  const details = document.getElementById("cityCheckDetails");
+  box.style.display = "block";
+  badge.className = "badge";
+  badge.textContent = "檢查中...";
+
+  const res = await fetch(`/api/buildings/cities/check?world_sha=${encodeURIComponent(worldSha)}&culture=${encodeURIComponent(cul)}`);
+  const d = await res.json();
+  if (!res.ok) {
+    badge.className = "badge badge-bad";
+    badge.textContent = "檢查失敗";
+    details.textContent = d.detail || String(res.status);
+    return;
+  }
+  const errCount = (d.errors || []).length;
+  const warnCount = (d.warnings || []).length;
+  const ovCount = (d.overlaps || []).length;
+  badge.className = "badge " + (d.ok ? "badge-ok" : "badge-bad");
+  badge.textContent = d.ok ? (warnCount ? `通過 (${warnCount} 警告)` : "檢查通過") : `發現 ${errCount} 錯誤`;
+  grid.innerHTML = [
+    ["擺放數量", d.placement_count ?? 0],
+    ["總三角面 (Poly Budget)", d.total_tris ?? 0],
+    ["重疊衝突 (Overlaps)", ovCount],
+    ["錯誤 / 警告", `${errCount} / ${warnCount}`],
+  ].map(([k, v]) => `<div class="kv-box"><span>${k}</span><strong>${v}</strong></div>`).join("");
+
+  const lines = [];
+  for (const e of (d.errors || [])) {
+    lines.push(`✖ [${e.code}] ${e.building_key || `${e.a_key} <-> ${e.b_key}`}: ${JSON.stringify(e)}`);
+  }
+  for (const w of (d.warnings || [])) {
+    lines.push(`⚠ [${w.code}] ${w.building_key || "city"}: ${JSON.stringify(w)}`);
+  }
+  details.textContent = lines.join("\n") || "✔ 所有槽位邊界、地面高度、重疊與多邊形預算皆正常。";
+}
+
+async function loadCasList(offset = 0) {
+  const q = document.getElementById("casSearch").value;
+  const res = await fetch(`/api/buildings/cas?q=${encodeURIComponent(q)}&limit=100&offset=${offset}`);
+  const data = await res.json();
+  const sel = document.getElementById("casSelect");
+  sel.innerHTML = '<option value="">選擇靜態 .cas 建築模型...</option>';
+  (data.items || []).forEach(c => {
+    const o = document.createElement("option");
+    o.value = c.sha256; o.textContent = `${c.name} (${c.mod_name || c.mod_id})`;
+    sel.appendChild(o);
+  });
+}
+
+// --- Pure WebGL Static .cas Building Viewer ---
+const C3D = {
+  gl: null, prog: null, posBuf: null, normBuf: null, uvBuf: null, idxBuf: null,
+  tex: null, hasTex: 0, flipY: true, autoSpin: true, renderMode: 0,
+  rotX: 0.35, rotY: 0.6, zoom: 1.4, dragging: false, lastX: 0, lastY: 0,
+  geom: null, textures: [],
+};
+
+function initCasGL() {
+  if (C3D.gl) return;
+  const cvs = document.getElementById("casCanvas");
+  const gl = cvs.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) return;
+  C3D.gl = gl;
+  const vs = `attribute vec3 aPos,aNorm; attribute vec2 aUv; uniform mat4 uMVP,uModel; varying vec3 vN; varying vec2 vUv; void main(){ vN=normalize((uModel*vec4(aNorm,0.0)).xyz); vUv=aUv; gl_Position=uMVP*vec4(aPos,1.0); }`;
+  const fs = `precision mediump float; varying vec3 vN; varying vec2 vUv; uniform sampler2D uTex; uniform float uHasTex,uRenderMode;
+    void main(){
+      vec3 N = length(vN) > 1e-5 ? normalize(vN) : vec3(0.0, 1.0, 0.0);
+      if (uRenderMode >= 1.5) { gl_FragColor = vec4(N * 0.5 + 0.5, 1.0); return; }
+      vec4 texel = uHasTex > 0.5 ? texture2D(uTex, vUv) : vec4(0.76, 0.72, 0.65, 1.0);
+      if (uHasTex > 0.5 && texel.a < 0.15) discard;
+      if (uRenderMode > 0.5 && uRenderMode < 1.5) { gl_FragColor = vec4(texel.rgb, 1.0); return; }
+      vec3 L1 = normalize(vec3(0.5, 0.85, 0.65));
+      vec3 L2 = normalize(vec3(-0.6, 0.3, -0.5));
+      float diff = 0.45 + max(dot(N, L1), 0.0) * 0.65 + max(dot(N, L2), 0.0) * 0.25;
+      gl_FragColor = vec4(min(texel.rgb * diff, vec3(1.0)), 1.0);
+    }`;
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs));
+  gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(pr);
+  C3D.prog = pr;
+  C3D.posBuf = gl.createBuffer(); C3D.normBuf = gl.createBuffer(); C3D.uvBuf = gl.createBuffer(); C3D.idxBuf = gl.createBuffer();
+  C3D.tex = gl.createTexture();
+
+  cvs.addEventListener("pointerdown", e => { C3D.dragging = true; C3D.lastX = e.clientX; C3D.lastY = e.clientY; cvs.setPointerCapture(e.pointerId); });
+  cvs.addEventListener("pointermove", e => { if (!C3D.dragging) return; C3D.rotY += (e.clientX - C3D.lastX) * 0.012; C3D.rotX = Math.max(-1.4, Math.min(1.4, C3D.rotX + (e.clientY - C3D.lastY) * 0.01)); C3D.lastX = e.clientX; C3D.lastY = e.clientY; });
+  cvs.addEventListener("pointerup", () => C3D.dragging = false);
+  cvs.addEventListener("wheel", e => { e.preventDefault(); C3D.zoom = Math.max(0.4, Math.min(5.0, C3D.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
+  requestAnimationFrame(casRenderLoop);
+}
+
+function m4Mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+function m4Persp(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]);}
+function m4RY(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]);}
+function m4RX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]);}
+function m4T(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);}
+function m4S(s){return new Float32Array([s,0,0,0,0,s,0,0,0,0,s,0,0,0,0,1]);}
+
+function reloadCasTextures() {
+  if (!C3D.gl || !C3D.textures.length) { C3D.hasTex = 0; return; }
+  const first = C3D.textures.find(t => t.url);
+  if (!first) { C3D.hasTex = 0; return; }
+  const img = new Image(); img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const gl = C3D.gl; gl.bindTexture(gl.TEXTURE_2D, C3D.tex);
+    const isPot = (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
+    const wrap = isPot ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!C3D.flipY);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    C3D.hasTex = 1.0;
+  };
+  img.src = first.url;
+}
+
+async function loadCasMesh(sha) {
+  if (!sha) return;
+  initCasGL();
+  STATE.currentCasSha = sha;
+  const incSym = document.getElementById("chkSymbol").checked ? "true" : "false";
+  const res = await fetch(`/api/buildings/cas/${encodeURIComponent(sha)}/mesh3d?include_symbol=${incSym}`);
+  const data = await res.json();
+  if (!res.ok || !data.valid) {
+    document.getElementById("casStats").textContent = "解析失敗: " + (data.error || res.status);
+    return;
+  }
+  const allIndices = [];
+  Object.values(data.groups || {}).forEach(arr => arr.forEach(g => allIndices.push(...g.indices)));
+  C3D.geom = {
+    positions: new Float32Array(data.positions || []),
+    normals: new Float32Array(data.normals || []),
+    uvs: new Float32Array(data.uvs || []),
+    indices: new Uint16Array(allIndices),
+    bounds: data.bounds || { center: [0,0,0], radius: 1 },
+  };
+  C3D.textures = data.textures || [];
+  C3D.hasTex = 0;
+
+  const gl = C3D.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.posBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.positions, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.normBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.normals, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.uvBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.uvs, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, C3D.idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, C3D.geom.indices, gl.STATIC_DRAW);
+  reloadCasTextures();
+
+  document.getElementById("casStats").textContent = `v${data.version} | ${data.vertex_count} 頂點 | ${data.tri_count} 面`;
+  document.getElementById("casOverlay").textContent = `${data.rel_path || sha.slice(0,12)} — 拖曳旋轉 / 滾輪縮放`;
+  const nodesTxt = (data.nodes || []).map(n => `• ${n.name} (${n.vertex_count}v / ${n.tri_count}t, mat:${n.material_index}${n.is_symbol ? ", SYMBOL" : ""})`).join("\n");
+  const texTxt = (data.texture_refs || []).map(t => `tex: ${t}`).join("\n");
+  document.getElementById("casNodesInfo").textContent = [nodesTxt, texTxt].filter(Boolean).join("\n");
+  loadCasNavmesh(sha, incSym);
+}
+
+async function loadCasNavmesh(sha, incSym) {
+  const box = document.getElementById("casNavmeshSummary");
+  const badge = document.getElementById("navmeshStatusBadge");
+  const grid = document.getElementById("navmeshKvGrid");
+  box.style.display = "block";
+  document.getElementById("cityCheckSummary").style.display = "none";
+  badge.className = "badge";
+  badge.textContent = "分析中...";
+
+  const res = await fetch(`/api/buildings/cas/${encodeURIComponent(sha)}/navmesh?include_symbol=${incSym}`);
+  const d = await res.json();
+  if (!res.ok || !d.valid) {
+    badge.className = "badge badge-bad";
+    badge.textContent = "無有效幾何";
+    grid.innerHTML = "";
+    return;
+  }
+  const c = d.counts || {};
+  badge.className = "badge badge-ok";
+  badge.textContent = `${d.component_count ?? 0} 個連通區塊`;
+  grid.innerHTML = [
+    ["可行走面 (Walkable)", `${c.walkable ?? 0} (${d.walkable_area ?? 0} m²)`],
+    ["淨高可通行 (Navigable)", `${c.navigable ?? 0} (${d.navigable_area ?? 0} m²)`],
+    ["牆面碰撞 (Wall)", c.wall ?? 0],
+    ["陡坡 / 天花板", `${c.steep_slope ?? 0} / ${c.ceiling ?? 0}`],
+    ["淨高受阻 (Headroom)", c.headroom_blocked ?? 0],
+    ["總三角面", d.triangle_count ?? 0],
+  ].map(([k, v]) => `<div class="kv-box"><span>${k}</span><strong>${v}</strong></div>`).join("");
+}
+
+function reloadCurrentCas() { if (STATE.currentCasSha) loadCasMesh(STATE.currentCasSha); }
+
+function casRenderLoop() {
+  requestAnimationFrame(casRenderLoop);
+  const gl = C3D.gl; if (!gl) return;
+  if (C3D.autoSpin && !C3D.dragging) C3D.rotY += 0.008;
+  gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+  gl.clearColor(0.05, 0.06, 0.09, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  if (!C3D.geom || !C3D.geom.indices.length) return;
+
+  gl.useProgram(C3D.prog);
+  const b = C3D.geom.bounds;
+  const scale = 1.6 / Math.max(0.25, b.radius || 1.0);
+  const c = b.center || [0, 0, 0];
+  let model = m4Mul(m4S(scale), m4T(-c[0], -c[1], -c[2]));
+  model = m4Mul(m4RY(C3D.rotY), model);
+  model = m4Mul(m4RX(C3D.rotX), model);
+  const view = m4T(0, 0, -3.2 * C3D.zoom);
+  const proj = m4Persp(0.75, gl.canvas.width / gl.canvas.height, 0.05, 100.0);
+  const mvp = m4Mul(proj, m4Mul(view, model));
+
+  gl.uniformMatrix4fv(gl.getUniformLocation(C3D.prog, "uModel"), false, model);
+  gl.uniformMatrix4fv(gl.getUniformLocation(C3D.prog, "uMVP"), false, mvp);
+  gl.uniform1f(gl.getUniformLocation(C3D.prog, "uHasTex"), C3D.hasTex);
+  gl.uniform1f(gl.getUniformLocation(C3D.prog, "uRenderMode"), C3D.renderMode);
+
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, C3D.tex);
+  gl.uniform1i(gl.getUniformLocation(C3D.prog, "uTex"), 0);
+
+  const aPos = gl.getAttribLocation(C3D.prog, "aPos");
+  const aNorm = gl.getAttribLocation(C3D.prog, "aNorm");
+  const aUv = gl.getAttribLocation(C3D.prog, "aUv");
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.posBuf); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.normBuf); gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.uvBuf); gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, C3D.idxBuf);
+  gl.drawElements(gl.TRIANGLES, C3D.geom.indices.length, gl.UNSIGNED_SHORT, 0);
+}
+
+// --- JSON Validate & Import ---
+async function validateJsonEditor() {
+  const statusEl = document.getElementById("jsonStatus");
+  let payload;
+  try { payload = JSON.parse(document.getElementById("jsonEditor").value); }
+  catch (e) { statusEl.innerHTML = `<span class="badge badge-bad">JSON 語法錯誤: ${e.message}</span>`; return; }
+
+  const res = await fetch("/api/buildings/validate", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  const errHtml = (d.errors || []).map(e => `<div style="color:var(--bad);">✖ ${e}</div>`).join("");
+  const warnHtml = (d.warnings || []).map(w => `<div style="color:var(--warn);">⚠ ${w}</div>`).join("");
+  statusEl.innerHTML = `<span class="badge ${d.valid ? "badge-ok" : "badge-bad"}">${d.valid ? "驗證通過" : "驗證失敗"}</span>${errHtml}${warnHtml}`;
+  document.getElementById("edbPreview").textContent = d.edb_text || "";
+}
+
+async function importJsonEditor() {
+  const statusEl = document.getElementById("jsonStatus");
+  let payload;
+  try { payload = JSON.parse(document.getElementById("jsonEditor").value); }
+  catch (e) { statusEl.innerHTML = `<span class="badge badge-bad">JSON 語法錯誤: ${e.message}</span>`; return; }
+
+  const res = await fetch("/api/buildings/import", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  const d = await res.json();
+  if (!res.ok) {
+    statusEl.innerHTML = `<span class="badge badge-bad">匯入失敗: ${d.detail || res.status}</span>`;
+    return;
+  }
+  document.getElementById("jsonEditor").value = JSON.stringify({ building_def: d.normalized }, null, 2);
+  document.getElementById("edbPreview").textContent = d.edb_text || "";
+  statusEl.innerHTML = `<span class="badge badge-ok">已正規化匯入預覽</span>`;
+}
+
+function downloadJsonEditor() {
+  const txt = document.getElementById("jsonEditor").value;
+  const blob = new Blob([txt], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (STATE.currentBuilding ? STATE.currentBuilding.building : "building") + ".json";
+  a.click();
+}
+
+loadCultures();
+loadBuildings(0);
+loadCasList(0);
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

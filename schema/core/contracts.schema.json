@@ -1,0 +1,50 @@
+{
+  "$comment": "JSON Schema mirror of schema/core/contracts.cue for inter-module contracts and config_records.",
+  "$defs": {
+    "DiagnosticIssue": {
+      "type": "object",
+      "required": ["rule_id", "severity", "source_file", "message"],
+      "properties": {
+        "rule_id": { "type": "string", "minLength": 1 },
+        "severity": { "type": "string", "enum": ["error", "warning", "info"] },
+        "source_file": { "type": "string", "minLength": 1 },
+        "line_number": { "type": ["integer", "null"] },
+        "message": { "type": "string", "minLength": 1 },
+        "suggested_fix": { "type": "string" }
+      }
+    },
+    "DiagnosticReport": {
+      "type": "object",
+      "required": ["target_path", "is_valid", "issues"],
+      "properties": {
+        "target_path": { "type": "string", "minLength": 1 },
+        "is_valid": { "type": "boolean" },
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/DiagnosticIssue" } }
+      }
+    },
+    "AssetIndexEntry": {
+      "type": "object",
+      "required": ["asset_id", "category", "sub_type", "sha256"],
+      "properties": {
+        "asset_id": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "enum": ["map", "ui_image", "audio", "unit_part"] },
+        "sub_type": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "../base.schema.json#/$defs/Sha256" },
+        "provenance": { "type": "object" },
+        "bindings": { "type": "object" },
+        "metadata": { "type": "object" }
+      }
+    },
+    "ConfigRecord": {
+      "type": "object",
+      "required": ["record_sha256", "engine", "kind", "record_key", "doc"],
+      "properties": {
+        "record_sha256": { "$ref": "../base.schema.json#/$defs/Sha256" },
+        "engine": { "$ref": "../base.schema.json#/$defs/EngineId" },
+        "kind": { "type": "string", "enum": ["mount", "skeleton", "modeldb", "edu"] },
+        "record_key": { "type": "string", "minLength": 1 },
+        "doc": { "type": "object" }
+      }
+    }
+  }
+}

@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX Asset Composer — 子專案 1 紙娃娃與資產工坊</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --info: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; }
+  .nav { display:flex; gap:8px; }
+  .nav-btn { background:transparent; border:1px solid transparent; color:var(--muted); padding:7px 13px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .nav-btn.active { background:var(--accent-soft); color:var(--accent); border-color:rgba(212,164,74,0.4); font-weight:600; }
+  main { padding:16px; max-width:1520px; margin:0 auto; }
+  .tab { display:none; } .tab.active { display:block; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:12px; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  .btn:disabled { opacity:0.45; cursor:not-allowed; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .tile { background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .tile.dimmed { opacity:0.45; filter:grayscale(0.75); }
+  .tile img, .tile canvas { width:76px; height:96px; object-fit:contain; border-radius:5px; background:#090b10; margin-bottom:6px; }
+  .badge { display:inline-block; padding:1px 6px; border-radius:4px; font-size:10px; font-weight:600; background:rgba(88,166,255,0.15); color:var(--info); }
+  .badge-S { background:rgba(212,164,74,0.22); color:var(--accent); }
+  .badge-A { background:rgba(63,185,80,0.2); color:var(--ok); }
+  .part-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(132px, 1fr)); gap:8px; max-height:310px; overflow:auto; padding-right:4px; }
+  .part-tile { background:#11141b; border:1px solid var(--border); border-radius:7px; padding:6px; text-align:center; cursor:pointer; font-size:11px; }
+  .part-tile:hover { border-color:var(--accent); }
+  .part-tile img { width:84px; height:84px; background:#080a0f; border-radius:5px; display:block; margin:0 auto 5px; object-fit:contain; }
+  .log-box { background:#090b0f; border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-family:monospace; font-size:11px; color:var(--muted); max-height:140px; overflow:auto; white-space:pre-wrap; }
+  .doll-stage { position:relative; min-height:calc(100vh - 96px); overflow-x:hidden; }
+  .doll-viewport-card { width:100%; margin-bottom:0; }
+  .doll-canvas-wrap { background:#080a0f; border:1px solid var(--border); border-radius:10px; position:relative; height:clamp(540px, calc(100vh - 245px), 880px); overflow:hidden; }
+  .doll-drawer { position:absolute; top:0; right:0; bottom:0; width:min(460px, 90vw); max-height:100%; overflow-y:auto; z-index:30; margin-bottom:0; background:rgba(23,26,33,0.95); backdrop-filter:blur(8px); box-shadow:-12px 0 36px rgba(0,0,0,0.68); transition:transform 0.22s ease, opacity 0.2s ease; }
+  .doll-drawer.collapsed { transform:translateX(calc(100% + 20px)); opacity:0; pointer-events:none; }
+  .doll-drawer.dock-left { left:0; right:auto; box-shadow:12px 0 36px rgba(0,0,0,0.68); }
+  .doll-drawer.dock-left.collapsed { transform:translateX(calc(-100% - 20px)); }
+  @media (max-width: 760px) { .doll-drawer { width:100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🧊 M2EX Asset Composer（子專案 1：資產與紙娃娃工坊）</span>
+    <a href="/" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 切換回 Mod 產生器主頁</a>
+  </div>
+  <div class="nav">
+    <button class="nav-btn active" onclick="switchTab('catalog', this)">🖼 1. 圖卡牆與漏斗篩選</button>
+    <button class="nav-btn" onclick="switchTab('doll', this)">🧩 2. 紙娃娃即時混搭工坊</button>
+    <button class="nav-btn" onclick="switchTab('collector', this)">📥 3. 原版/DLC 素材採集</button>
+  </div>
+</header>
+
+<main>
+  <div id="embedNav" style="display:none;margin-bottom:10px;gap:8px;align-items:center;">
+    <button class="nav-btn active" id="embedBtnDoll" onclick="switchTab('doll', this)">🧩 紙娃娃即時混搭工坊</button>
+    <button class="nav-btn" id="embedBtnCollector" onclick="switchTab('collector', this)">📥 原版/DLC 素材採集</button>
+  </div>
+  <!-- TAB 1: UNIT CARD FUNNEL -->
+  <section id="tab-catalog" class="tab active">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <input id="fQ" placeholder="搜尋兵種 / 模型關鍵字..." oninput="loadUnits(0)" style="min-width:220px;" />
+        <select id="fMod" onchange="loadUnits(0)"><option value="">全部來源 Mod</option></select>
+        <select id="fCat" onchange="loadUnits(0)">
+          <option value="">全部兵種分類</option>
+          <option value="infantry">步兵 (infantry)</option>
+          <option value="cavalry">騎兵 (cavalry)</option>
+          <option value="missile">遠程 (missile)</option>
+          <option value="siege">攻城 (siege)</option>
+        </select>
+        <select id="fGrade" onchange="loadUnits(0)">
+          <option value="">全部面數評級</option>
+          <option value="S">S 級高模 (≥3500面)</option>
+          <option value="A">A 級中上 (≥1800面)</option>
+        </select>
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="fOnly3D" checked onchange="loadUnits(0)" /> 只顯示已有實體 3D 素材
+        </label>
+        <span id="catSummary" style="margin-left:auto;font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div class="grid" id="unitGrid"></div>
+      <div class="row" style="justify-content:center;margin-top:12px;">
+        <button class="btn" onclick="prevPage()">◀ 上一頁</button>
+        <span id="pageInfo" style="font-size:12px;color:var(--muted);"></span>
+        <button class="btn" onclick="nextPage()">下一頁 ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PAPER DOLL COMPOSER -->
+  <section id="tab-doll" class="tab">
+    <div class="doll-stage">
+      <!-- FULL-WIDTH REAL-TIME WEBGL -->
+      <div class="card doll-viewport-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="color:var(--accent);">即時 60 FPS WebGL 3D 預覽</strong>
+            <span id="rigBadge" class="badge">尚未載入模型</span>
+          </div>
+          <button id="btnToggleDrawer" class="btn btn-primary" style="padding:5px 11px;font-size:12px;" onclick="toggleDollDrawer()">✕ 收合配裝抽屜（檢視全模型）</button>
+        </div>
+        <div class="doll-canvas-wrap">
+          <canvas id="glCanvas" width="640" height="460" style="width:100%;height:100%;display:block;touch-action:none;cursor:grab;"></canvas>
+          <div id="splitPaneOverlay" style="position:absolute;inset:0;pointer-events:none;display:none;">
+            <div style="flex:1;border-right:1px solid rgba(212,164,74,0.45);position:relative;">
+              <span style="position:absolute;top:10px;left:10px;font-size:11px;font-weight:600;color:var(--accent);background:rgba(10,12,18,0.82);border:1px solid rgba(212,164,74,0.35);padding:3px 9px;border-radius:6px;">🚶 步兵 3D 視窗</span>
+            </div>
+            <div style="flex:1;position:relative;">
+              <span style="position:absolute;top:10px;left:10px;font-size:11px;font-weight:600;color:var(--info);background:rgba(10,12,18,0.82);border:1px solid rgba(88,166,255,0.35);padding:3px 9px;border-radius:6px;">🐎 騎兵 3D 視窗</span>
+            </div>
+          </div>
+          <div id="glStatus" style="position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--muted);background:rgba(10,12,18,0.8);padding:4px 8px;border-radius:5px;">
+            從「圖卡牆」點選任一士兵當基底，或開啟右側抽屜挑選本體
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn" onclick="M3D.autoSpin=!M3D.autoSpin">▶ 自動旋轉</button>
+          <button class="btn" onclick="M3D.flipY=!M3D.flipY; reloadAllTextures()">↕ 翻轉 UV</button>
+          <button class="btn" onclick="zoomAllCams(0.85)">🔍＋</button>
+          <button class="btn" onclick="zoomAllCams(1.18)">🔍－</button>
+          <div id="studioModeToggle" style="display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;" title="切換材質光影模式">
+            <button id="btnStudioUnlit" class="btn" style="border:0;border-radius:0;padding:5px 9px;font-size:11px;" onclick="setStudioRenderMode('unlit')">純貼圖 (Unlit)</button>
+            <button id="btnStudioVanilla" class="btn btn-primary" style="border:0;border-radius:0;padding:5px 9px;font-size:11px;" onclick="setStudioRenderMode('vanilla')">原版材質 (Vanilla)</button>
+            <button id="btnStudioEnhanced" class="btn" style="border:0;border-radius:0;padding:5px 9px;font-size:11px;" onclick="setStudioRenderMode('enhanced')">法線強化 (Enhanced)</button>
+          </div>
+          <button id="btnToggleWeapons" class="btn" onclick="toggleWeaponsVisible()" style="margin-left:auto;">⚔ 武器：顯示</button>
+          <button id="btnToggleMount" class="btn" onclick="toggleMountVisible()">🐎 坐騎：顯示</button>
+        </div>
+        <div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <select id="animSkelSel" onchange="loadAnimSlots()" style="font-size:11px;max-width:220px;">
+            <option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option>
+          </select>
+          <select id="animSlotSel" style="font-size:11px;max-width:210px;">
+            <option value="stand_a_idle">待機 (stand_a_idle)</option>
+          </select>
+          <button class="btn btn-primary" style="padding:4px 10px;font-size:11px;" onclick="loadAndPlayAnim()">▶ 套骨架播動畫</button>
+          <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="stopAnim()">⏹ T-Pose</button>
+        </div>
+        <div id="partsBar" style="display:none;"></div>
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" style="padding:4px 10px;font-size:11px;" onclick="captureUnitCards()">📸 3D 拍兵牌 (48×64 & 160×210 TGA)</button>
+          <span id="studioStatus" style="font-size:11px;color:var(--muted);">標準固定機位（步兵半身／騎兵 3/4）自動產出 32-bit TGA</span>
+          <div id="studioCards" class="row" style="gap:8px;margin-left:auto;"></div>
+        </div>
+      </div>
+
+      <!-- OVERLAY DRAWER (DOCKABLE LEFT / RIGHT) -->
+      <div id="dollDrawer" class="card doll-drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);">
+          <strong style="font-size:12px;color:var(--accent);">🧩 配裝與參數抽屜</strong>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnDockDrawer" class="btn" style="padding:3px 9px;font-size:11px;" onclick="toggleDrawerDock()">⇄ 移到左側</button>
+            <button class="btn" style="padding:3px 9px;font-size:11px;" onclick="toggleDollDrawer(false)">✕ 收合</button>
+          </div>
+        </div>
+        <!-- SCOPE & RECIPE BAR -->
+        <div style="background:#10131a;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:10px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+            <strong style="font-size:12px;color:var(--accent);">📋 配方起點 ＆ 搜尋範圍縮小</strong>
+            <div class="row" style="gap:6px;">
+              <input id="recipeFileInput" type="file" accept=".json" style="display:none;" onchange="importRecipeJson(this)" />
+              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('recipeFileInput').click()">📂 匯入 JSON 配方</button>
+              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="exportRecipeJson()">💾 匯出配方 JSON</button>
+            </div>
+          </div>
+          <div class="row" style="gap:8px;margin-bottom:6px;">
+            <select id="drawerUnitSel" onchange="if(this.value) sendToDoll(this.value)" style="flex:1;"><option value="">(選擇兵種載入 3D 紙娃娃...)</option></select>
+          </div>
+          <div class="row" style="gap:8px;">
+            <select id="scopeMod" onchange="onScopeChange()" style="flex:1;"><option value="">全部來源 Mod</option></select>
+            <select id="scopeCulture" onchange="onScopeChange()" style="flex:1;">
+              <option value="">全部文化圈 Tag</option>
+              <option value="northern_european">北歐 / 西歐 (northern_european)</option>
+              <option value="southern_european">南歐 / 義大利 (southern_european)</option>
+              <option value="eastern_european">東歐 / 羅斯 (eastern_european)</option>
+              <option value="middle_eastern">中東 / 草原 (middle_eastern)</option>
+              <option value="greek">希臘 / 拜占庭 (greek)</option>
+              <option value="mesoamerican">美洲 (mesoamerican)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- STEP TABS: BODY + PARALLEL INFANTRY & CAVALRY TRACKS -->
+        <div class="row" style="gap:6px;margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:8px;">
+          <button class="btn btn-primary step-btn" onclick="switchStep('body', this)">1. 本體 Mesh＋外皮</button>
+          <span style="width:1px;height:18px;background:var(--border);margin:0 2px;"></span>
+          <button class="btn step-btn" onclick="switchStep('infantry', this)">2. 步兵軌道 (Infantry)</button>
+          <span style="width:1px;height:18px;background:var(--border);margin:0 2px;"></span>
+          <button class="btn step-btn" onclick="switchStep('cavalry', this)">3. 騎兵軌道 (Cavalry)</button>
+          <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:11px;padding-left:8px;border-left:1px solid var(--border);">
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="chkTrackInfantry" checked onchange="onTrackToggle('infantry')" /> 步兵 ON
+            </label>
+            <span style="width:1px;height:14px;background:var(--border);"></span>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="chkTrackCavalry" onchange="onTrackToggle('cavalry')" /> 騎兵 ON
+            </label>
+          </div>
+        </div>
+
+        <!-- STEP 1: BODY MESH + SKIN -->
+        <div id="step-body" class="step-pane">
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:12px;">外皮貼圖（原皮）</strong>
+            <div class="row" style="margin-top:6px;">
+              <select id="skinTexSel" onchange="applyBodySkin()" style="flex:1;"><option value="">(尚未載入主貼圖)</option></select>
+            </div>
+          </div>
+          <div style="margin-bottom:10px;padding:8px;border:1px solid var(--border);border-radius:6px;background:rgba(15,20,30,0.65);">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:11px;color:var(--accent);">🏷 自訂素體篩選標籤（寫入本機庫）</strong>
+              <span id="meshTagTargetSha" style="font-size:10px;color:var(--muted);">尚未選擇素體</span>
+            </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <input id="meshTagCulture" placeholder="文化 (例: northern_european)" style="flex:1;min-width:120px;font-size:11px;" />
+              <input id="meshTagArmour" placeholder="甲冑/階級 (例: ug1_mail)" style="flex:1;min-width:110px;font-size:11px;" />
+              <input id="meshTagCustom" placeholder="自訂標籤 (逗號分隔)" style="flex:1;min-width:120px;font-size:11px;" />
+              <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="saveMeshUserTags()">💾 儲存標籤</button>
+            </div>
+          </div>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:12px;">士兵本體素體（自動隱藏武器）</strong>
+            <div class="row" style="gap:6px;">
+              <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;" title="依目前骨架軌道自動過濾相容 rig_family">
+                <input type="checkbox" id="chkRigAutoFilter" checked onchange="toggleRigAutoFilter(this.checked)" />
+                <span>rig_family 自動篩選</span>
+                <span id="rigFilterBadge" class="badge" style="font-size:10px;">humanoid_std,humanoid_ext</span>
+              </label>
+              <select id="bodyTagFilterSel" onchange="loadBodyWall(0)" style="width:130px;font-size:11px;">
+                <option value="">全部自訂標籤</option>
+              </select>
+              <input id="bodyQ" placeholder="關鍵字篩選本體..." oninput="loadBodyWall(0)" style="width:140px;" />
+            </div>
+          </div>
+          <div class="part-grid" id="bodyWall" style="max-height:260px;"></div>
+          <div class="row" style="justify-content:center;margin-top:6px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadBodyWall(Math.max(0,(STATE.bodyOffset||0)-18))">◀ 上一頁</button>
+            <span id="bodyPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((STATE.bodyOffset||0)+18<(STATE.bodyTotal||0)) loadBodyWall((STATE.bodyOffset||0)+18)">下一頁 ▶</button>
+          </div>
+        </div>
+
+        <!-- STEP 2: INFANTRY TRACK (SKELETON + LINKED WEAPONS) -->
+        <div id="step-infantry" class="step-pane" style="display:none;">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;padding:6px 8px;background:#10131a;border:1px solid var(--border);border-radius:6px;">
+            <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);">
+              <input type="checkbox" id="chkTrackInfantryPane" checked onchange="document.getElementById('chkTrackInfantry').checked=this.checked; onTrackToggle('infantry')" />
+              啟用步兵軌道 (Infantry Track)
+            </label>
+            <span id="infCompatHint" style="font-size:11px;color:var(--muted);">相容武器：sword, shield</span>
+          </div>
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <select id="infSkelCatSel" onchange="onTrackCatChange('infantry')" style="min-width:120px;"><option value="">全部步兵分類</option></select>
+            <select id="infSkelSel" onchange="onTrackSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
+            <select id="infAnimSlotSel" style="max-width:160px;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+            <button class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="playTrackAnim('infantry')">▶ 預覽步兵動作</button>
+          </div>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:12px;">步兵骨架連動武器庫（單品去重）</strong>
+            <div class="row" style="gap:4px;">
+              <select id="infSlotCatSel" onchange="loadTrackPartWall('infantry', 0)" style="font-size:11px;padding:3px 6px;">
+                <option value="">全部插槽</option>
+                <option value="primary">⚔ 主武器 Primary</option>
+                <option value="secondary">🗡 副武器 Secondary</option>
+                <option value="shield">🛡 盾牌 Shield</option>
+                <option value="equipment">🎒 裝備/箭袋</option>
+              </select>
+              <input id="infPartQ" placeholder="關鍵字篩選步兵武器..." oninput="loadTrackPartWall('infantry', 0)" style="width:140px;" />
+            </div>
+          </div>
+          <div id="infWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
+          <div class="part-grid" id="infPartWall" style="max-height:220px;"></div>
+          <div class="row" style="justify-content:center;margin-top:6px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('infantry', Math.max(0,(TRACKS.infantry.partOffset||0)-18))">◀ 上一頁</button>
+            <span id="infPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.infantry.partOffset||0)+18<(TRACKS.infantry.partTotal||0)) loadTrackPartWall('infantry', (TRACKS.infantry.partOffset||0)+18)">下一頁 ▶</button>
+          </div>
+          <div class="row" style="margin-top:8px;justify-content:space-between;">
+            <span id="infMixInfo" style="font-size:12px;color:var(--muted);">步兵已掛載武器：0 個</span>
+            <div class="row">
+              <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input type="checkbox" id="chkKeepBaseInf" onchange="TRACKS.infantry.keepBase=this.checked; for(const g of Object.keys(M3D.geom?.groups||{})){ if(_isAttGroup(g,M3D.groupRoles)) M3D.hiddenGroups[g]=!this.checked; } renderPartsBar(); uploadIndices(); if(TRACKS.infantry.extraParts.length) runComposePreview()" /> 保留自帶武器
+              </label>
+              <button class="btn" onclick="clearTrackWeapons('infantry')">🔄 清空步兵武器</button>
+              <button class="btn btn-primary" onclick="runComposePreview()">🎨 同步 3D 預覽</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: CAVALRY TRACK (SKELETON + MOUNT + LINKED WEAPONS) -->
+        <div id="step-cavalry" class="step-pane" style="display:none;">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;padding:6px 8px;background:#10131a;border:1px solid var(--border);border-radius:6px;">
+            <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--accent);">
+              <input type="checkbox" id="chkTrackCavalryPane" onchange="document.getElementById('chkTrackCavalry').checked=this.checked; onTrackToggle('cavalry')" />
+              啟用騎兵軌道 (Cavalry Track)
+            </label>
+            <span id="cavCompatHint" style="font-size:11px;color:var(--muted);">相容武器：spear, shield</span>
+          </div>
+          <div class="row" style="gap:6px;margin-bottom:8px;">
+            <select id="cavSkelCatSel" onchange="onTrackCatChange('cavalry')" style="min-width:120px;"><option value="">全部騎兵分類</option></select>
+            <select id="cavSkelSel" onchange="onTrackSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_lance">騎槍騎兵 (mtw2_hr_lance)</option></select>
+            <select id="cavAnimSlotSel" style="max-width:160px;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+            <button class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="playTrackAnim('cavalry')">▶ 預覽騎兵動作</button>
+          </div>
+          <div style="background:#10131a;border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px;">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12px;">坐騎選擇（依遊戲 `rider_offset` 對位）</strong>
+              <div class="row">
+                <input id="mountQ" placeholder="搜尋坐騎..." oninput="loadMountWall(0)" style="width:120px;" />
+                <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="clearMount()">🚶 卸下坐騎</button>
+              </div>
+            </div>
+            <div class="part-grid" id="mountWall" style="max-height:140px;"></div>
+            <select id="mountTexSel" onchange="applyMountTex()" style="width:100%;margin-top:6px;"><option value="">(坐騎貼圖：尚未選坐騎)</option></select>
+            <div id="mountInfo" style="font-size:11px;color:var(--muted);margin-top:4px;">目前：尚未選擇坐騎</div>
+          </div>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px;gap:6px;">
+            <strong style="font-size:12px;">騎兵骨架連動武器庫（單品去重）</strong>
+            <div class="row" style="gap:4px;">
+              <select id="cavSlotCatSel" onchange="loadTrackPartWall('cavalry', 0)" style="font-size:11px;padding:3px 6px;">
+                <option value="">全部插槽</option>
+                <option value="primary">⚔ 主武器 Primary</option>
+                <option value="secondary">🗡 副武器 Secondary</option>
+                <option value="shield">🛡 盾牌 Shield</option>
+                <option value="equipment">🎒 裝備/箭袋</option>
+              </select>
+              <input id="cavPartQ" placeholder="關鍵字篩選騎兵武器..." oninput="loadTrackPartWall('cavalry', 0)" style="width:140px;" />
+            </div>
+          </div>
+          <div id="cavWeaponPills" class="row" style="gap:5px;margin-bottom:8px;"></div>
+          <div class="part-grid" id="cavPartWall" style="max-height:180px;"></div>
+          <div class="row" style="justify-content:center;margin-top:6px;">
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadTrackPartWall('cavalry', Math.max(0,(TRACKS.cavalry.partOffset||0)-18))">◀ 上一頁</button>
+            <span id="cavPartPageInfo" style="font-size:11px;color:var(--muted);"></span>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="if((TRACKS.cavalry.partOffset||0)+18<(TRACKS.cavalry.partTotal||0)) loadTrackPartWall('cavalry', (TRACKS.cavalry.partOffset||0)+18)">下一頁 ▶</button>
+          </div>
+          <div class="row" style="margin-top:8px;justify-content:space-between;">
+            <span id="cavMixInfo" style="font-size:12px;color:var(--muted);">騎兵已掛載武器：0 個</span>
+            <div class="row">
+              <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+                <input type="checkbox" id="chkKeepBaseCav" onchange="TRACKS.cavalry.keepBase=this.checked; if(M3D.cavGeom) loadCavGeomIntoGL(M3D.cavGeom, M3D.cavGroupRoles, null); if(TRACKS.cavalry.extraParts.length) runComposePreview()" /> 保留自帶武器
+              </label>
+              <button class="btn" onclick="clearTrackWeapons('cavalry')">🔄 清空騎兵武器</button>
+              <button class="btn btn-primary" onclick="runComposePreview()">🎨 同步 3D 預覽</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="log-box" id="composeLog" style="margin-top:10px;">步驟提示：可先匯入 JSON 配方或由「兵種工坊」帶入，再依 1→2→3→4 順序組裝。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: COLLECTOR & HARVEST -->
+  <section id="tab-collector" class="tab">
+    <div class="card">
+      <h3>📥 原版 + 4 DLC 官方模型採集工具（`harvest-official`）</h3>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
+        目前 730 個灰階兵種是因為原版與 4 個 DLC `.pack` 僅索引 SHA-256 尚未解壓。可直接在此先做 Dry-Run 確認容量，再按需抽取 `.mesh` 或 `.mesh + .texture`。
+      </p>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="hvKinds">
+          <option value="mesh">只抽 3D 模型 (.mesh)</option>
+          <option value="mesh,texture" selected>抽取 3D 模型 + 貼圖 (.mesh, .texture)</option>
+        </select>
+        <button class="btn" onclick="runHarvest(true)">🔍 Dry-Run 檢查缺漏數量與大小</button>
+        <button class="btn btn-primary" onclick="runHarvest(false)">⬇ 開始採集入庫並重建資料庫</button>
+      </div>
+      <div class="log-box" id="harvestLog">尚未執行採集檢查。</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const STATE = { offset: 0, limit: 48, total: 0, units: [], unitId: "", bodySha: "", rigFamily: "", rigAutoFilter: true, baseAttSha: "", baseAttNormSha: "", baseNormSha: "", factionSkins: [], mountNormSha: "", extraParts: [], mountSha: "" };
+const TRACKS = {
+  infantry: { enabled: true, skelCat: "", skeleton: "mtw2_swordsman", animSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["sword", "shield"], keepBase: false, allSkeletons: [] },
+  cavalry: { enabled: false, skelCat: "", skeleton: "mtw2_hr_lance", animSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["spear", "shield"], keepBase: false, allSkeletons: [] },
+};
+const WEAPON_PILLS = [
+  { key: "", label: "全部相容" },
+  { key: "sword", label: "⚔ 劍" },
+  { key: "spear", label: "🔱 槍矛" },
+  { key: "axe", label: "🪓 斧錘" },
+  { key: "bow", label: "🏹 弓" },
+  { key: "crossbow", label: "🎯 十字弓" },
+  { key: "gun", label: "🔫 火槍" },
+  { key: "shield", label: "🛡 盾牌" },
+  { key: "quiver", label: "🪶 箭袋" },
+];
+const TRACK_DOM = {
+  infantry: { chk: "chkTrackInfantry", chkPane: "chkTrackInfantryPane", catSel: "infSkelCatSel", skelSel: "infSkelSel", slotSel: "infAnimSlotSel", slotCatSel: "infSlotCatSel", hint: "infCompatHint", pills: "infWeaponPills", q: "infPartQ", wall: "infPartWall", pageInfo: "infPartPageInfo", mixInfo: "infMixInfo", keepBase: "chkKeepBaseInf" },
+  cavalry: { chk: "chkTrackCavalry", chkPane: "chkTrackCavalryPane", catSel: "cavSkelCatSel", skelSel: "cavSkelSel", slotSel: "cavAnimSlotSel", slotCatSel: "cavSlotCatSel", hint: "cavCompatHint", pills: "cavWeaponPills", q: "cavPartQ", wall: "cavPartWall", pageInfo: "cavPartPageInfo", mixInfo: "cavMixInfo", keepBase: "chkKeepBaseCav" },
+};
+const M3D = { gl: null, prog: null, geom: null, cavGeom: null, mountGeom: null, showMount: true, studioMode: "vanilla", studioEnhanced: false, rotY: 0.35, rotX: 0.12, zoom: 1.55, infCam: { rotY: 0.35, rotX: 0.12, zoom: 1.55 }, cavCam: { rotY: 0.45, rotX: 0.10, zoom: 1.55 }, dragTarget: "single", autoSpin: false, flipY: false, dragging: false, lastX: 0, lastY: 0, variantChoice: {}, hiddenGroups: {}, groupRoles: {}, cavGroupRoles: {}, tex: null, texAtt: null, texCavAtt: null, texMount: null, texNorm: null, texAttNorm: null, texMountNorm: null, texEnv: null, hasTex: 0, hasTexAtt: 0, hasTexCavAtt: 0, hasTexMount: 0, hasTexNorm: 0, hasTexAttNorm: 0, hasTexMountNorm: 0, hasTexEnv: 0, bodyUvScale: [1, 1], bodyUvOffset: [0, 0], attUvScale: [1, 1], attUvOffset: [0, 0], cavAttUvScale: [1, 1], cavAttUvOffset: [0, 0], bodyCount: 0, attCount: 0, cavBodyCount: 0, cavAttCount: 0, mountCount: 0 };
+const THUMB_CACHE = new Map();
+const THUMB_GL = { cvs: null, gl: null, pr: null, b1: null, b2: null, ib: null };
+let THUMB_QUEUE = Promise.resolve();
+
+function _ensureThumbGL() {
+  if (THUMB_GL.gl) return THUMB_GL;
+  const cvs = document.createElement("canvas"); cvs.width = 96; cvs.height = 96;
+  const gl = cvs.getContext("webgl", { preserveDrawingBuffer: true });
+  if (!gl) return null;
+  const vs = `attribute vec3 aPos,aNorm; uniform mat4 uMVP; varying vec3 vN; void main(){ vN=aNorm; gl_Position=uMVP*vec4(aPos,1.0); }`;
+  const fs = `precision mediump float; varying vec3 vN; void main(){ float d=abs(dot(normalize(vN),normalize(vec3(0.5,0.8,0.6)))); gl_FragColor=vec4(vec3(0.45+0.45*d, 0.48+0.42*d, 0.54+0.35*d), 1.0); }`;
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+  const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  THUMB_GL.cvs = cvs; THUMB_GL.gl = gl; THUMB_GL.pr = pr;
+  THUMB_GL.b1 = gl.createBuffer(); THUMB_GL.b2 = gl.createBuffer(); THUMB_GL.ib = gl.createBuffer();
+  return THUMB_GL;
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + id).classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (id === "doll") {
+    initGL();
+    if (!document.getElementById("bodyWall").children.length) loadBodyWall(0);
+    if (!TRACKS.infantry.allSkeletons.length) {
+      loadTrackSkeletons("infantry").then(() => loadTrackPartWall("infantry", 0));
+    }
+    if (!TRACKS.cavalry.allSkeletons.length) {
+      loadTrackSkeletons("cavalry").then(() => loadTrackPartWall("cavalry", 0));
+    }
+    if (!document.getElementById("mountWall").children.length) loadMountWall(0);
+    if (!document.getElementById("animSkelSel").dataset.loaded) {
+      loadSkeletonList().then(() => { if (document.getElementById("animSlotSel").options.length <= 1) loadAnimSlots(); });
+    } else if (document.getElementById("animSlotSel").options.length <= 1) {
+      loadAnimSlots();
+    }
+  }
+}
+
+function switchStep(stepId, btn) {
+  document.querySelectorAll(".step-pane").forEach(p => p.style.display = "none");
+  document.querySelectorAll(".step-btn").forEach(b => b.classList.remove("btn-primary"));
+  const pane = document.getElementById("step-" + stepId);
+  if (pane) pane.style.display = "block";
+  if (btn) btn.classList.add("btn-primary");
+  if (stepId === "body" && !document.getElementById("bodyWall").children.length) loadBodyWall(0);
+  if (stepId === "infantry") {
+    if (!TRACKS.infantry.allSkeletons.length) loadTrackSkeletons("infantry").then(() => loadTrackPartWall("infantry", 0));
+    else if (!document.getElementById("infPartWall").children.length) loadTrackPartWall("infantry", 0);
+  }
+  if (stepId === "cavalry") {
+    if (!TRACKS.cavalry.allSkeletons.length) loadTrackSkeletons("cavalry").then(() => loadTrackPartWall("cavalry", 0));
+    else if (!document.getElementById("cavPartWall").children.length) loadTrackPartWall("cavalry", 0);
+    if (!document.getElementById("mountWall").children.length) loadMountWall(0);
+  }
+}
+
+function onScopeChange() {
+  loadBodyWall(0);
+  loadTrackPartWall("infantry", 0);
+  loadTrackPartWall("cavalry", 0);
+  loadMountWall(0);
+}
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.detail || r.statusText);
+  return d;
+}
+
+async function initMeta() {
+  try {
+    const s = await api("/api/status");
+    const modSel = document.getElementById("fMod");
+    const scopeMod = document.getElementById("scopeMod");
+    (s.indexes || []).forEach(m => {
+      const id = m.mod_id || m;
+      const o = document.createElement("option");
+      o.value = id; o.textContent = id; modSel.appendChild(o);
+      if (scopeMod) {
+        const o2 = document.createElement("option");
+        o2.value = id.split("@")[0]; o2.textContent = id; scopeMod.appendChild(o2);
+      }
+    });
+    await loadUnits(0);
+  } catch (e) {
+    document.getElementById("catSummary").textContent = "⚠️ 載入失敗: " + e.message;
+  }
+}
+
+async function loadUnits(off) {
+  STATE.offset = off;
+  const q = encodeURIComponent(document.getElementById("fQ").value.trim());
+  const mod = encodeURIComponent(document.getElementById("fMod").value);
+  const cat = encodeURIComponent(document.getElementById("fCat").value);
+  const mg = encodeURIComponent(document.getElementById("fGrade").value);
+  const d = await api(`/api/catalog/units?q=${q}&source=${mod}&category=${cat}&mesh_grade=${mg}&offset=${off}&limit=${STATE.limit}`);
+  let list = d.items || [];
+  const only3d = document.getElementById("fOnly3D").checked;
+  if (only3d) list = list.filter(u => (u.checks?.mesh_lod0_bytes || 0) > 0);
+  STATE.total = d.total || 0;
+  document.getElementById("catSummary").textContent = `顯示 ${list.length} 筆（總符合 ${STATE.total} 筆）`;
+  document.getElementById("pageInfo").textContent = `第 ${Math.floor(off / STATE.limit) + 1} 頁`;
+
+  const grid = document.getElementById("unitGrid");
+  grid.innerHTML = "";
+  const drawerSel = document.getElementById("drawerUnitSel");
+  if (drawerSel && off === 0 && !q && !mod && !cat && !mg) {
+    const curVal = drawerSel.value;
+    drawerSel.innerHTML = `<option value="">(從 ${STATE.total || list.length} 隻兵種選擇載入...)</option>` +
+      list.map(u => `<option value="${u.unit_id}">${u.display_name || u.unit_name || u.unit_id} [${u.source_mod || ''}]</option>`).join("");
+    if (curVal) drawerSel.value = curVal;
+  }
+  for (const u of list) {
+    const chk = u.checks || {};
+    const has3d = (chk.mesh_lod0_bytes || 0) > 0;
+    const div = document.createElement("div");
+    div.className = "tile" + (has3d ? "" : " dimmed");
+    const imgSrc = u.unit_card_sha256 ? `/api/card/${u.unit_card_sha256}.png` : "";
+    div.innerHTML = `
+      ${imgSrc ? `<img src="${imgSrc}" loading="lazy" />` : `<div style="width:76px;height:96px;background:#090b10;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);margin-bottom:6px;">無圖卡</div>`}
+      <div style="font-size:12px;font-weight:600;margin-bottom:3px;">${u.orig_name || u.original_type}</div>
+      <div style="margin-bottom:4px;"><span class="badge badge-${u.mesh_grade||'C'}">M:${u.mesh_grade||'C'}</span> <span style="font-size:10px;color:var(--muted);">${chk.soldier_triangles||0}面</span></div>
+      ${has3d ? `<button class="btn btn-primary" style="width:100%;padding:4px;font-size:11px;" onclick="sendToDoll('${u.id}')">🧩 送入紙娃娃</button>` : `<button class="btn" disabled style="width:100%;padding:4px;font-size:11px;">⏳ 無實體 3D</button>`}
+    `;
+    grid.appendChild(div);
+  }
+}
+function prevPage() { loadUnits(Math.max(0, STATE.offset - STATE.limit)); }
+function nextPage() { if (STATE.offset + STATE.limit < STATE.total) loadUnits(STATE.offset + STATE.limit); }
+
+async function sendToDoll(uid) {
+  STATE.unitId = uid;
+  STATE.extraParts = [];
+  TRACKS.infantry.extraParts = [];
+  TRACKS.cavalry.extraParts = [];
+  STATE.mountSha = "";
+  M3D.mountGeom = null;
+  M3D.cavGeom = null;
+  if (document.getElementById("chkKeepBaseInf")) document.getElementById("chkKeepBaseInf").checked = false;
+  if (document.getElementById("chkKeepBaseCav")) document.getElementById("chkKeepBaseCav").checked = false;
+  TRACKS.infantry.keepBase = false;
+  TRACKS.cavalry.keepBase = false;
+  switchTab("doll", document.querySelectorAll(".nav-btn")[1]);
+  initGL();
+  document.getElementById("glStatus").textContent = "⏳ 載入基底兵模中...";
+  const m3 = await api(`/api/unit/${encodeURIComponent(uid)}/mesh3d`);
+  STATE.factionSkins = m3.faction_skins || [];
+  STATE.bodyUvLayout = m3.uv_layout || null;
+  STATE.rigFamily = m3.rig?.rig_family || "";
+  updateRigFilterUI();
+  STATE.baseAttSha = m3.attachment_texture_sha256 || m3.att_texture_sha256 || m3.default_att_texture_sha256 || "";
+  STATE.baseAttNormSha = m3.attachment_normal_sha256 || "";
+  STATE.baseNormSha = m3.default_normal_texture_sha256 || "";
+
+  const sel = document.getElementById("skinTexSel");
+  if (STATE.factionSkins.length > 0) {
+    sel.innerHTML = STATE.factionSkins.map(s => {
+      const label = s.faction ? `${s.faction} · ${(s.diffuse_rel_path || s.diffuse_sha256).split("/").pop()}` : (s.diffuse_rel_path || s.diffuse_sha256).split("/").pop();
+      return `<option value="${s.diffuse_sha256}">${label}</option>`;
+    }).join("");
+  } else {
+    const utex = await api(`/api/unit/${encodeURIComponent(uid)}/textures`);
+    const diffs = (utex.textures || []).filter(t => t.kind === "diffuse");
+    sel.innerHTML = diffs.map(t => `<option value="${t.sha256}">${t.rel_path.split("/").pop()}</option>`).join("");
+  }
+  if (m3.default_texture_sha256) sel.value = m3.default_texture_sha256;
+
+  // Match body mesh_sha from /api/composer/parts
+  const mname = (m3.mesh_rel_path || "").split("/").pop().replace("_lod0.mesh", "");
+  const pRes = await api(`/api/composer/parts?category=body&q=${encodeURIComponent(mname)}&limit=5`);
+  STATE.bodySha = pRes.items?.[0]?.mesh_sha || "";
+
+  M3D.flipY = false;
+  M3D.hasTex = 0; M3D.hasTexNorm = 0; M3D.hasTexAtt = 0; M3D.hasTexAttNorm = 0;
+  loadGeomIntoGL(m3.geometry, m3.rig, m3.group_roles || {}, m3.uv_layout);
+  if (STATE.baseNormSha) {
+    loadTexInto(M3D.texNorm, normTexUrl(STATE.baseNormSha), "hasTexNorm");
+  }
+  applyBodySkin();
+  if (STATE.baseAttSha) {
+    loadTexInto(M3D.texAtt, `/api/texture/${STATE.baseAttSha}.png?tier=orig&max_px=1024&keep_alpha=true`, "hasTexAtt");
+  }
+  if (STATE.baseAttNormSha) {
+    loadTexInto(M3D.texAttNorm, normTexUrl(STATE.baseAttNormSha), "hasTexAttNorm");
+  }
+  if (m3.mount_mesh_sha) {
+    setTrackEnabled("cavalry", true);
+    setTrackEnabled("infantry", false);
+    await pickPart("mount", m3.mount_mesh_sha, m3.mount_name || "unit_mount");
+  } else {
+    setTrackEnabled("infantry", true);
+    setTrackEnabled("cavalry", false);
+    document.getElementById("mountInfo").textContent = "目前：步戰（無坐騎）";
+  }
+  await loadSkeletonList();
+  if (m3.default_skeleton) {
+    const skelSel = document.getElementById("animSkelSel");
+    const want = String(m3.default_skeleton).toLowerCase();
+    const opt = Array.from(skelSel.options).find(o => o.value.toLowerCase() === want);
+    if (opt) {
+      skelSel.value = opt.value;
+      await loadAnimSlots();
+    }
+    const targetTrack = (want.includes("_hr_") || want.includes("_cr_") || want.includes("elephant")) ? "cavalry" : "infantry";
+    const tSel = document.getElementById(TRACK_DOM[targetTrack].skelSel);
+    if (tSel) {
+      const tOpt = Array.from(tSel.options).find(o => o.value.toLowerCase() === want);
+      if (tOpt) {
+        tSel.value = tOpt.value;
+        await onTrackSkeletonChange(targetTrack);
+      }
+    }
+  }
+  document.getElementById("composeLog").textContent = `已載入基底：${uid} (${m3.mesh_rel_path})${m3.mount_name ? " ＋坐騎：" + m3.mount_name : ""}`;
+}
+
+function initGL() {
+  if (M3D.gl) return;
+  const cvs = document.getElementById("glCanvas");
+  const gl = cvs.getContext("webgl", { antialias: true, preserveDrawingBuffer: true });
+  if (!gl) return;
+  M3D.gl = gl;
+  const hasDeriv = !!gl.getExtension("OES_standard_derivatives");
+  const vs = `attribute vec3 aPos,aNorm; attribute vec2 aUv; uniform mat4 uMVP,uModel; uniform vec2 uUvScale,uUvOffset; varying vec3 vN,vWPos; varying vec2 vUv; void main(){ vN=normalize((uModel*vec4(aNorm,0.0)).xyz); vWPos=(uModel*vec4(aPos,1.0)).xyz; vUv=aUv*uUvScale+uUvOffset; gl_Position=uMVP*vec4(aPos,1.0); }`;
+  const fs = (hasDeriv ? "#extension GL_OES_standard_derivatives : enable\n" : "") + `precision mediump float;
+    varying vec3 vN, vWPos; varying vec2 vUv;
+    uniform sampler2D uTex, uNormTex, uEnvTex; uniform float uHasTex, uHasNorm, uHasEnv, uRenderMode, uStudioMode;
+    vec3 acesFilmic(vec3 x) {
+      float a = 2.51; float b = 0.03; float c = 2.43; float d = 0.59; float e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+    vec3 perturbNormal(vec3 N, vec3 p, vec2 uv) {
+      vec3 nMap = texture2D(uNormTex, uv).rgb * 2.0 - 1.0;
+      nMap.y = -nMap.y; // DirectX 9 normal map convention (Green channel = -Y)
+` + (hasDeriv ? `      vec3 dp1 = dFdx(p); vec3 dp2 = dFdy(p);
+      vec2 duv1 = dFdx(uv); vec2 duv2 = dFdy(uv);
+      vec3 dp2perp = cross(dp2, N); vec3 dp1perp = cross(N, dp1);
+      vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+      vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+      float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-6);
+      return normalize(T * (nMap.x * invmax) + B * (nMap.y * invmax) + N * nMap.z);
+` : `      vec3 up = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 T = normalize(cross(up, N)); vec3 B = cross(N, T);
+      return normalize(T * nMap.x + B * nMap.y + N * nMap.z);
+`) + `    }
+    vec3 envReflection(vec3 R) {
+      float y = clamp(R.y, -1.0, 1.0);
+      vec3 sky = mix(vec3(0.55, 0.62, 0.72), vec3(0.86, 0.91, 0.98), clamp(y, 0.0, 1.0));
+      vec3 ground = mix(vec3(0.32, 0.29, 0.25), vec3(0.50, 0.46, 0.40), clamp(y + 1.0, 0.0, 1.0));
+      return y >= 0.0 ? sky : ground;
+    }
+    void main(){
+      vec4 texel = uHasTex > 0.5 ? texture2D(uTex, vUv) : vec4(0.72, 0.74, 0.78, 1.0);
+      if (uHasTex > 0.5 && texel.a < 0.15) discard;
+      if (uRenderMode > 0.5 && uRenderMode < 1.5) { gl_FragColor = vec4(texel.rgb, 1.0); return; }
+      if (uStudioMode > 1.5 && uRenderMode < 1.5) { gl_FragColor = vec4(texel.rgb, 1.0); return; }
+      vec3 N = length(vN) > 1e-5 ? normalize(vN) : vec3(0.0, 0.0, 1.0);
+      if (!gl_FrontFacing) N = -N;
+      if (uHasNorm > 0.5) N = perturbNormal(N, vWPos, vUv);
+      float rawA = uHasNorm > 0.5 ? texture2D(uNormTex, vUv).a : 0.0;
+      if (uRenderMode >= 1.5) { gl_FragColor = vec4(vec3(rawA), 1.0); return; }
+      vec3 V  = normalize(vec3(0.0, 0.12, 1.0));
+      vec3 R = normalize(reflect(-V, N));
+      float envM = 2.0 * sqrt(R.x * R.x + R.y * R.y + (R.z + 1.0) * (R.z + 1.0));
+      vec2 envUv = clamp(R.xy / max(envM, 1e-4) + 0.5, 0.0, 1.0);
+      vec3 envSample = uHasEnv > 0.5 ? texture2D(uEnvTex, envUv).rgb : envReflection(R);
+      float ndv = clamp(dot(N, V), 0.0, 1.0);
+      float fresnel = pow(max(1.0 - ndv, 1e-4), 3.0);
+      vec3 base = texel.rgb;
+      if (uStudioMode > 0.5) {
+        // Enhanced Studio: Linear-space 3-point PBR-like lighting + ACESFilmicToneMapping(1.1) -> sRGB (matches HD viewer)
+        vec3 baseLin = pow(max(base, vec3(1e-4)), vec3(2.2));
+        vec3 envLin = pow(max(envSample, vec3(1e-4)), vec3(2.2));
+        vec3 L1 = normalize(vec3(0.48, 0.82, 0.78));   // keyLight (0xfff4e0, 2.2)
+        vec3 L2 = normalize(vec3(-0.68, 0.30, 0.45));  // soft fill
+        vec3 L3 = normalize(vec3(-0.35, 0.65, -0.82)); // rimLight (0x7aaeff, 1.1)
+        vec3 H1 = normalize(L1 + V);
+        float ndl1 = max(dot(N, L1), 0.0);
+        float ndl2 = max(dot(N, L2), 0.0);
+        float ndl3 = max(dot(N, L3), 0.0);
+        float gloss = uHasNorm > 0.5 ? (rawA > 0.002 ? clamp(pow(rawA, 0.65), 0.0, 1.0) : 0.0) : 0.25;
+        float metal = clamp(gloss * 0.65, 0.0, 0.55);
+        float rough = clamp(0.75 - gloss * 0.45, 0.22, 0.85);
+        vec3 diffAlb = baseLin * (1.0 - metal * 0.65);
+        vec3 hemiCol = mix(vec3(0.019, 0.016, 0.013), vec3(0.71, 0.81, 1.0), 0.5 + 0.5 * clamp(N.y, -1.0, 1.0)) * 0.42;
+        vec3 keyCol = vec3(1.0, 0.91, 0.75) * (ndl1 * 0.82);
+        vec3 fillCol = vec3(0.65, 0.72, 0.85) * (ndl2 * 0.16);
+        vec3 rimCol = vec3(0.20, 0.42, 1.0) * (ndl3 * 0.28 + fresnel * ndl3 * 0.45);
+        float shininess = mix(12.0, 64.0, 1.0 - rough);
+        float ndh = max(dot(N, H1), 0.0);
+        vec3 F0 = mix(vec3(0.04), baseLin, metal);
+        vec3 specCol = (ndh > 0.001 ? pow(ndh, shininess) : 0.0) * (0.18 + gloss * 0.95) * mix(vec3(1.0), baseLin, metal * 0.6);
+        vec3 envCol = envLin * F0 * (0.35 + 1.15 * fresnel) * (0.25 + gloss * 0.85);
+        vec3 litLin = diffAlb * (hemiCol + keyCol + fillCol) + baseLin * rimCol + specCol + envCol;
+        vec3 toneMapped = acesFilmic(litLin * 1.10);
+        gl_FragColor = vec4(pow(clamp(toneMapped, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+      } else {
+        // Vanilla 2006 flatter directional/ambient lighting & lower specular contrast
+        vec3 L1 = normalize(vec3(0.45, 0.85, 0.75));
+        vec3 L2 = normalize(vec3(-0.65, 0.35, -0.55));
+        vec3 H1 = normalize(L1 + V);
+        float ndl1 = max(dot(N, L1), 0.0);
+        float ndl2 = max(dot(N, L2), 0.0);
+        float hemi = 0.64 + 0.08 * clamp(N.y, -1.0, 1.0);
+        float gloss = uHasNorm > 0.5 ? (rawA > 0.002 ? rawA * 0.55 : 0.0) : 0.12;
+        float ndh = max(dot(N, H1), 0.0);
+        float spec = (ndh > 0.001 ? pow(ndh, 12.0) : 0.0) * (0.06 + gloss * 0.45);
+        vec3 envCol = envSample * (gloss * (0.12 + 0.18 * fresnel));
+        vec3 lit = base * (hemi + ndl1 * 0.42 + ndl2 * 0.12) + vec3(0.95, 0.96, 1.0) * spec + envCol * (0.35 + 0.65 * base);
+        gl_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
+      }
+    }`;
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error("Shader compile error:", gl.getShaderInfoLog(sh)); return sh; };
+  const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) console.error("Program link error:", gl.getProgramInfoLog(pr));
+  M3D.prog = pr;
+  M3D.posBuf = gl.createBuffer(); M3D.normBuf = gl.createBuffer(); M3D.uvBuf = gl.createBuffer();
+  M3D.idxBody = gl.createBuffer(); M3D.idxAtt = gl.createBuffer();
+  M3D.cPosBuf = gl.createBuffer(); M3D.cNormBuf = gl.createBuffer(); M3D.cUvBuf = gl.createBuffer();
+  M3D.idxCavBody = gl.createBuffer(); M3D.idxCavAtt = gl.createBuffer();
+  M3D.mPosBuf = gl.createBuffer(); M3D.mNormBuf = gl.createBuffer(); M3D.mUvBuf = gl.createBuffer(); M3D.idxMount = gl.createBuffer();
+  M3D.tex = gl.createTexture(); M3D.texAtt = gl.createTexture(); M3D.texCavAtt = gl.createTexture(); M3D.texMount = gl.createTexture(); M3D.texNorm = gl.createTexture();
+  M3D.texAttNorm = gl.createTexture(); M3D.texMountNorm = gl.createTexture(); M3D.texEnv = gl.createTexture();
+  M3D.hasTexEnv = 0;
+  loadTexInto(M3D.texEnv, "/api/composer/envmap.png", "hasTexEnv");
+
+  function _activeCam(clientX) {
+    const isBoth = !!(TRACKS.infantry.enabled && TRACKS.cavalry.enabled && M3D.cavGeom);
+    if (!isBoth) return M3D;
+    const rect = cvs.getBoundingClientRect();
+    return (clientX - rect.left) < rect.width * 0.5 ? M3D.infCam : M3D.cavCam;
+  }
+  cvs.addEventListener("pointerdown", e => {
+    M3D.dragging = true;
+    M3D.lastX = e.clientX; M3D.lastY = e.clientY;
+    const isBoth = !!(TRACKS.infantry.enabled && TRACKS.cavalry.enabled && M3D.cavGeom);
+    if (isBoth) {
+      const rect = cvs.getBoundingClientRect();
+      M3D.dragTarget = (e.clientX - rect.left) < rect.width * 0.5 ? "inf" : "cav";
+    } else {
+      M3D.dragTarget = "single";
+    }
+    cvs.setPointerCapture(e.pointerId);
+  });
+  cvs.addEventListener("pointermove", e => {
+    if (!M3D.dragging) return;
+    const cam = M3D.dragTarget === "inf" ? M3D.infCam : (M3D.dragTarget === "cav" ? M3D.cavCam : M3D);
+    cam.rotY += (e.clientX - M3D.lastX) * 0.012;
+    cam.rotX = Math.max(-1.2, Math.min(1.2, cam.rotX + (e.clientY - M3D.lastY) * 0.01));
+    M3D.lastX = e.clientX; M3D.lastY = e.clientY;
+  });
+  cvs.addEventListener("pointerup", () => M3D.dragging = false);
+  cvs.addEventListener("wheel", e => {
+    e.preventDefault();
+    const cam = _activeCam(e.clientX);
+    cam.zoom = Math.max(0.55, Math.min(4.0, cam.zoom * (e.deltaY > 0 ? 1.1 : 0.9)));
+  }, { passive: false });
+  requestAnimationFrame(renderLoop);
+}
+
+function zoomAllCams(factor) {
+  for (const cam of [M3D, M3D.infCam, M3D.cavCam]) {
+    cam.zoom = Math.max(0.55, Math.min(4.0, cam.zoom * factor));
+  }
+}
+
+function m4Mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+function m4Persp(f,a,n,fa){const t=1/Math.tan(f/2),nf=1/(n-fa);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fa+n)*nf,-1,0,0,2*fa*n*nf,0]);}
+function m4RY(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]);}
+function m4RX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]);}
+function m4T(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);}
+
+function loadTexInto(texObj, url, flagKey) {
+  if (!M3D.gl || !url) return;
+  const img = new Image(); img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const gl = M3D.gl; gl.bindTexture(gl.TEXTURE_2D, texObj);
+    const isPot = (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
+    const wrap = isPot ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!M3D.flipY);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    M3D[flagKey] = 1.0;
+    if (flagKey === "hasTexAtt" && M3D.geom) uploadIndices();
+  };
+  img.src = url;
+}
+
+function normTexUrl(sha) {
+  const upg = M3D.studioEnhanced ? "true" : "false";
+  return `/api/texture/${sha}.png?tier=orig&max_px=1024&keep_alpha=true&upgrade_normal=${upg}`;
+}
+function reloadActiveNormalTextures() {
+  if (STATE.baseNormSha) loadTexInto(M3D.texNorm, normTexUrl(STATE.baseNormSha), "hasTexNorm");
+  if (STATE.baseAttNormSha) loadTexInto(M3D.texAttNorm, normTexUrl(STATE.baseAttNormSha), "hasTexAttNorm");
+  if (STATE.mountNormSha) loadTexInto(M3D.texMountNorm, normTexUrl(STATE.mountNormSha), "hasTexMountNorm");
+}
+function setStudioRenderMode(mode) {
+  let normMode = "vanilla";
+  if (mode === true || mode === 1 || mode === "enhanced") normMode = "enhanced";
+  else if (mode === 2 || mode === "unlit") normMode = "unlit";
+  M3D.studioMode = normMode;
+  M3D.studioEnhanced = (normMode === "enhanced");
+  const btnU = document.getElementById("btnStudioUnlit");
+  const btnV = document.getElementById("btnStudioVanilla");
+  const btnE = document.getElementById("btnStudioEnhanced");
+  if (btnU) btnU.classList.toggle("btn-primary", normMode === "unlit");
+  if (btnV) btnV.classList.toggle("btn-primary", normMode === "vanilla");
+  if (btnE) btnE.classList.toggle("btn-primary", normMode === "enhanced");
+  reloadActiveNormalTextures();
+}
+
+function applyBodySkin() {
+  const sha = document.getElementById("skinTexSel").value;
+  if (!sha) return;
+  const u = `/api/texture/${sha}.png?tier=orig&max_px=1024&keep_alpha=true`;
+  loadTexInto(M3D.tex, u, "hasTex");
+  const match = (STATE.factionSkins || []).find(s => s.diffuse_sha256 === sha);
+  if (match) {
+    if (match.normal_sha256 && match.normal_sha256 !== STATE.baseNormSha) {
+      STATE.baseNormSha = match.normal_sha256;
+      M3D.hasTexNorm = 0;
+      loadTexInto(M3D.texNorm, normTexUrl(STATE.baseNormSha), "hasTexNorm");
+    }
+    if (match.att_diffuse_sha256 && match.att_diffuse_sha256 !== STATE.baseAttSha) {
+      STATE.baseAttSha = match.att_diffuse_sha256;
+      M3D.hasTexAtt = 0;
+      loadTexInto(M3D.texAtt, `/api/texture/${STATE.baseAttSha}.png?tier=orig&max_px=1024&keep_alpha=true`, "hasTexAtt");
+    }
+    if (match.att_normal_sha256 && match.att_normal_sha256 !== STATE.baseAttNormSha) {
+      STATE.baseAttNormSha = match.att_normal_sha256;
+      M3D.hasTexAttNorm = 0;
+      loadTexInto(M3D.texAttNorm, normTexUrl(STATE.baseAttNormSha), "hasTexAttNorm");
+    }
+  }
+}
+function applyMountTex() {
+  const sha = document.getElementById("mountTexSel").value;
+  if (!sha) { M3D.hasTexMount = 0; return; }
+  loadTexInto(M3D.texMount, `/api/texture/${sha}.png?tier=orig&max_px=1024&keep_alpha=true`, "hasTexMount");
+}
+
+function reloadAllTextures() {
+  applyBodySkin();
+  applyMountTex();
+  if (STATE.baseAttSha) loadTexInto(M3D.texAtt, `/api/texture/${STATE.baseAttSha}.png?tier=orig&max_px=1024&keep_alpha=true`, "hasTexAtt");
+  reloadActiveNormalTextures();
+  loadTexInto(M3D.texEnv, "/api/composer/envmap.png", "hasTexEnv");
+}
+
+function _isAttGroup(g, roles) {
+  const gl_g = g.toLowerCase();
+  return (roles && roles[g]?.texture_slot === "attachment") || gl_g.includes("primary") || gl_g.includes("secondary") || gl_g.includes("shield") || gl_g.includes("quiver") || gl_g.includes("ramrod") || gl_g.includes("equipment") || gl_g.includes("ballista") || gl_g.includes("cannon");
+}
+
+function applyUvLayout(geom, roles, uvLayout) {
+  if (uvLayout && typeof uvLayout === "object") {
+    M3D.bodyUvScale = [uvLayout.body_uv_u_scale ?? 1.0, 1.0];
+    M3D.bodyUvOffset = [uvLayout.body_uv_u_offset ?? 0.0, 0.0];
+    M3D.attUvScale = [uvLayout.att_uv_u_scale ?? 1.0, 1.0];
+    M3D.attUvOffset = [uvLayout.att_uv_u_offset ?? 0.0, 0.0];
+    return;
+  }
+  let bodyMaxU = -1e9, attMinU = 1e9, hasBody = false, hasAtt = false;
+  const uvs = geom?.uvs || [];
+  for (const [g, list] of Object.entries(geom?.groups || {})) {
+    const isAtt = _isAttGroup(g, roles);
+    for (const item of list) {
+      for (const vi of item.indices) {
+        const u = uvs[vi * 2];
+        if (u === undefined) continue;
+        if (isAtt) { hasAtt = true; if (u < attMinU) attMinU = u; }
+        else { hasBody = true; if (u > bodyMaxU) bodyMaxU = u; }
+      }
+    }
+  }
+  if (hasBody && hasAtt && bodyMaxU <= 0.51 && attMinU >= 0.49) {
+    M3D.bodyUvScale = [2.0, 1.0]; M3D.bodyUvOffset = [0.0, 0.0];
+    M3D.attUvScale = [2.0, 1.0]; M3D.attUvOffset = [-1.0, 0.0];
+  } else {
+    M3D.bodyUvScale = [1.0, 1.0]; M3D.bodyUvOffset = [0.0, 0.0];
+    M3D.attUvScale = [1.0, 1.0]; M3D.attUvOffset = [0.0, 0.0];
+  }
+}
+
+function loadGeomIntoGL(geom, rig, roles, uvLayout) {
+  M3D.geom = geom; M3D.groupRoles = roles || {}; M3D.variantChoice = {}; M3D.hiddenGroups = {};
+  M3D.weaponsVisible = !!TRACKS.infantry.keepBase;
+  if (!M3D.weaponsVisible) {
+    for (const g of Object.keys(geom.groups || {})) {
+      if (_isAttGroup(g, M3D.groupRoles)) M3D.hiddenGroups[g] = true;
+    }
+  }
+  const wBtn = document.getElementById("btnToggleWeapons");
+  if (wBtn) wBtn.textContent = M3D.weaponsVisible ? "⚔ 武器：顯示" : "⚔ 武器：隱藏";
+  applyUvLayout(geom, M3D.groupRoles, uvLayout);
+  M3D.basePos = new Float32Array(geom.positions);
+  M3D.skinnedPos = new Float32Array(geom.positions);
+  M3D.baseNorm = new Float32Array(geom.normals);
+  M3D.skinnedNorm = new Float32Array(geom.normals);
+  const gl = M3D.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.posBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.basePos, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.normBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.baseNorm, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.uvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geom.uvs), gl.STATIC_DRAW);
+  document.getElementById("rigBadge").textContent = `${rig?.rig_family || "?"} (max_bone=${rig?.max_bone ?? "?"})`;
+  document.getElementById("glStatus").textContent = `✅ ${geom.vertex_count} 頂點 ｜ 拖曳旋轉 360°`;
+  renderPartsBar(); uploadIndices();
+}
+
+function _quatToMat4(qx, qy, qz, qw, tx, ty, tz) {
+  const x2=qx+qx, y2=qy+qy, z2=qz+qz;
+  const xx=qx*x2, xy=qx*y2, xz=qx*z2, yy=qy*y2, yz=qy*z2, zz=qz*z2;
+  const wx=qw*x2, wy=qw*y2, wz=qw*z2;
+  // Column-major 4x4 for m4Mul
+  return new Float32Array([
+    1-(yy+zz), xy+wz, xz-wy, 0,
+    xy-wz, 1-(xx+zz), yz+wx, 0,
+    xz+wy, yz-wx, 1-(xx+yy), 0,
+    tx, ty, tz, 1
+  ]);
+}
+
+function _invBindToMat4(ib) {
+  // Row-major 3x4 -> column-major 4x4
+  return new Float32Array([
+    ib[0], ib[4], ib[8], 0,
+    ib[1], ib[5], ib[9], 0,
+    ib[2], ib[6], ib[10], 0,
+    ib[3], ib[7], ib[11], 1
+  ]);
+}
+
+const SKEL_LABELS = {
+  mtw2_swordsman: "劍盾", mtw2_slow_swordsman: "重裝劍盾",
+  mtw2_2hswordsman: "雙手劍", mtw2_slow_2hswordsman: "重裝雙手劍",
+  mtw2_spear: "長槍", mtw2_pike: "長矛方陣", mtw2_halberd: "戟兵", mtw2_2haxe: "雙手斧",
+  mtw2_arquebus: "火槍", mtw2_musket: "火繩槍", mtw2_handgunner: "手銃",
+  mtw2_bowman: "弓兵", mtw2_crossbow: "弩兵", mtw2_pavise_crossbow: "大盾弩兵", mtw2_javelin: "標槍兵", mtw2_peasant: "農民",
+  mtw2_hr_spear: "騎槍騎兵", mtw2_hr_swordsman: "劍盾騎兵", mtw2_hr_arquebus: "火槍騎兵",
+  mtw2_hr_bowman: "弓騎兵", mtw2_hr_crossbow: "弩騎兵", mtw2_hr_javelin: "標槍騎兵",
+  fs_heavy_horse: "重甲戰馬", fs_fast_horse: "輕騎戰馬", fs_camel: "駱駝", fs_elephant: "戰象"
+};
+
+async function loadSkeletonList() {
+  const sel = document.getElementById("animSkelSel");
+  if (!sel || sel.dataset.loaded === "1") return;
+  try {
+    const d = await api("/api/composer/skeletons");
+    const list = d.skeletons || [];
+    if (!list.length) return;
+    const prev = sel.value;
+    sel.innerHTML = list.map(s => {
+      const k = (s.name || "").toLowerCase();
+      const lbl = SKEL_LABELS[k] ? `${SKEL_LABELS[k]} (${s.name})` : s.name;
+      const cnt = s.slot_count ? ` [${s.slot_count}]` : "";
+      return `<option value="${s.name}">${lbl}${cnt}</option>`;
+    }).join("");
+    if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    sel.dataset.loaded = "1";
+  } catch {}
+}
+
+async function loadAnimSlots() {
+  const skel = document.getElementById("animSkelSel").value;
+  try {
+    const d = await api(`/api/composer/anim_slots?skeleton=${encodeURIComponent(skel)}`);
+    const sel = document.getElementById("animSlotSel");
+    const labelOf = s => {
+      if (s === "stand_a_idle") return "待機 (stand_a_idle)";
+      if (s === "ready") return "戒備 (ready)";
+      if (s === "walk") return "行走 (walk)";
+      if (s === "run") return "奔跑 (run)";
+      if (s.includes("attack") || s.includes("slash") || s.includes("stab") || s.includes("fire")) return "⚔ " + s;
+      return s;
+    };
+    sel.innerHTML = (d.slots || []).map(it => `<option value="${it.slot}">${labelOf(it.slot)}</option>`).join("") || `<option value="stand_a_idle">stand_a_idle</option>`;
+  } catch {}
+}
+
+async function playTrackAnim(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  const skel = document.getElementById(dom.skelSel)?.value || tr.skeleton;
+  const slot = document.getElementById(dom.slotSel)?.value || tr.animSlot || "stand_a_idle";
+  const isCav = track === "cavalry";
+  const targetGeom = (isCav && TRACKS.infantry.enabled && M3D.cavGeom) ? M3D.cavGeom : M3D.geom;
+  if (!targetGeom || !targetGeom.has_skin) return alert("目前模型缺少骨骼權重資料，無法套用動畫");
+  const res = await api(`/api/composer/anim?skeleton=${encodeURIComponent(skel)}&slot=${encodeURIComponent(slot)}`);
+  if (!res.anim) return alert(`找不到動作檔：${res.cas_rel}`);
+  const st = { bones: res.bones, anim: res.anim, frame: 0, lastTick: performance.now(), playing: true };
+  if (isCav && TRACKS.infantry.enabled && M3D.cavGeom) {
+    M3D.cavAnimState = st;
+  } else {
+    M3D.animState = st;
+  }
+  if (isCav && M3D.mountGeom && M3D.mountGeom.has_skin) {
+    try {
+      const mSkel = M3D.mountSkeleton || "fs_heavy_horse";
+      const mSlot = slot.includes("run") || slot.includes("charge") ? "run" : (slot.includes("walk") ? "walk" : "stand_a_idle");
+      const mRes = await api(`/api/composer/anim?skeleton=${encodeURIComponent(mSkel)}&slot=${encodeURIComponent(mSlot)}`);
+      if (mRes.anim) {
+        M3D.mountAnimState = { bones: mRes.bones, anim: mRes.anim, frame: 0, lastTick: performance.now(), playing: true };
+      }
+    } catch { M3D.mountAnimState = null; }
+  }
+  document.getElementById("composeLog").textContent = `▶ 播放 [${track}] 骨架動作：${skel} / ${slot} (${res.anim.nframes} 幀)`;
+}
+
+async function loadAndPlayAnim() {
+  if (!M3D.geom || !M3D.geom.has_skin) return alert("目前模型缺少骨骼權重資料，無法套用動畫");
+  const skel = document.getElementById("animSkelSel").value;
+  const slot = document.getElementById("animSlotSel").value;
+  const res = await api(`/api/composer/anim?skeleton=${encodeURIComponent(skel)}&slot=${encodeURIComponent(slot)}`);
+  if (!res.anim) return alert(`找不到動作檔：${res.cas_rel}`);
+  M3D.animState = { bones: res.bones, anim: res.anim, frame: 0, lastTick: performance.now(), playing: true };
+
+  // Also animate the mount if equipped & cavalry track enabled
+  if (TRACKS.cavalry.enabled && M3D.mountGeom && M3D.mountGeom.has_skin) {
+    try {
+      const mSkel = M3D.mountSkeleton || "fs_heavy_horse";
+      const mSlot = slot.includes("run") || slot.includes("charge") ? "run" : (slot.includes("walk") ? "walk" : "stand_a_idle");
+      const mRes = await api(`/api/composer/anim?skeleton=${encodeURIComponent(mSkel)}&slot=${encodeURIComponent(mSlot)}`);
+      if (mRes.anim) {
+        M3D.mountAnimState = { bones: mRes.bones, anim: mRes.anim, frame: 0, lastTick: performance.now(), playing: true };
+      }
+    } catch { M3D.mountAnimState = null; }
+  }
+  document.getElementById("composeLog").textContent = `▶ 播放骨架動作：${skel} / ${slot} (${res.anim.nframes} 幀)`;
+}
+
+function stopAnim() {
+  M3D.animState = null;
+  M3D.cavAnimState = null;
+  M3D.mountAnimState = null;
+  if (M3D.gl && M3D.basePos) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.posBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.basePos, M3D.DYNAMIC_DRAW);
+  }
+  if (M3D.gl && M3D.baseNorm) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.normBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.baseNorm, M3D.DYNAMIC_DRAW);
+  }
+  if (M3D.gl && M3D.cBasePos) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.cPosBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.cBasePos, M3D.DYNAMIC_DRAW);
+  }
+  if (M3D.gl && M3D.cBaseNorm) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.cNormBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.cBaseNorm, M3D.DYNAMIC_DRAW);
+  }
+  if (M3D.gl && M3D.mBasePos) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.mPosBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.mBasePos, M3D.DYNAMIC_DRAW);
+  }
+  if (M3D.gl && M3D.mBaseNorm) {
+    M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, M3D.mNormBuf);
+    M3D.gl.bufferData(M3D.gl.ARRAY_BUFFER, M3D.mBaseNorm, M3D.DYNAMIC_DRAW);
+  }
+}
+
+function _applySkeletonFrame(geom, basePos, skinnedPos, posBuf, baseNorm, skinnedNorm, normBuf, st, now) {
+  if (!st || !st.playing || !geom || !geom.has_skin) return;
+  if (now - st.lastTick < 33) return;
+  st.lastTick = now;
+  const { bones, anim } = st;
+  const f = st.frame % anim.nframes;
+  st.frame = (st.frame + 1) % anim.nframes;
+  const nb = Math.min(bones.length, anim.nbones);
+  const qBase = f * anim.nbones * 4;
+  const worldMats = new Array(nb);
+  const skinMats = new Array(26);
+  let saddleIdx = -1;
+  for (let i = 0; i < nb; i++) {
+    const qx = anim.quats[qBase + i*4], qy = anim.quats[qBase + i*4 + 1], qz = anim.quats[qBase + i*4 + 2], qw = anim.quats[qBase + i*4 + 3];
+    const lp = bones[i].local_pos;
+    const localM = _quatToMat4(qx, qy, qz, qw, lp[0], lp[1], lp[2]);
+    const p = bones[i].parent;
+    worldMats[i] = (p >= 0 && p < nb) ? m4Mul(worldMats[p], localM) : localM;
+    skinMats[i] = m4Mul(worldMats[i], _invBindToMat4(bones[i].inv_bind));
+    if (saddleIdx < 0 && (bones[i].name || "").toLowerCase().includes("saddle")) saddleIdx = i;
+  }
+  if (nb > 0) {
+    const si = saddleIdx >= 0 ? saddleIdx : 0;
+    const wm = worldMats[si];
+    st.saddleWorldPos = [wm[12], wm[13], wm[14]];
+  }
+  for (let k = nb; k < 26; k++) skinMats[k] = skinMats[Math.min(12, nb - 1)];
+
+  const vc = geom.vertex_count, bi = geom.bone_indices, bw = geom.bone_weights;
+  for (let v = 0; v < vc; v++) {
+    const x = basePos[v*3], y = basePos[v*3+1], z = basePos[v*3+2];
+    const nx = baseNorm[v*3], ny = baseNorm[v*3+1], nz = baseNorm[v*3+2];
+    let bPrim = bi[v*2+1], bSec = bi[v*2];
+    let wPrim = bw[v*2], wSec = bw[v*2+1];
+    if (bPrim >= 26) { bPrim = 0; wPrim = 1; wSec = 0; }
+    if (bSec >= 26) { bSec = bPrim; wSec = 0; }
+    const m0 = skinMats[bPrim], m1 = skinMats[bSec];
+    const sx0 = m0[0]*x + m0[4]*y + m0[8]*z + m0[12];
+    const sy0 = m0[1]*x + m0[5]*y + m0[9]*z + m0[13];
+    const sz0 = m0[2]*x + m0[6]*y + m0[10]*z + m0[14];
+    let snx = m0[0]*nx + m0[4]*ny + m0[8]*nz;
+    let sny = m0[1]*nx + m0[5]*ny + m0[9]*nz;
+    let snz = m0[2]*nx + m0[6]*ny + m0[10]*nz;
+    if (wSec > 0.001) {
+      const sx1 = m1[0]*x + m1[4]*y + m1[8]*z + m1[12];
+      const sy1 = m1[1]*x + m1[5]*y + m1[9]*z + m1[13];
+      const sz1 = m1[2]*x + m1[6]*y + m1[10]*z + m1[14];
+      skinnedPos[v*3] = sx0*wPrim + sx1*wSec; skinnedPos[v*3+1] = sy0*wPrim + sy1*wSec; skinnedPos[v*3+2] = sz0*wPrim + sz1*wSec;
+      const nx1 = m1[0]*nx + m1[4]*ny + m1[8]*nz;
+      const ny1 = m1[1]*nx + m1[5]*ny + m1[9]*nz;
+      const nz1 = m1[2]*nx + m1[6]*ny + m1[10]*nz;
+      snx = snx*wPrim + nx1*wSec; sny = sny*wPrim + ny1*wSec; snz = snz*wPrim + nz1*wSec;
+    } else {
+      skinnedPos[v*3] = sx0; skinnedPos[v*3+1] = sy0; skinnedPos[v*3+2] = sz0;
+    }
+    const nlen = Math.hypot(snx, sny, snz) || 1.0;
+    skinnedNorm[v*3] = snx / nlen; skinnedNorm[v*3+1] = sny / nlen; skinnedNorm[v*3+2] = snz / nlen;
+  }
+  M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, posBuf);
+  M3D.gl.bufferSubData(M3D.gl.ARRAY_BUFFER, 0, skinnedPos);
+  M3D.gl.bindBuffer(M3D.gl.ARRAY_BUFFER, normBuf);
+  M3D.gl.bufferSubData(M3D.gl.ARRAY_BUFFER, 0, skinnedNorm);
+}
+
+function _stepSkinning(now) {
+  _applySkeletonFrame(M3D.geom, M3D.basePos, M3D.skinnedPos, M3D.posBuf, M3D.baseNorm, M3D.skinnedNorm, M3D.normBuf, M3D.animState, now);
+  if (M3D.cavGeom && TRACKS.cavalry.enabled && TRACKS.infantry.enabled) {
+    _applySkeletonFrame(M3D.cavGeom, M3D.cBasePos, M3D.cSkinnedPos, M3D.cPosBuf, M3D.cBaseNorm, M3D.cSkinnedNorm, M3D.cNormBuf, M3D.cavAnimState, now);
+  }
+  if (M3D.mountGeom && M3D.showMount && TRACKS.cavalry.enabled) {
+    _applySkeletonFrame(M3D.mountGeom, M3D.mBasePos, M3D.mSkinnedPos, M3D.mPosBuf, M3D.mBaseNorm, M3D.mSkinnedNorm, M3D.mNormBuf, M3D.mountAnimState, now);
+  }
+}
+
+function loadCavGeomIntoGL(geom, roles, uvLayout) {
+  const gl = M3D.gl; if (!gl || !geom) return;
+  M3D.cavGeom = geom;
+  M3D.cavGroupRoles = roles || {};
+  const uvl = uvLayout || {};
+  M3D.cavAttUvScale = [uvl.att_uv_u_scale ?? 1.0, 1.0];
+  M3D.cavAttUvOffset = [uvl.att_uv_u_offset ?? 0.0, 0.0];
+  M3D.cBasePos = new Float32Array(geom.positions);
+  M3D.cSkinnedPos = new Float32Array(geom.positions);
+  M3D.cBaseNorm = new Float32Array(geom.normals);
+  M3D.cSkinnedNorm = new Float32Array(geom.normals);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cPosBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.cBasePos, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cNormBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.cBaseNorm, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cUvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geom.uvs), gl.STATIC_DRAW);
+  const bIdx = [], aIdx = [];
+  for (const [g, list] of Object.entries(geom.groups || {})) {
+    const arr = list[0].indices;
+    const isAtt = _isAttGroup(g, M3D.cavGroupRoles);
+    if (isAtt && !TRACKS.cavalry.keepBase) continue;
+    const dst = ((M3D.hasTexCavAtt || M3D.hasTexAtt || STATE.baseAttSha) && isAtt) ? aIdx : bIdx;
+    for (let i = 0; i < arr.length; i++) dst.push(arr[i]);
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxCavBody); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bIdx), gl.STATIC_DRAW); M3D.cavBodyCount = bIdx.length;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxCavAtt); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(aIdx), gl.STATIC_DRAW); M3D.cavAttCount = aIdx.length;
+}
+
+function renderPartsBar() {
+  const bar = document.getElementById("partsBar");
+  bar.innerHTML = Object.entries(M3D.geom.groups || {}).map(([g, list]) => {
+    const pick = (M3D.variantChoice[g] || 0) % list.length;
+    const vis = !M3D.hiddenGroups[g];
+    const opts = list.map((it, i) => `<option value="${i}" ${i===pick?"selected":""}>${it.name}</option>`).join("");
+    return `<div style="display:flex;align-items:center;gap:4px;background:#11141b;border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:11px;">
+      <input type="checkbox" ${vis?"checked":""} onchange="M3D.hiddenGroups['${g}']=!this.checked; uploadIndices();" style="width:auto;margin:0;" />
+      <strong>${g}</strong>
+      ${list.length>1 ? `<select onchange="M3D.variantChoice['${g}']=Number(this.value); uploadIndices();" style="font-size:11px;padding:1px 3px;">${opts}</select>` : `<span style="color:var(--muted);">${list[0].name}</span>`}
+    </div>`;
+  }).join("");
+}
+
+function uploadIndices() {
+  const gl = M3D.gl; if (!gl || !M3D.geom) return;
+  const bIdx = [], aIdx = [];
+  for (const [g, list] of Object.entries(M3D.geom.groups || {})) {
+    if (M3D.hiddenGroups[g]) continue;
+    const arr = list[(M3D.variantChoice[g] || 0) % list.length].indices;
+    const isAtt = _isAttGroup(g, M3D.groupRoles);
+    const dst = ((M3D.hasTexAtt || STATE.baseAttSha) && isAtt) ? aIdx : bIdx;
+    for (let i = 0; i < arr.length; i++) dst.push(arr[i]);
+  }
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxBody); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bIdx), gl.STATIC_DRAW); M3D.bodyCount = bIdx.length;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxAtt); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(aIdx), gl.STATIC_DRAW); M3D.attCount = aIdx.length;
+}
+
+function toggleDollDrawer(forceOpen) {
+  const drawer = document.getElementById("dollDrawer");
+  const btn = document.getElementById("btnToggleDrawer");
+  if (!drawer) return;
+  const open = typeof forceOpen === "boolean" ? forceOpen : drawer.classList.contains("collapsed");
+  drawer.classList.toggle("collapsed", !open);
+  if (btn) {
+    btn.textContent = open ? "✕ 收合配裝抽屜（檢視全模型）" : "☰ 開啟配裝抽屜";
+    btn.classList.toggle("btn-primary", open);
+  }
+}
+
+function toggleDrawerDock() {
+  const drawer = document.getElementById("dollDrawer");
+  const btn = document.getElementById("btnDockDrawer");
+  if (!drawer) return;
+  const isLeft = drawer.classList.toggle("dock-left");
+  if (btn) btn.textContent = isLeft ? "⇄ 移到右側" : "⇄ 移到左側";
+}
+
+function toggleWeaponsVisible() {
+  M3D.weaponsVisible = !(M3D.weaponsVisible ?? !!TRACKS.infantry.keepBase);
+  const vis = M3D.weaponsVisible;
+  TRACKS.infantry.keepBase = vis;
+  TRACKS.cavalry.keepBase = vis;
+  const cbInf = document.getElementById("chkKeepBaseInf");
+  const cbCav = document.getElementById("chkKeepBaseCav");
+  if (cbInf) cbInf.checked = vis;
+  if (cbCav) cbCav.checked = vis;
+  for (const g of Object.keys(M3D.geom?.groups || {})) {
+    if (_isAttGroup(g, M3D.groupRoles)) M3D.hiddenGroups[g] = !vis;
+  }
+  for (const g of Object.keys(M3D.cavGeom?.groups || {})) {
+    if (_isAttGroup(g, M3D.cavGroupRoles)) M3D.hiddenGroups[g] = !vis;
+  }
+  uploadIndices();
+  if (typeof uploadCavIndices === "function" && M3D.cavGeom) uploadCavIndices();
+  const btn = document.getElementById("btnToggleWeapons");
+  if (btn) btn.textContent = vis ? "⚔ 武器：顯示" : "⚔ 武器：隱藏";
+}
+
+function toggleMountVisible() {
+  M3D.showMount = !M3D.showMount;
+  const btn = document.getElementById("btnToggleMount");
+  if (btn) btn.textContent = M3D.showMount ? "🐎 坐騎：顯示" : "🐎 坐騎：隱藏";
+}
+
+function renderFrame(cam) {
+  const gl = M3D.gl; if (!gl || !M3D.geom) return;
+  const infOn = !!TRACKS.infantry.enabled;
+  const cavOn = !!TRACKS.cavalry.enabled;
+  const bothOn = !cam && infOn && cavOn && !!M3D.cavGeom;
+  const hasMnt = !!(cavOn && M3D.mountGeom && M3D.showMount && M3D.mountCount > 0);
+  const splitEl = document.getElementById("splitPaneOverlay");
+  if (splitEl && !cam) splitEl.style.display = bothOn ? "flex" : "none";
+
+  const cvs = gl.canvas;
+  if (!cam && cvs.clientWidth > 0 && cvs.clientHeight > 0) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(cvs.clientWidth * dpr);
+    const targetH = Math.round(cvs.clientHeight * dpr);
+    if (cvs.width !== targetW || cvs.height !== targetH) {
+      cvs.width = targetW;
+      cvs.height = targetH;
+    }
+  }
+
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  gl.useProgram(M3D.prog);
+  const bind = (n, b, s) => { const l = gl.getAttribLocation(M3D.prog, n); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 0, 0); };
+  gl.uniform1f(gl.getUniformLocation(M3D.prog, "uRenderMode"), M3D.renderMode || 0.0);
+  const studioModeVal = M3D.studioMode === "unlit" ? 2.0 : ((M3D.studioMode === "enhanced" || M3D.studioEnhanced) ? 1.0 : 0.0);
+  gl.uniform1f(gl.getUniformLocation(M3D.prog, "uStudioMode"), studioModeVal);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, M3D.texEnv); gl.uniform1i(gl.getUniformLocation(M3D.prog, "uEnvTex"), 2);
+  gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasEnv"), M3D.hasTexEnv || 0.0);
+  gl.uniform1i(gl.getUniformLocation(M3D.prog, "uNormTex"), 1);
+  gl.uniform1i(gl.getUniformLocation(M3D.prog, "uTex"), 0);
+  const uUvScaleLoc = gl.getUniformLocation(M3D.prog, "uUvScale");
+  const uUvOffsetLoc = gl.getUniformLocation(M3D.prog, "uUvOffset");
+
+  const _drawSoldier = (posBuf, normBuf, uvBuf, idxBody, bodyCnt, idxAtt, attCnt, attTex, hasAttTex, attUvS, attUvO, modelMat, aspect, radius, cState) => {
+    const mvp = m4Mul(m4Persp(0.8, aspect, 0.05, radius * 30), m4Mul(m4T(0, cState.panY || 0, -radius * 2.1 * cState.zoom), modelMat));
+    bind("aPos", posBuf, 3); bind("aNorm", normBuf, 3); bind("aUv", uvBuf, 2);
+    gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uMVP"), false, mvp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uModel"), false, modelMat);
+    if (bodyCnt > 0) {
+      gl.uniform2fv(uUvScaleLoc, M3D.bodyUvScale || [1.0, 1.0]);
+      gl.uniform2fv(uUvOffsetLoc, M3D.bodyUvOffset || [0.0, 0.0]);
+      gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasTex"), M3D.hasTex);
+      gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasNorm"), M3D.hasTexNorm || 0.0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, M3D.texNorm);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, M3D.tex);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBody); gl.drawElements(gl.TRIANGLES, bodyCnt, gl.UNSIGNED_SHORT, 0);
+    }
+    if (attCnt > 0) {
+      gl.uniform2fv(uUvScaleLoc, attUvS || [1.0, 1.0]);
+      gl.uniform2fv(uUvOffsetLoc, attUvO || [0.0, 0.0]);
+      const useAtt = !!hasAttTex;
+      gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasTex"), useAtt ? 1.0 : (M3D.hasTex || 0.0));
+      gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasNorm"), useAtt ? (M3D.hasTexAttNorm || 0.0) : (M3D.hasTexNorm || 0.0));
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, useAtt ? M3D.texAttNorm : M3D.texNorm);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, useAtt ? attTex : M3D.tex);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxAtt); gl.drawElements(gl.TRIANGLES, attCnt, gl.UNSIGNED_SHORT, 0);
+    }
+  };
+
+  const _drawMount = (mc, aspect, radius, cState) => {
+    const mm = m4Mul(m4RX(cState.rotX), m4Mul(m4RY(cState.rotY), m4T(-mc[0], -mc[1], -mc[2])));
+    const mmvp = m4Mul(m4Persp(0.8, aspect, 0.05, radius * 30), m4Mul(m4T(0, cState.panY || 0, -radius * 2.1 * cState.zoom), mm));
+    bind("aPos", M3D.mPosBuf, 3); bind("aNorm", M3D.mNormBuf, 3); bind("aUv", M3D.mUvBuf, 2);
+    gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uMVP"), false, mmvp);
+    gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uModel"), false, mm);
+    gl.uniform2fv(uUvScaleLoc, [1.0, 1.0]);
+    gl.uniform2fv(uUvOffsetLoc, [0.0, 0.0]);
+    gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasTex"), M3D.hasTexMount || 0.0);
+    gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasNorm"), M3D.hasTexMountNorm || 0.0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, M3D.texMountNorm);
+    gl.activeTexture(gl.TEXTURE0); if (M3D.hasTexMount) gl.bindTexture(gl.TEXTURE_2D, M3D.texMount);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxMount); gl.drawElements(gl.TRIANGLES, M3D.mountCount, gl.UNSIGNED_SHORT, 0);
+  };
+
+  // Align mounted rider using descr_mount.txt rider_offset relative to animated saddle bone (or mount root)
+  const mRoot = (M3D.mountAnimState?.playing && M3D.mountAnimState?.saddleWorldPos)
+    ? M3D.mountAnimState.saddleWorldPos
+    : (M3D.mountAnimState?.bones?.[0]?.world_pos || (M3D.mountSkeleton === "fs_camel" ? [0, 1.5177, 0.1061] : [0, 0, 0]));
+  const ro = M3D.mountRiderOffset || [0, 0.38, 0.70];
+
+  if (bothOn) {
+    gl.enable(gl.SCISSOR_TEST);
+    const halfW = Math.floor(cvs.width / 2);
+    const rightW = cvs.width - halfW;
+
+    // Left 3D Frame: Infantry (centered)
+    gl.viewport(0, 0, halfW, cvs.height);
+    gl.scissor(0, 0, halfW, cvs.height);
+    gl.clearColor(0.04, 0.05, 0.08, 1.0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const infC = M3D.infCam;
+    const infR = M3D.geom.bounds.radius || 1.0;
+    const infM = m4Mul(m4RX(infC.rotX), m4Mul(m4RY(infC.rotY), m4T(-M3D.geom.bounds.center[0], -M3D.geom.bounds.center[1], -M3D.geom.bounds.center[2])));
+    _drawSoldier(M3D.posBuf, M3D.normBuf, M3D.uvBuf, M3D.idxBody, M3D.bodyCount, M3D.idxAtt, M3D.attCount, M3D.texAtt, M3D.hasTexAtt, M3D.attUvScale, M3D.attUvOffset, infM, Math.max(0.1, halfW / Math.max(1, cvs.height)), infR, infC);
+
+    // Right 3D Frame: Cavalry + Mount (centered)
+    gl.viewport(halfW, 0, rightW, cvs.height);
+    gl.scissor(halfW, 0, rightW, cvs.height);
+    gl.clearColor(0.045, 0.055, 0.09, 1.0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cavC = M3D.cavCam;
+    const mc = hasMnt ? M3D.mountGeom.bounds.center : (M3D.cavGeom.bounds.center || M3D.geom.bounds.center);
+    const cavR = (hasMnt ? M3D.mountGeom.bounds.radius : (M3D.cavGeom.bounds.radius || M3D.geom.bounds.radius)) || 1.0;
+    const cavAsp = Math.max(0.1, rightW / Math.max(1, cvs.height));
+    const cavOff = hasMnt ? [-mc[0] + mRoot[0] + ro[0], -mc[1] + mRoot[1] + ro[1], -mc[2] + mRoot[2] + ro[2]] : [-mc[0], -mc[1], -mc[2]];
+    const cavM = m4Mul(m4RX(cavC.rotX), m4Mul(m4RY(cavC.rotY), m4T(cavOff[0], cavOff[1], cavOff[2])));
+    _drawSoldier(M3D.cPosBuf, M3D.cNormBuf, M3D.cUvBuf, M3D.idxCavBody, M3D.cavBodyCount, M3D.idxCavAtt, M3D.cavAttCount, M3D.texCavAtt, M3D.hasTexCavAtt || M3D.hasTexAtt, M3D.cavAttUvScale, M3D.cavAttUvOffset, cavM, cavAsp, cavR, cavC);
+    if (hasMnt) _drawMount(mc, cavAsp, cavR, cavC);
+
+    gl.disable(gl.SCISSOR_TEST);
+  } else {
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, cvs.width, cvs.height);
+    gl.clearColor(0.04, 0.05, 0.08, 1.0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cState = cam ? { rotX: cam.rotX ?? M3D.rotX, rotY: cam.rotY ?? M3D.rotY, zoom: cam.zoom ?? M3D.zoom, panY: cam.panY ?? 0.0 } : M3D;
+    const onlyCav = !infOn && cavOn && !!M3D.cavGeom;
+    const activeGeom = onlyCav ? M3D.cavGeom : M3D.geom;
+    const mc = hasMnt ? M3D.mountGeom.bounds.center : activeGeom.bounds.center;
+    const r = (hasMnt ? M3D.mountGeom.bounds.radius : activeGeom.bounds.radius) || 1.0;
+    const asp = Math.max(0.1, cvs.width / Math.max(1, cvs.height));
+    const model = hasMnt
+      ? m4Mul(m4RX(cState.rotX), m4Mul(m4RY(cState.rotY), m4T(-mc[0] + mRoot[0] + ro[0], -mc[1] + mRoot[1] + ro[1], -mc[2] + mRoot[2] + ro[2])))
+      : m4Mul(m4RX(cState.rotX), m4Mul(m4RY(cState.rotY), m4T(-mc[0], -mc[1], -mc[2])));
+    if (onlyCav) {
+      _drawSoldier(M3D.cPosBuf, M3D.cNormBuf, M3D.cUvBuf, M3D.idxCavBody, M3D.cavBodyCount, M3D.idxCavAtt, M3D.cavAttCount, M3D.texCavAtt, M3D.hasTexCavAtt || M3D.hasTexAtt, M3D.cavAttUvScale, M3D.cavAttUvOffset, model, asp, r, cState);
+    } else {
+      _drawSoldier(M3D.posBuf, M3D.normBuf, M3D.uvBuf, M3D.idxBody, M3D.bodyCount, M3D.idxAtt, M3D.attCount, M3D.texAtt, M3D.hasTexAtt, M3D.attUvScale, M3D.attUvOffset, model, asp, r, cState);
+    }
+    if (hasMnt) _drawMount(mc, asp, r, cState);
+  }
+}
+
+function renderLoop(now) {
+  requestAnimationFrame(renderLoop);
+  if (!M3D.gl || !M3D.geom) return;
+  _stepSkinning(now || performance.now());
+  if (M3D.autoSpin) {
+    M3D.rotY += 0.008;
+    M3D.infCam.rotY += 0.008;
+    M3D.cavCam.rotY += 0.008;
+  }
+  renderFrame();
+}
+
+function setTrackEnabled(track, enabled) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  tr.enabled = !!enabled;
+  const c1 = document.getElementById(dom.chk);
+  const c2 = document.getElementById(dom.chkPane);
+  if (c1) c1.checked = tr.enabled;
+  if (c2) c2.checked = tr.enabled;
+}
+
+function onTrackToggle(track) {
+  const dom = TRACK_DOM[track];
+  const chk = document.getElementById(dom.chk);
+  setTrackEnabled(track, chk ? chk.checked : true);
+  updateRigFilterUI();
+  loadBodyWall(0);
+  loadTrackPartWall(track, 0);
+  if (STATE.bodySha) runComposePreview();
+}
+
+function renderWeaponPills(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  const box = document.getElementById(dom.pills);
+  if (!box) return;
+  const compat = tr.compatTypes || [];
+  box.innerHTML = WEAPON_PILLS.map(p => {
+    const allowed = !p.key || !compat.length || compat.includes(p.key);
+    const active = tr.weaponType === p.key;
+    const cls = active ? "btn btn-primary" : "btn";
+    return `<button class="${cls}" style="padding:3px 7px;font-size:11px;" ${allowed ? "" : "disabled title='與目前骨架不相容'"} onclick="setTrackWeaponType('${track}','${p.key}')">${p.label}</button>`;
+  }).join("");
+  const hint = document.getElementById(dom.hint);
+  if (hint) hint.textContent = compat.length ? `相容武器：${compat.join(", ")}` : "相容武器：全部";
+}
+
+function setTrackWeaponType(track, wt) {
+  TRACKS[track].weaponType = wt;
+  renderWeaponPills(track);
+  loadTrackPartWall(track, 0);
+}
+
+function _populateTrackSkeletonOptions(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  const skelSel = document.getElementById(dom.skelSel);
+  if (!skelSel) return;
+  const filtered = (tr.allSkeletons || []).filter(s => !tr.skelCat || s.category === tr.skelCat);
+  const prev = skelSel.value || tr.skeleton;
+  skelSel.innerHTML = filtered.map(s => {
+    const k = (s.name || "").toLowerCase();
+    const lbl = SKEL_LABELS[k] ? `${SKEL_LABELS[k]} (${s.name})` : s.name;
+    return `<option value="${s.name}">${lbl} [${s.category}]</option>`;
+  }).join("") || `<option value="${tr.skeleton}">${tr.skeleton}</option>`;
+  if (prev && Array.from(skelSel.options).some(o => o.value === prev)) skelSel.value = prev;
+  tr.skeleton = skelSel.value;
+}
+
+async function loadTrackSkeletons(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  try {
+    const d = await api(`/api/composer/skeletons?track=${encodeURIComponent(track)}`);
+    tr.allSkeletons = d.skeletons || [];
+    const cats = (d.categories && d.categories[track]) || [];
+    const catSel = document.getElementById(dom.catSel);
+    if (catSel) {
+      catSel.innerHTML = `<option value="">全部${track === "infantry" ? "步兵" : "騎兵"}分類</option>` +
+        cats.map(c => `<option value="${c}">${c}</option>`).join("");
+    }
+    _populateTrackSkeletonOptions(track);
+    await onTrackSkeletonChange(track, true);
+  } catch {}
+}
+
+async function onTrackCatChange(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  tr.skelCat = document.getElementById(dom.catSel)?.value || "";
+  _populateTrackSkeletonOptions(track);
+  await onTrackSkeletonChange(track);
+}
+
+async function onTrackSkeletonChange(track, skipPartReload) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  const skel = document.getElementById(dom.skelSel)?.value || tr.skeleton;
+  tr.skeleton = skel;
+  const hit = (tr.allSkeletons || []).find(s => s.name === skel);
+  tr.compatTypes = hit?.compatible_weapon_types || [];
+  if (tr.weaponType && tr.compatTypes.length && !tr.compatTypes.includes(tr.weaponType)) {
+    tr.weaponType = "";
+  }
+  renderWeaponPills(track);
+  try {
+    const d = await api(`/api/composer/anim_slots?skeleton=${encodeURIComponent(skel)}`);
+    const slotSel = document.getElementById(dom.slotSel);
+    if (slotSel) {
+      slotSel.innerHTML = (d.slots || []).map(it => `<option value="${it.slot}">${it.slot}</option>`).join("") || `<option value="stand_a_idle">stand_a_idle</option>`;
+      tr.animSlot = slotSel.value;
+    }
+  } catch {}
+  if (!skipPartReload) await loadTrackPartWall(track, 0);
+}
+
+function clearTrackWeapons(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  tr.extraParts = [];
+  tr.keepBase = false;
+  const kb = document.getElementById(dom.keepBase);
+  if (kb) kb.checked = false;
+  const mi = document.getElementById(dom.mixInfo);
+  if (mi) mi.textContent = `${track === "infantry" ? "步兵" : "騎兵"}已掛載武器：0 個`;
+  if (STATE.bodySha) runComposePreview();
+}
+
+function clearMount() {
+  STATE.mountSha = "";
+  M3D.mountGeom = null;
+  M3D.mountAnimState = null;
+  M3D.hasTexMount = 0;
+  document.getElementById("mountInfo").textContent = "目前：步戰（無坐騎）";
+  if (STATE.bodySha) runComposePreview();
+}
+
+function _scopeQuery() {
+  const m = encodeURIComponent((document.getElementById("scopeMod")?.value || "").trim());
+  const c = encodeURIComponent((document.getElementById("scopeCulture")?.value || "").trim());
+  return `mod_id=${m}&culture=${c}`;
+}
+
+function getActiveRigFamilyFilter() {
+  if (!STATE.rigAutoFilter) return "";
+  if (STATE.rigFamily) {
+    if (STATE.rigFamily === "humanoid_std" || STATE.rigFamily === "humanoid_ext") {
+      return "humanoid_std,humanoid_ext";
+    }
+    return STATE.rigFamily;
+  }
+  if (TRACKS.infantry.enabled || TRACKS.cavalry.enabled) {
+    return "humanoid_std,humanoid_ext";
+  }
+  return "";
+}
+
+function updateRigFilterUI() {
+  const badge = document.getElementById("rigFilterBadge");
+  const rf = getActiveRigFamilyFilter();
+  if (badge) badge.textContent = rf || "全部";
+}
+
+function toggleRigAutoFilter(enabled) {
+  STATE.rigAutoFilter = !!enabled;
+  updateRigFilterUI();
+  loadBodyWall(0);
+  loadTrackPartWall("infantry", 0);
+  loadTrackPartWall("cavalry", 0);
+}
+
+async function loadMeshUserTags() {
+  try {
+    const d = await api("/api/composer/mesh-tags");
+    STATE.meshTags = d.tags || {};
+    const sel = document.getElementById("bodyTagFilterSel");
+    if (sel) {
+      const cur = sel.value;
+      const f = d.facets || {};
+      const opts = [
+        ...(f.cultures || []).map(c => ({ v: `culture:${c}`, l: `文化: ${c}` })),
+        ...(f.armour_tiers || []).map(a => ({ v: `armour:${a}`, l: `甲冑: ${a}` })),
+        ...(f.tags || []).map(t => ({ v: `tag:${t}`, l: `標籤: ${t}` })),
+      ];
+      sel.innerHTML = `<option value="">全部自訂標籤</option>` + opts.map(o => `<option value="${o.v}">${o.l}</option>`).join("");
+      sel.value = opts.some(o => o.v === cur) ? cur : "";
+    }
+    syncMeshTagEditor();
+  } catch (_) {}
+}
+
+function syncMeshTagEditor() {
+  const sha = (STATE.bodySha || "").toLowerCase();
+  const lbl = document.getElementById("meshTagTargetSha");
+  if (lbl) lbl.textContent = sha ? `素體 ${sha.slice(0, 10)}` : "尚未選擇素體";
+  const rec = (STATE.meshTags || {})[sha] || {};
+  if (document.getElementById("meshTagCulture")) document.getElementById("meshTagCulture").value = rec.culture || "";
+  if (document.getElementById("meshTagArmour")) document.getElementById("meshTagArmour").value = rec.armour_tier || "";
+  if (document.getElementById("meshTagCustom")) document.getElementById("meshTagCustom").value = (rec.tags || []).join(", ");
+}
+
+async function saveMeshUserTags() {
+  if (!STATE.bodySha) { alert("請先選擇一個身體素體 .mesh"); return; }
+  const res = await fetch("/api/composer/mesh-tags", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mesh_sha256: STATE.bodySha,
+      culture: document.getElementById("meshTagCulture")?.value || "",
+      armour_tier: document.getElementById("meshTagArmour")?.value || "",
+      tags: (document.getElementById("meshTagCustom")?.value || "").split(",").map(s => s.trim()).filter(Boolean),
+    }),
+  });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); alert(err.detail || "儲存失敗"); return; }
+  await loadMeshUserTags();
+  await loadBodyWall(0);
+}
+
+async function loadBodyWall(off) {
+  STATE.bodyOffset = off;
+  updateRigFilterUI();
+  if (!STATE.meshTags) await loadMeshUserTags();
+  syncMeshTagEditor();
+  const q = encodeURIComponent((document.getElementById("bodyQ")?.value || "").trim());
+  const rf = encodeURIComponent(getActiveRigFamilyFilter());
+  const tagFilt = document.getElementById("bodyTagFilterSel")?.value || "";
+  const lim = tagFilt ? 200 : 18;
+  const d = await api(`/api/composer/parts?category=body&q=${q}&rig_family=${rf}&${_scopeQuery()}&offset=${tagFilt ? 0 : off}&limit=${lim}`);
+  let items = d.items || [];
+  if (tagFilt) {
+    const [kind, val] = tagFilt.split(":", 2);
+    items = items.filter(it => {
+      const m = (STATE.meshTags || {})[String(it.mesh_sha || "").toLowerCase()];
+      if (!m) return false;
+      if (kind === "culture") return m.culture === val;
+      if (kind === "armour") return m.armour_tier === val;
+      return (m.tags || []).includes(val);
+    });
+    STATE.bodyTotal = items.length;
+    items = items.slice(off, off + 18);
+  } else {
+    STATE.bodyTotal = d.total || 0;
+  }
+  document.getElementById("bodyPageInfo").textContent = `共 ${STATE.bodyTotal} 個 · 第 ${Math.floor(off / 18) + 1} 頁`;
+  const wall = document.getElementById("bodyWall");
+  wall.innerHTML = items.map(it => {
+    const m = (STATE.meshTags || {})[String(it.mesh_sha || "").toLowerCase()];
+    const userTagBadge = m ? [m.culture, m.armour_tier, ...(m.tags || [])].filter(Boolean).slice(0, 2).join(" · ") : "";
+    const sub = userTagBadge || ((it.mods && it.mods.length) ? `${it.mods[0]} · ${it.soldier_triangles}面` : `${it.soldier_triangles} 面`);
+    return `<div class="part-tile" onclick="pickPart('body','${it.mesh_sha}','${it.name.replace(/'/g,"")}')">
+      <img id="thb_${it.mesh_sha}" alt="3D" />
+      <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${it.name}">${it.name}</div>
+      <div style="color:var(--accent);font-size:10px;">${sub}</div>
+    </div>`;
+  }).join("");
+  THUMB_QUEUE = THUMB_QUEUE.then(async () => {
+    for (const it of items) await renderPartThumb(it.mesh_sha, "body", "thb_" + it.mesh_sha);
+  });
+}
+
+async function loadTrackPartWall(track, off) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  tr.partOffset = off;
+  const q = encodeURIComponent((document.getElementById(dom.q)?.value || "").trim());
+  const wt = encodeURIComponent(tr.weaponType || "");
+  const sc = encodeURIComponent(document.getElementById(dom.slotCatSel)?.value || "");
+  const skel = encodeURIComponent(tr.skeleton || "");
+  const rf = encodeURIComponent(getActiveRigFamilyFilter());
+  const d = await api(`/api/composer/parts?category=weapon_kit&track=${encodeURIComponent(track)}&skeleton=${skel}&rig_family=${rf}&q=${q}&weapon_type=${wt}&slot_category=${sc}&${_scopeQuery()}&offset=${off}&limit=18`);
+  tr.partTotal = d.total || 0;
+  if (Array.isArray(d.compatible_weapon_types) && d.compatible_weapon_types.length) {
+    tr.compatTypes = d.compatible_weapon_types;
+    renderWeaponPills(track);
+  }
+  document.getElementById(dom.pageInfo).textContent = `共 ${tr.partTotal} 個相容 · 第 ${Math.floor(off / 18) + 1} 頁`;
+  const wall = document.getElementById(dom.wall);
+  wall.innerHTML = (d.items || []).map(it => {
+    const tagStr = (it.tags && it.tags.length) ? it.tags.join(" ") : (it.slot_category || it.weapon_kit_groups.slice(0, 2).join(", "));
+    const imgId = `th_${track}_${it.part_sha256 || it.mesh_sha}`;
+    const grpArg = (it.group || "").replace(/'/g, "");
+    const smArg = (it.submesh_name || "").replace(/'/g, "");
+    return `<div class="part-tile" onclick="pickPart('${track}','${it.mesh_sha}','${it.name.replace(/'/g,"")}','${grpArg}','${smArg}')">
+      <img id="${imgId}" alt="3D" />
+      <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${it.name}">${it.name}</div>
+      <div style="color:var(--accent);font-size:10px;">${tagStr}</div>
+    </div>`;
+  }).join("");
+  THUMB_QUEUE = THUMB_QUEUE.then(async () => {
+    for (const it of (d.items || [])) await renderPartThumb(it.mesh_sha, it.group || "weapon_kit", `th_${track}_${it.part_sha256 || it.mesh_sha}`);
+  });
+}
+
+async function loadMountWall(off) {
+  const q = encodeURIComponent((document.getElementById("mountQ")?.value || "").trim());
+  const d = await api(`/api/composer/parts?category=mount&q=${q}&${_scopeQuery()}&offset=${off}&limit=18`);
+  const wall = document.getElementById("mountWall");
+  wall.innerHTML = (d.items || []).map(it => `<div class="part-tile" onclick="pickPart('mount','${it.mesh_sha}','${it.name.replace(/'/g,"")}')">
+    <img id="thm_${it.mesh_sha}" alt="3D" />
+    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${it.name}">${it.name}</div>
+    <div style="color:var(--accent);font-size:10px;">${it.soldier_triangles} 面</div>
+  </div>`).join("");
+  THUMB_QUEUE = THUMB_QUEUE.then(async () => {
+    for (const it of (d.items || [])) await renderPartThumb(it.mesh_sha, "mount", "thm_" + it.mesh_sha);
+  });
+}
+
+async function renderPartThumb(sha, cat, customImgId) {
+  const imgEl = document.getElementById(customImgId || ("th_" + sha));
+  if (!imgEl) return;
+  const key = sha + ":" + cat;
+  if (THUMB_CACHE.has(key)) { imgEl.src = THUMB_CACHE.get(key); return; }
+  try {
+    const d = await api(`/api/composer/mesh3d/${sha}`);
+    const g = d.geometry;
+    let idxs = [];
+    for (const [grp, list] of Object.entries(g.groups || {})) {
+      const gl_g = grp.toLowerCase();
+      const isWk = gl_g.includes("primary") || gl_g.includes("secondary") || gl_g.includes("shield") || gl_g.includes("quiver") || gl_g.includes("bolts") || gl_g.includes("scabbard") || gl_g.includes("holster");
+      if (cat === "weapon_kit" && !isWk) continue;
+      if (cat === "body" && isWk) continue;
+      idxs.push(...list[0].indices);
+    }
+    if (!idxs.length) idxs = Object.values(g.groups)[0][0].indices;
+    let minX=1e9, minY=1e9, minZ=1e9, maxX=-1e9, maxY=-1e9, maxZ=-1e9;
+    for (let i = 0; i < idxs.length; i++) {
+      const vi = idxs[i] * 3;
+      const x = g.positions[vi], y = g.positions[vi+1], z = g.positions[vi+2];
+      if (x < minX) minX = x; if (y < minY) minY = y; if (z < minZ) minZ = z;
+      if (x > maxX) maxX = x; if (y > maxY) maxY = y; if (z > maxZ) maxZ = z;
+    }
+    const cx = (minX+maxX)*0.5, cy = (minY+maxY)*0.5, cz = (minZ+maxZ)*0.5;
+    const r = Math.max(0.12, Math.sqrt((maxX-cx)**2 + (maxY-cy)**2 + (maxZ-cz)**2));
+    const tg = _ensureThumbGL(); if (!tg) return;
+    const { cvs, gl, pr, b1, b2, ib } = tg;
+    gl.viewport(0, 0, 96, 96);
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b1); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.positions), gl.STATIC_DRAW);
+    const l1 = gl.getAttribLocation(pr, "aPos"); gl.enableVertexAttribArray(l1); gl.vertexAttribPointer(l1, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, b2); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.normals), gl.STATIC_DRAW);
+    const l2 = gl.getAttribLocation(pr, "aNorm"); gl.enableVertexAttribArray(l2); gl.vertexAttribPointer(l2, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idxs), gl.STATIC_DRAW);
+    const mvp = m4Mul(m4Persp(0.8, 1, 0.02, r * 20), m4Mul(m4T(0, 0, -r * 1.65), m4Mul(m4RY(0.6), m4T(-cx, -cy, -cz))));
+    gl.uniformMatrix4fv(gl.getUniformLocation(pr, "uMVP"), false, mvp);
+    gl.clearColor(0.03, 0.04, 0.06, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+    gl.drawElements(gl.TRIANGLES, idxs.length, gl.UNSIGNED_SHORT, 0);
+    const url = cvs.toDataURL(); THUMB_CACHE.set(key, url);
+    if (document.getElementById(customImgId || ("th_" + sha))) document.getElementById(customImgId || ("th_" + sha)).src = url;
+  } catch {}
+}
+
+async function pickPart(cat, sha, name, group = "", submeshName = "") {
+  initGL();
+  if (cat === "mount") {
+    STATE.mountSha = sha;
+    const d = await api(`/api/composer/mesh3d/${sha}`);
+    M3D.mountGeom = d.geometry;
+    M3D.mountRiderOffset = d.mount_info?.rider_offset || [0, 0.38, 0.70];
+    M3D.mountSkeleton = d.mount_info?.mount_skeleton || "fs_heavy_horse";
+    M3D.mBasePos = new Float32Array(d.geometry.positions);
+    M3D.mSkinnedPos = new Float32Array(d.geometry.positions);
+    M3D.mBaseNorm = new Float32Array(d.geometry.normals);
+    M3D.mSkinnedNorm = new Float32Array(d.geometry.normals);
+    M3D.hasTexMount = 0;
+    M3D.hasTexMountNorm = 0;
+    const mSel = document.getElementById("mountTexSel");
+    const mTexs = d.available_textures || [];
+    mSel.innerHTML = mTexs.length
+      ? mTexs.map(t => `<option value="${t.sha256}">${t.name}</option>`).join("")
+      : `<option value="">(無對應馬皮)</option>`;
+    const mDiffSha = d.mount_texture_sha256 || d.default_texture_sha256 || "";
+    if (mDiffSha) {
+      mSel.value = mDiffSha;
+      loadTexInto(M3D.texMount, `/api/texture/${mDiffSha}.png?tier=orig&max_px=1024&keep_alpha=true`, "hasTexMount");
+    }
+    STATE.mountNormSha = d.mount_normal_sha256 || d.default_normal_texture_sha256 || "";
+    if (STATE.mountNormSha) {
+      loadTexInto(M3D.texMountNorm, normTexUrl(STATE.mountNormSha), "hasTexMountNorm");
+    }
+    const gl = M3D.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, M3D.mPosBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.mBasePos, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M3D.mNormBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.mBaseNorm, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, M3D.mUvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d.geometry.uvs), gl.STATIC_DRAW);
+    const mIdx = [];
+    for (const list of Object.values(d.geometry.groups || {})) mIdx.push(...list[0].indices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxMount); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(mIdx), gl.STATIC_DRAW);
+    M3D.mountCount = mIdx.length;
+    const roTxt = M3D.mountRiderOffset.map(v => v.toFixed(2)).join(", ");
+    document.getElementById("mountInfo").textContent = `目前坐騎：${name} · rider_offset=(${roTxt}) [${d.mount_info?.source || "default"}]${mDiffSha ? "" : " (無對應馬皮)"}`;
+    document.getElementById("composeLog").textContent = `已疊加坐騎：${name} (rider_offset=${roTxt})`;
+  } else if (cat === "body") {
+    STATE.bodySha = sha;
+    const kwEl = document.getElementById("chkKeepBaseWeapons");
+    if (kwEl) kwEl.checked = false;
+    try {
+      const d = await api(`/api/composer/mesh3d/${sha}`);
+      STATE.factionSkins = d.faction_skins || [];
+      STATE.bodyUvLayout = d.uv_layout || null;
+      if (d.rig?.rig_family) {
+        STATE.rigFamily = d.rig.rig_family;
+        updateRigFilterUI();
+      }
+      STATE.baseAttSha = d.attachment_texture_sha256 || d.att_texture_sha256 || d.default_att_texture_sha256 || "";
+      STATE.baseAttNormSha = d.attachment_normal_sha256 || "";
+      STATE.baseNormSha = d.default_normal_texture_sha256 || "";
+      M3D.flipY = false;
+      if (d.recommended_flip_y) {
+        document.getElementById("composeLog").textContent = "⚠️ 偵測到此模型與貼圖在 DirectX 預設方向下可能上下顛倒（進遊戲亦可能錯位），可點「↕ 翻轉 UV」測試。";
+      }
+      M3D.hasTexNorm = 0; M3D.hasTexAttNorm = 0;
+      if (STATE.baseNormSha) {
+        loadTexInto(M3D.texNorm, normTexUrl(STATE.baseNormSha), "hasTexNorm");
+      }
+      if (STATE.baseAttNormSha) {
+        loadTexInto(M3D.texAttNorm, normTexUrl(STATE.baseAttNormSha), "hasTexAttNorm");
+      }
+      const sel = document.getElementById("skinTexSel");
+      const texs = d.available_textures || [];
+      if (STATE.factionSkins.length > 0) {
+        sel.innerHTML = STATE.factionSkins.map(s => {
+          const label = s.faction ? `${s.faction} · ${(s.diffuse_rel_path || s.diffuse_sha256).split("/").pop()}` : (s.diffuse_rel_path || s.diffuse_sha256).split("/").pop();
+          return `<option value="${s.diffuse_sha256}">${label}</option>`;
+        }).join("");
+        if (d.default_texture_sha256) sel.value = d.default_texture_sha256;
+        applyBodySkin();
+      } else if (texs.length) {
+        sel.innerHTML = texs.map(t => `<option value="${t.sha256}">${t.name}</option>`).join("");
+        if (d.default_texture_sha256) sel.value = d.default_texture_sha256;
+        applyBodySkin();
+      }
+    } catch {}
+    await runComposePreview();
+  } else if (cat === "infantry" || cat === "cavalry") {
+    const tr = TRACKS[cat];
+    const dom = TRACK_DOM[cat];
+    const wt = tr.weaponType || "";
+    if (!tr.extraParts.some(x => x.mesh_sha === sha && (x.group || "") === group && (x.weapon_type || "") === wt)) {
+      tr.extraParts.push({ mesh_sha: sha, group, submesh_name: submeshName, name, weapon_type: wt });
+    }
+    const label = cat === "infantry" ? "步兵" : "騎兵";
+    document.getElementById(dom.mixInfo).textContent = `${label}已掛載武器：${tr.extraParts.length} 個 (${tr.extraParts.map(x => x.name).join(", ")})`;
+    if (!tr.enabled) setTrackEnabled(cat, true);
+    await runComposePreview();
+  } else {
+    const wt = TRACKS.infantry.weaponType || "";
+    if (!TRACKS.infantry.extraParts.some(x => x.mesh_sha === sha && (x.weapon_type || "") === wt)) {
+      TRACKS.infantry.extraParts.push({ mesh_sha: sha, name, weapon_type: wt });
+    }
+    await runComposePreview();
+  }
+}
+
+async function runComposePreview() {
+  if (!STATE.bodySha) return alert("請先從「圖卡牆」選一位基底士兵！");
+  const infPayload = {
+    enabled: !!TRACKS.infantry.enabled,
+    skeleton: document.getElementById("infSkelSel")?.value || TRACKS.infantry.skeleton,
+    anim_slot: document.getElementById("infAnimSlotSel")?.value || TRACKS.infantry.animSlot,
+    extra_parts: TRACKS.infantry.extraParts,
+    keep_base_weapons: document.getElementById("chkKeepBaseInf")?.checked ?? TRACKS.infantry.keepBase,
+  };
+  const cavPayload = {
+    enabled: !!TRACKS.cavalry.enabled,
+    skeleton: document.getElementById("cavSkelSel")?.value || TRACKS.cavalry.skeleton,
+    anim_slot: document.getElementById("cavAnimSlotSel")?.value || TRACKS.cavalry.animSlot,
+    mount_mesh_sha: STATE.mountSha || "",
+    extra_parts: TRACKS.cavalry.extraParts,
+    keep_base_weapons: document.getElementById("chkKeepBaseCav")?.checked ?? TRACKS.cavalry.keepBase,
+  };
+  const res = await api("/api/composer/preview3d", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      body_mesh_sha: STATE.bodySha,
+      base_att_texture_sha: STATE.baseAttSha,
+      infantry_track: infPayload,
+      cavalry_track: cavPayload,
+    }),
+  });
+  const _uvFrom = (b) => b.uv_layout || (STATE.bodyUvLayout ? {
+    body_uv_u_scale: STATE.bodyUvLayout.body_uv_u_scale,
+    body_uv_u_offset: STATE.bodyUvLayout.body_uv_u_offset,
+    att_uv_u_scale: b.att_atlas_png ? 1.0 : STATE.bodyUvLayout.att_uv_u_scale,
+    att_uv_u_offset: b.att_atlas_png ? 0.0 : STATE.bodyUvLayout.att_uv_u_offset,
+  } : null);
+  loadGeomIntoGL(res.geometry, res.rig, res.group_roles || {}, _uvFrom(res));
+  if (res.rig?.rig_family) {
+    STATE.rigFamily = res.rig.rig_family;
+    updateRigFilterUI();
+  }
+  if (res.att_atlas_png) loadTexInto(M3D.texAtt, res.att_atlas_png, "hasTexAtt");
+  if (infPayload.enabled && cavPayload.enabled && res.cavalry_preview) {
+    loadCavGeomIntoGL(res.cavalry_preview.geometry, res.cavalry_preview.group_roles || {}, _uvFrom(res.cavalry_preview));
+    if (res.cavalry_preview.att_atlas_png) loadTexInto(M3D.texCavAtt, res.cavalry_preview.att_atlas_png, "hasTexCavAtt");
+  } else {
+    M3D.cavGeom = null;
+  }
+  const activeLabels = [infPayload.enabled ? "步兵" : "", cavPayload.enabled ? "騎兵" : ""].filter(Boolean).join("＋") || "素體";
+  document.getElementById("composeLog").textContent = `✅ 合成完成 [${activeLabels}]：${res.geometry.vertex_count} 頂點, rig=${res.rig.rig_family}, atlas格數=${res.placements.length}`;
+}
+
+async function runHarvest(dry) {
+  const kinds = document.getElementById("hvKinds").value;
+  document.getElementById("harvestLog").textContent = dry ? "⏳ 正在掃描原版與 4 DLC .pack..." : "⏳ 正在採集寫入 asset-vault（可能需要數十秒）...";
+  const res = await api("/api/composer/harvest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kinds, scope: "referenced", dry_run: dry, rebuild: !dry }),
+  });
+  document.getElementById("harvestLog").textContent = JSON.stringify(res, null, 2);
+}
+
+async function captureUnitCards() {
+  const cvs = document.getElementById("glCanvas");
+  if (!M3D.geom) return alert("請先載入 3D 兵模！");
+  const isMounted = !!(M3D.mountGeom && M3D.showMount && M3D.mountCount > 0);
+  const camCard = isMounted
+    ? { rotX: 0.08, rotY: 0.58, zoom: 1.25, panY: -0.05 }
+    : { rotX: 0.06, rotY: 0.35, zoom: 0.80, panY: -0.28 };
+  const camInfo = isMounted
+    ? { rotX: 0.08, rotY: 0.62, zoom: 1.45, panY: 0.0 }
+    : { rotX: 0.08, rotY: 0.38, zoom: 1.38, panY: 0.0 };
+
+  renderFrame(camCard);
+  const pngCard = cvs.toDataURL("image/png");
+  renderFrame(camInfo);
+  const pngInfo = cvs.toDataURL("image/png");
+  renderFrame();
+
+  const stEl = document.getElementById("studioStatus");
+  stEl.textContent = "⏳ 正在依固定機位轉存 48×64 與 160×210 TGA...";
+  try {
+    const [rCard, rInfo] = await Promise.all([
+      api("/api/studio/render-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ png_base64: pngCard, width: 48, height: 64 }),
+      }),
+      api("/api/studio/render-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ png_base64: pngInfo, width: 160, height: 210 }),
+      }),
+    ]);
+    const uname = (STATE.unitId || "unit").split("__").pop().replace(/[^a-zA-Z0-9_]+/g, "_");
+    const box = document.getElementById("studioCards");
+    box.innerHTML =
+      `<a download="#${uname}.tga" href="data:application/octet-stream;base64,${rCard.tga_base64}" class="btn" style="padding:3px 8px;font-size:11px;text-decoration:none;">⬇ #${uname}.tga (48×64)</a>` +
+      `<a download="${uname}_info.tga" href="data:application/octet-stream;base64,${rInfo.tga_base64}" class="btn" style="padding:3px 8px;font-size:11px;text-decoration:none;">⬇ ${uname}_info.tga (160×210)</a>`;
+    stEl.textContent = "✅ 已產生 32-bit TGA 兵牌";
+  } catch (e) {
+    stEl.textContent = "⚠️ 拍兵牌失敗：" + e.message;
+  }
+}
+
+function exportRecipeJson() {
+  const infTrack = {
+    enabled: !!TRACKS.infantry.enabled,
+    skeleton: document.getElementById("infSkelSel")?.value || TRACKS.infantry.skeleton,
+    anim_slot: document.getElementById("infAnimSlotSel")?.value || TRACKS.infantry.animSlot,
+    keep_base_weapons: document.getElementById("chkKeepBaseInf")?.checked ?? true,
+    extra_parts: TRACKS.infantry.extraParts || [],
+  };
+  const cavTrack = {
+    enabled: !!TRACKS.cavalry.enabled,
+    skeleton: document.getElementById("cavSkelSel")?.value || TRACKS.cavalry.skeleton,
+    anim_slot: document.getElementById("cavAnimSlotSel")?.value || TRACKS.cavalry.animSlot,
+    mount_mesh_sha: STATE.mountSha || "",
+    keep_base_weapons: document.getElementById("chkKeepBaseCav")?.checked ?? true,
+    extra_parts: TRACKS.cavalry.extraParts || [],
+  };
+  const recipe = {
+    schema: "m2ex-unit-recipe/v2",
+    unit_id: STATE.unitId || "",
+    scope_mod: document.getElementById("scopeMod")?.value || "",
+    scope_culture: document.getElementById("scopeCulture")?.value || "",
+    body_mesh_sha: STATE.bodySha || "",
+    skin_texture_sha: document.getElementById("skinTexSel")?.value || "",
+    infantry_track: infTrack,
+    cavalry_track: cavTrack,
+    skeleton: infTrack.enabled ? infTrack.skeleton : cavTrack.skeleton,
+    extra_parts: infTrack.enabled ? infTrack.extra_parts : cavTrack.extra_parts,
+    mount_mesh_sha: cavTrack.enabled ? cavTrack.mount_mesh_sha : "",
+  };
+  const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(STATE.unitId || "custom_unit").split("__").pop()}.recipe.json`;
+  a.click();
+  document.getElementById("composeLog").textContent = "💾 已匯出雙軌紙娃娃配方 JSON (v2)。";
+}
+
+async function importRecipeJson(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const r = JSON.parse(await file.text());
+    STATE.unitId = r.unit_id || "";
+    STATE.bodySha = r.body_mesh_sha || "";
+    if (document.getElementById("scopeMod")) document.getElementById("scopeMod").value = r.scope_mod || "";
+    if (document.getElementById("scopeCulture")) document.getElementById("scopeCulture").value = r.scope_culture || "";
+
+    if (r.infantry_track || r.cavalry_track) {
+      const inf = r.infantry_track || {};
+      const cav = r.cavalry_track || {};
+      setTrackEnabled("infantry", inf.enabled ?? true);
+      setTrackEnabled("cavalry", cav.enabled ?? false);
+      TRACKS.infantry.extraParts = inf.extra_parts || [];
+      TRACKS.cavalry.extraParts = cav.extra_parts || [];
+      if (inf.skeleton && document.getElementById("infSkelSel")) {
+        document.getElementById("infSkelSel").value = inf.skeleton;
+        await onTrackSkeletonChange("infantry");
+      }
+      if (cav.skeleton && document.getElementById("cavSkelSel")) {
+        document.getElementById("cavSkelSel").value = cav.skeleton;
+        await onTrackSkeletonChange("cavalry");
+      }
+      if (document.getElementById("chkKeepBaseInf")) document.getElementById("chkKeepBaseInf").checked = inf.keep_base_weapons ?? true;
+      if (document.getElementById("chkKeepBaseCav")) document.getElementById("chkKeepBaseCav").checked = cav.keep_base_weapons ?? true;
+      STATE.mountSha = cav.mount_mesh_sha || r.mount_mesh_sha || "";
+    } else {
+      setTrackEnabled("infantry", !r.mount_mesh_sha);
+      setTrackEnabled("cavalry", !!r.mount_mesh_sha);
+      TRACKS.infantry.extraParts = r.extra_parts || [];
+      TRACKS.cavalry.extraParts = r.mount_mesh_sha ? (r.extra_parts || []) : [];
+      STATE.mountSha = r.mount_mesh_sha || "";
+      if (document.getElementById("chkKeepBaseInf")) document.getElementById("chkKeepBaseInf").checked = r.keep_base_weapons ?? false;
+    }
+
+    if (document.getElementById("animSkelSel") && r.skeleton) {
+      document.getElementById("animSkelSel").value = r.skeleton;
+      await loadAnimSlots();
+    }
+    if (document.getElementById("animSlotSel") && r.anim_slot) document.getElementById("animSlotSel").value = r.anim_slot;
+    if (STATE.bodySha) await runComposePreview();
+    if (r.skin_texture_sha) {
+      const sel = document.getElementById("skinTexSel");
+      if (![...sel.options].some(o => o.value === r.skin_texture_sha)) {
+        const opt = document.createElement("option");
+        opt.value = r.skin_texture_sha; opt.textContent = r.skin_texture_sha.slice(0, 12) + ".texture";
+        sel.appendChild(opt);
+      }
+      sel.value = r.skin_texture_sha;
+      applyBodySkin();
+    }
+    if (STATE.mountSha) await pickPart("mount", STATE.mountSha, "recipe_mount");
+    document.getElementById("composeLog").textContent = `📂 已匯入配方：${file.name}`;
+  } catch (e) {
+    alert("匯入配方失敗：" + e.message);
+  }
+  input.value = "";
+}
+
+function getExportState() {
+  return {
+    unitId: STATE.unitId || "",
+    textureSha: document.getElementById("skinTexSel")?.value || "",
+  };
+}
+
+window.selectUnit = sendToDoll;
+
+(async function bootComposer() {
+  const qs = new URLSearchParams(location.search);
+  const isEmbed = qs.get("embed") === "1";
+  const unitParam = qs.get("unit");
+  if (isEmbed) {
+    const hdr = document.querySelector("header");
+    if (hdr) hdr.style.display = "none";
+    const enav = document.getElementById("embedNav");
+    if (enav) enav.style.display = "flex";
+    switchTab("doll", document.getElementById("embedBtnDoll"));
+  }
+  await initMeta();
+  if (unitParam) {
+    await sendToDoll(unitParam);
+  }
+})();
+</script>
+<!-- v60: Shield Emblem UV drag-box preview panel (frozen/hidden until emblem workflow resumes) -->
+<div id="emblemPanel" style="display:none;position:fixed;right:14px;bottom:14px;z-index:60;width:340px;background:var(--panel,#171a21);border:1px solid var(--border,#2c3340);border-radius:8px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.5);">
+  <div id="emblemPanelHead" onclick="emblemTogglePanel()" style="cursor:pointer;padding:7px 10px;font-weight:600;color:var(--accent,#d4a44a);">🛡 盾徽 UV 擬合 (Shield Emblem UV)</div>
+  <div id="emblemPanelBody" style="display:none;padding:8px 10px;">
+    <label>Mesh SHA256 <input id="emblemMeshSha" style="width:100%" placeholder="mesh_sha256" /></label>
+    <label>Target group <input id="emblemTargetGroup" value="shield0" style="width:100%" /></label>
+    <label>Base texture SHA256 <input id="emblemBaseSha" style="width:100%" placeholder="base_tex_sha256" /></label>
+    <label>Emblem PNG <input id="emblemFile" type="file" accept="image/png" /></label>
+    <label>Opacity <input id="emblemOpacity" type="range" min="0" max="1" step="0.05" value="1" /></label>
+    <div style="margin:6px 0;">
+      <button class="btn" id="emblemCheckBtn" onclick="emblemUvCheck()">UV Check</button>
+      <button class="btn btn-primary" id="emblemFitBtn" onclick="emblemFit()">Fit Preview</button>
+    </div>
+    <div id="emblemCanvasWrap" style="position:relative;width:300px;height:300px;background:#0b0e14;border:1px solid var(--border,#2c3340);">
+      <img id="emblemPreviewImg" alt="" style="position:absolute;inset:0;width:100%;height:100%;display:none;" />
+      <div id="emblemUvBox" title="drag to move, drag corner to resize" style="position:absolute;border:2px solid #d4a44a;background:rgba(212,164,74,.18);cursor:move;">
+        <div id="emblemUvHandle" style="position:absolute;right:-5px;bottom:-5px;width:10px;height:10px;background:#d4a44a;cursor:nwse-resize;"></div>
+      </div>
+    </div>
+    <div id="emblemUvReadout" style="margin-top:4px;color:var(--muted,#9aa3b2);">uv_box: [0.05, 0.05, 0.30, 0.30]</div>
+    <div id="emblemStatus" style="margin-top:4px;"></div>
+  </div>
+</div>
+<script>
+(function () {
+  const EMB = { uv: [0.05, 0.05, 0.30, 0.30], emblemB64: "" };
+  const $e = (id) => document.getElementById(id);
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  function render() {
+    const w = $e("emblemCanvasWrap").clientWidth || 300, h = $e("emblemCanvasWrap").clientHeight || 300;
+    const b = $e("emblemUvBox"), [u0, v0, u1, v1] = EMB.uv;
+    b.style.left = u0 * w + "px"; b.style.top = v0 * h + "px";
+    b.style.width = (u1 - u0) * w + "px"; b.style.height = (v1 - v0) * h + "px";
+    $e("emblemUvReadout").textContent = "uv_box: [" + EMB.uv.map((x) => x.toFixed(3)).join(", ") + "]";
+  }
+  function drag(el, mode) {
+    el.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      const wrap = $e("emblemCanvasWrap").getBoundingClientRect();
+      const start = EMB.uv.slice(), sx = ev.clientX, sy = ev.clientY;
+      const move = (m) => {
+        const du = (m.clientX - sx) / wrap.width, dv = (m.clientY - sy) / wrap.height;
+        let [u0, v0, u1, v1] = start;
+        if (mode === "move") {
+          const bw = u1 - u0, bh = v1 - v0;
+          u0 = Math.min(1 - bw, Math.max(0, u0 + du)); v0 = Math.min(1 - bh, Math.max(0, v0 + dv));
+          u1 = u0 + bw; v1 = v0 + bh;
+        } else {
+          u1 = clamp(Math.max(u0 + 0.02, u1 + du)); v1 = clamp(Math.max(v0 + 0.02, v1 + dv));
+        }
+        EMB.uv = [u0, v0, u1, v1]; render();
+      };
+      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+    });
+  }
+  window.emblemTogglePanel = function () {
+    const b = $e("emblemPanelBody"); b.style.display = b.style.display === "none" ? "block" : "none";
+    if (b.style.display === "block") {
+      if (!$e("emblemBaseSha").value && typeof STATE !== "undefined") $e("emblemBaseSha").value = STATE.baseAttSha || "";
+      render();
+    }
+  };
+  window.emblemUvCheck = async function () {
+    const sha = $e("emblemMeshSha").value.trim(), st = $e("emblemStatus");
+    if (!sha) { st.textContent = "mesh_sha256 required"; return; }
+    st.textContent = "checking…";
+    try {
+      const r = await fetch("/api/emblem/uv-check", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mesh_sha256: sha, target_group: $e("emblemTargetGroup").value.trim() || "shield0" }) });
+      const d = await r.json();
+      if (!r.ok) { st.textContent = "✗ " + (d.detail || r.status); return; }
+      if (d.target_uv_box) { EMB.uv = d.target_uv_box.slice(0, 4).map(clamp); render(); }
+      const hit = (d.overlapping_groups || []).map((g) => g.group || g.name || g).join(", ");
+      st.textContent = (d.safe_for_emblem ? "✓ safe for emblem" : "⚠ UV overlap: " + hit) + (d.warnings && d.warnings.length ? " — " + d.warnings.join("; ") : "");
+    } catch (e) { st.textContent = "✗ " + e; }
+  };
+  window.emblemFit = async function () {
+    const st = $e("emblemStatus"), base = $e("emblemBaseSha").value.trim();
+    if (!base) { st.textContent = "base_tex_sha256 required"; return; }
+    if (!EMB.emblemB64) { st.textContent = "choose an emblem PNG"; return; }
+    st.textContent = "fitting…";
+    try {
+      const r = await fetch("/api/emblem/fit", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ base_tex_sha256: base, emblem_png_b64: EMB.emblemB64, uv_box: EMB.uv,
+          opacity: parseFloat($e("emblemOpacity").value), return_format: "json" }) });
+      const d = await r.json();
+      if (!r.ok) { st.textContent = "✗ " + (d.detail || r.status); return; }
+      const img = $e("emblemPreviewImg"); img.src = "data:image/png;base64," + d.preview_png_b64; img.style.display = "block";
+      st.textContent = "✓ " + d.width + "×" + d.height + ", " + d.bytes + " bytes, DXT5=" + d.has_dxt5;
+    } catch (e) { st.textContent = "✗ " + e; }
+  };
+  $e("emblemFile").addEventListener("change", (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { EMB.emblemB64 = String(rd.result).split(",")[1] || ""; };
+    rd.readAsDataURL(f);
+  });
+  drag($e("emblemUvBox"), "move"); drag($e("emblemUvHandle"), "resize");
+  render();
+})();
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "$comment": "M2EX strategic UnitInfoScroll Refit & Dismount declarative spec (docs/15).",
+  "type": "object",
+  "required": ["schema_version", "engine", "dismount_pairs", "refit_chains", "error_codes"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "engine": { "type": "string", "const": "m2ex" },
+    "dismount": {
+      "type": "object",
+      "required": ["allow_outside_settlement", "exp_delta"],
+      "additionalProperties": false,
+      "properties": {
+        "allow_outside_settlement": { "type": "boolean" },
+        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 }
+      }
+    },
+    "refit": {
+      "type": "object",
+      "required": ["requires_settlement", "exp_delta"],
+      "additionalProperties": false,
+      "properties": {
+        "requires_settlement": { "type": "boolean", "const": true },
+        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 }
+      }
+    },
+    "dismount_pairs": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "refit_chains": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
+    "error_codes": {
+      "type": "object",
+      "required": ["OK"],
+      "additionalProperties": { "type": "string", "pattern": "^E[0-9]{3}$" }
+    }
+  }
+}

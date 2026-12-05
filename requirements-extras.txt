@@ -1,0 +1,16 @@
+# Optional heavy / desktop / AI extras excluded from the lightweight core Docker image.
+# Install selectively on workstation or dedicated worker nodes:
+#   pip install -r requirements-extras.txt
+
+# Desktop WebView shell (Windows / macOS / Linux desktop)
+pywebview>=5.0.0
+
+# AI 3D mesh decimation & geometry processing (Phase C)
+trimesh>=4.4.0
+numpy>=1.26.0
+# open3d>=0.18.0  # Uncomment on x86_64 workstations if needed
+
+# Offline & optional cloud TTS voice studio (Phase C)
+# kokoro>=0.9.0
+# piper-tts>=1.2.0
+# edge-tts>=6.1.12

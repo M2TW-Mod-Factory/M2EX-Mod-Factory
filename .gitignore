@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local machine config / secrets
+*.local.yaml
+*.local.json
+.env
+
+# Never commit third-party game or mod assets into Public Factory Repo
+*.mesh
+*.texture
+*.dds
+*.tga
+*.cas
+*.wav
+*.mp3
+*.bik
+*.world
+*.worldcollision
+*.worldpathfinding
+*.worldterrain
+*.worldvegetation
+*.rwm
+*.pack
+*.idx
+*.dat
+*.exe
+*.dll
+*.pdb
+
+# Logs & OS junk
+*.log
+system.log.txt
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local databases, archives & temporary experiments
+*.db
+*.sqlite
+*.sqlite3
+*.7z
+_hd_experiment_*/
+asset-vault/
+m2ex-data-vault/

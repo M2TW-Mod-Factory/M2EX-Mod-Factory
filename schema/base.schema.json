@@ -1,0 +1,12 @@
+{
+  "$comment": "Shared primitives. Every other schema $ref into this file instead of redefining them.",
+  "$defs": {
+    "Sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "EngineId": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,31}$" },
+    "ModId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "RelPath": { "type": "string", "minLength": 1, "pattern": "^[^\\\\]+$" },
+    "Vault": { "type": "string", "enum": ["data", "media"] },
+    "NonNegInt": { "type": "integer", "minimum": 0 },
+    "Tag": { "type": "string", "pattern": "^[a-z0-9_\\-]{1,48}$" }
+  }
+}

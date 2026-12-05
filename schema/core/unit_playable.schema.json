@@ -1,0 +1,14 @@
+{
+  "$comment": "Units that will be fielded in battle must carry a non-empty animation set and at least a geometry and a skin atom.",
+  "allOf": [
+    { "$ref": "core/unit.schema.json#" },
+    {
+      "type": "object",
+      "properties": {
+        "anim_set": { "minItems": 1 },
+        "atoms": { "minItems": 2 },
+        "stats": { "required": ["soldiers", "cost", "upkeep"] }
+      }
+    }
+  ]
+}

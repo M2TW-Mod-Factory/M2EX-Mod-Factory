@@ -1,0 +1,70 @@
+# 2) Bundled Traefik v3 SSL Stack (includes Traefik + Let's Encrypt + M2EX-Mod-Factory)
+# Usage:
+#   Multi-user team factory: M2EX_DOMAIN=factory.example.com ACME_EMAIL=you@example.com docker compose up -d --build
+#   Public Demo Showcase:    M2EX_APP_MODE=demo M2EX_VAULT_MOUNT_MODE=ro M2EX_DOMAIN=demo.example.com docker compose up -d --build
+
+services:
+  traefik:
+    image: traefik:v3.2
+    container_name: m2ex-traefik
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.tlschallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-admin@example.com}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_letsencrypt:/letsencrypt
+
+  m2ex-mod-factory:
+    build:
+      context: .
+      dockerfile: ${M2EX_DOCKERFILE:-Dockerfile}
+      args:
+        GIT_REPO: ${M2EX_GIT_REPO:-https://github.com/OWNER/M2EX-Mod-Factory.git}
+        GIT_REF: ${M2EX_GIT_REF:-main}
+        CACHE_BUST: ${M2EX_CACHE_BUST:-1}
+    container_name: m2ex-mod-factory
+    restart: unless-stopped
+    command:
+      - "uvicorn"
+      - "shells.web.api:create_app"
+      - "--factory"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8765"
+      - "--proxy-headers"
+      - "--forwarded-allow-ips=*"
+    environment:
+      M2EX_DEV_ROOT: /data
+      M2EX_CATALOG_DB: /data/db/factory.db
+      M2EX_RUNTIME_DB: /data/runtime/runtime.db
+      M2EX_DB_BACKEND: "${M2EX_DB_BACKEND:-sqlite}"
+      M2EX_APP_MODE: "${M2EX_APP_MODE:-multi_user}"
+      M2EX_SHOWCASE_READONLY: "${M2EX_SHOWCASE_READONLY:-0}"
+    volumes:
+      - ${M2EX_DATA_VAULT:-../m2ex-data-vault}:/data/m2ex-data-vault:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_ASSET_VAULT:-../asset-vault}:/data/asset-vault:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_PROJECTS_DIR:-../projects}:/data/projects:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - ${M2EX_DB_DIR:-../m2ex-data-vault/db}:/data/db:${M2EX_VAULT_MOUNT_MODE:-rw}
+      - m2ex_runtime:/data/runtime
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.m2ex.rule=Host(`${M2EX_DOMAIN:-factory.localhost}`)"
+      - "traefik.http.routers.m2ex.entrypoints=websecure"
+      - "traefik.http.routers.m2ex.tls.certresolver=letsencrypt"
+      - "traefik.http.services.m2ex.loadbalancer.server.port=8765"
+
+volumes:
+  traefik_letsencrypt:
+  m2ex_runtime:

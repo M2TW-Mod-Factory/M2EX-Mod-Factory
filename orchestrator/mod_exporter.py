@@ -1,0 +1,1130 @@
+"""Declarative JSON Mod Spec Exporter & Roundtrip Compiler (`m2ex.mod_spec.v1`)."""
+
+from __future__ import annotations
+
+import copy
+import gzip
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from m2tw_core.canonical import canonical_sha256
+from m2tw_core.cas import object_path
+from m2tw_core.config import FactoryConfig
+from m2tw_core.contracts import CopyrightManifest, DiagnosticReport
+from m2tw_indexer import db as fdb
+from m2tw_indexer.parsers.campaign_data import (
+    parse_ancillaries_text,
+    parse_character_traits_text,
+    parse_descr_climates_text,
+    parse_descr_regions_text,
+    parse_descr_sm_resources_text,
+    parse_descr_strat_text,
+)
+from m2tw_indexer.parsers.campaign_serializer import (
+    serialize_ancillaries_text,
+    serialize_character_traits_text,
+    serialize_descr_climates_text,
+    serialize_descr_cultures_text,
+    serialize_descr_mount_text,
+    serialize_descr_regions_text,
+    serialize_descr_sm_factions_text,
+    serialize_descr_sm_resources_text,
+    serialize_descr_strat_text,
+    serialize_export_units_bytes,
+)
+from m2tw_indexer.parsers.cultures import parse_descr_cultures_full
+from m2tw_indexer.parsers.edb import merge_unit_recruits_into_edb, serialize_edb_building
+from m2tw_indexer.parsers.factions import parse_descr_sm_factions_text
+from m2tw_indexer.parsers.script_parser import compile_m2tw_script, parse_m2tw_script
+from m2tw_indexer.parsers.units_text import parse_export_units_text
+from m2tw_linter.limits_audit import audit_mod_limits
+
+
+def _read_vault_bytes(cfg: FactoryConfig, sha256: str, vault: str) -> bytes | None:
+    """Read raw bytes of a CAS blob from ``cfg``'s data or media vault."""
+    root = cfg.data_objects_dir if vault == "data" else cfg.media_objects_dir
+    p = object_path(root, sha256)
+    if not p.is_file():
+        p = p.with_suffix(".gz")
+    if not p.is_file():
+        return None
+    raw = p.read_bytes()
+    return gzip.decompress(raw) if p.suffix == ".gz" else raw
+
+
+def _read_vault_text(cfg: FactoryConfig, sha256: str, vault: str) -> str | None:
+    """Read and decode a CAS blob from ``cfg``'s data or media vault."""
+    data = _read_vault_bytes(cfg, sha256, vault)
+    return data.decode("utf-8", errors="replace") if data is not None else None
+
+
+def _len_str(s: str) -> str:
+    return f"{len(s)} {s}" if s else "0"
+
+
+def _serialize_modeldb_doc(doc: dict[str, Any]) -> str:
+    """Serialize a structured modeldb record into Boost ``serialization::archive 3`` text."""
+    raw_block = str(doc.get("raw_block") or "").strip()
+    if raw_block and not raw_block.startswith("22 serialization::archive"):
+        return raw_block
+
+    name = str(doc.get("name") or "")
+    raw_meshes = list(doc.get("meshes") or [])
+    if not raw_meshes and doc.get("lods"):
+        for lod in doc.get("lods") or []:
+            mp = lod.get("mesh_path") or lod.get("mesh") if isinstance(lod, dict) else lod
+            if mp:
+                raw_meshes.append(str(mp))
+    meshes = [str(m) for m in raw_meshes if m]
+    ftexs = list(doc.get("faction_textures") or doc.get("textures") or [])
+    fatts = list(doc.get("faction_attachments") or doc.get("attachments") or [])
+    skels = list(doc.get("skeletons") or ([doc["skeleton"]] if doc.get("skeleton") else []))
+
+    parts: list[str] = [_len_str(name), "1", str(len(meshes))]
+    for idx, mpath in enumerate(meshes):
+        dist = 121 * (idx + 1) * (idx + 1)
+        parts.append(f"{_len_str(mpath)} {dist}")
+
+    parts.append(str(len(ftexs)))
+    for ft in ftexs:
+        fac = str(ft.get("faction") or "")
+        diff = str(ft.get("diffuse") or ft.get("diffuse_path") or "")
+        norm = str(ft.get("normal") or ft.get("normal_path") or "")
+        spr = str(ft.get("sprite") or ft.get("sprite_path") or "")
+        parts.extend([_len_str(fac), _len_str(diff), _len_str(norm), _len_str(spr)])
+
+    parts.append(str(len(fatts)))
+    for fa in fatts:
+        fac = str(fa.get("faction") or "")
+        diff = str(fa.get("diffuse") or fa.get("diffuse_path") or "")
+        norm = str(fa.get("normal") or fa.get("normal_path") or "")
+        parts.extend([_len_str(fac), _len_str(diff), _len_str(norm), "0"])
+
+    mount_type = str(doc.get("mount_type") or ("Horse" if any("hr_" in str(s).lower() or "horse" in str(s).lower() for s in skels) else "None"))
+    if mount_type == "Horse" and any(str(s).lower().startswith("fs_heavy_horse") for s in skels):
+        # Guard against accidentally assigning mount-only skeleton to humanoid rider
+        skels = ["MTW2_HR_Bow", "MTW2_HR_Sword"]
+    skel_pri = str(skels[0]) if skels else "MTW2_Swordsman"
+    skel_sec = str(skels[1]) if len(skels) > 1 else ""
+    parts.append("1")
+    parts.append(_len_str(mount_type))
+    if skel_sec:
+        pri_anim = str(doc.get("primary_weapon_anim") or ("MTW2_HR_Bow_Primary" if "bow" in skel_pri.lower() else "MTW2_Sword_Primary"))
+        sec_anim = str(doc.get("secondary_weapon_anim") or ("MTW2_Mace_Primary" if "mace" in skel_sec.lower() else "MTW2_Sword_Primary"))
+        parts.extend([
+            _len_str(skel_pri), _len_str(skel_sec),
+            "2", _len_str(pri_anim), _len_str("fs_test_shield"),
+            "2", _len_str(sec_anim), _len_str("fs_test_shield"),
+        ])
+    else:
+        parts.extend([_len_str(skel_pri), "0", "1", _len_str(skel_pri), "0"])
+    parts.append("16 -0.090000004 0 0 -0.34999999 0.80000001 0.60000002")
+    return "\n".join(parts)
+
+
+def _serialize_edu_doc(doc: dict[str, Any]) -> str:
+    """Serialize a structured EDU unit dict into `export_descr_unit.txt` block text."""
+    if doc.get("raw_block"):
+        return str(doc["raw_block"]).strip()
+
+    u_type = doc.get("type", "")
+    u_dict = doc.get("dictionary", u_type)
+    cat = doc.get("category", "infantry")
+    u_cls = doc.get("class", "light")
+    stats = doc.get("stats") or {}
+    ownership = ", ".join(doc.get("ownership") or ["england"])
+    soldier_spec = doc.get("soldier")
+    spec_model = soldier_spec[0] if isinstance(soldier_spec, (list, tuple)) and len(soldier_spec) >= 1 else None
+    spec_count = int(soldier_spec[1]) if isinstance(soldier_spec, (list, tuple)) and len(soldier_spec) >= 2 else None
+    soldier_model = doc.get("soldier_model") or spec_model or "peasant"
+    soldier_count = int(stats.get("soldier_count") or spec_count or 40)
+    attr_list = [str(a).strip() for a in (doc.get("attributes") or ["sea_faring", "hide_forest"]) if str(a).strip()]
+    dismount_cfg = doc.get("dismount") if isinstance(doc.get("dismount"), dict) else {}
+    dismount_attr_fields = ("dismount_as", "dismount_model", "dismount_skeleton")
+    dismount_stat_fields = (
+        "dismount_mount",
+        "dismount_armour",
+        "dismount_health",
+        "dismount_morale",
+        "dismount_speed",
+        "dismount_attack",
+        "dismount_attack_sec",
+        "dismount_stat_pri",
+        "dismount_stat_pri_attr",
+        "dismount_stat_sec",
+        "dismount_stat_sec_attr",
+    )
+    has_dismount = bool(
+        doc.get("can_dismount")
+        or dismount_cfg.get("can_dismount")
+        or any((doc.get(k) or dismount_cfg.get(k)) for k in (*dismount_attr_fields, *dismount_stat_fields))
+    )
+    if has_dismount and "can_dismount" not in attr_list:
+        attr_list.append("can_dismount")
+    for k in dismount_attr_fields:
+        val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
+        if val is not None and str(val).strip() != "":
+            tok = f"{k}={val}"
+            if tok not in attr_list:
+                attr_list.append(tok)
+    attrs = ", ".join(attr_list)
+    mount_name = doc.get("mount") or ("heavy horse" if cat == "cavalry" else "")
+    default_form = (
+        "2, 4.4, 3, 4, 2, square"
+        if cat == "cavalry"
+        else "1.2, 1.2, 2.4, 2.4, 4, square"
+    )
+    lines = [
+        f"type             {u_type}",
+        f"dictionary       {u_dict}",
+        f"category         {cat}",
+        f"class            {u_cls}",
+        f"voice_type       {doc.get('voice_type', 'Heavy')}",
+        f"banner faction   {doc.get('banner_faction', 'main_missile' if u_cls == 'missile' else 'main_cavalry' if cat == 'cavalry' else 'main_infantry')}",
+        f"banner holy      {doc.get('banner_holy', 'crusade')}",
+        f"soldier          {soldier_model}, {soldier_count}, 0, 1",
+    ]
+    if mount_name:
+        lines.append(f"mount            {mount_name}")
+        lines.append(f"mount_effect     {doc.get('mount_effect', 'elephant -4, camel -4')}")
+    is_missile = stats.get("pri_missile") not in (None, "", "no")
+    raw_tech = str(stats.get("pri_tech_type") or ("missile_mechanical" if is_missile else "melee_simple")).strip()
+    if raw_tech == "simple":
+        raw_tech = "melee_simple"
+    elif raw_tech == "missile":
+        raw_tech = "missile_mechanical"
+    pri_atk = stats.get("pri_atk", stats.get("pri_attack", 8))
+    pri_chg = stats.get("pri_chg", stats.get("pri_charge", 2))
+    sec_atk = stats.get("sec_atk", stats.get("sec_attack", 0))
+    sec_chg = stats.get("sec_chg", stats.get("sec_charge", 0))
+    has_sec = int(sec_atk or 0) > 0 or str(stats.get("sec_weapon_type") or "").lower() not in ("", "no")
+    sec_line = (
+        f"stat_sec         {sec_atk}, {sec_chg}, no, 0, 0, melee, melee_simple, blunt, mace, 25, 1"
+        if has_sec
+        else "stat_sec         0, 0, no, 0, 0, no, melee_simple, blunt, none, 25, 1"
+    )
+    lines.extend([
+        f"attributes       {attrs}",
+        f"formation        {doc.get('formation', default_form)}",
+        f"stat_health      {doc.get('stat_health', '1, 0')}",
+        f"stat_pri         {pri_atk}, {pri_chg}, {stats.get('pri_missile', 'no')}, {stats.get('pri_range', 0)}, {stats.get('pri_ammo', 0)}, {stats.get('pri_weapon_type', 'missile' if is_missile else 'melee')}, {raw_tech}, {stats.get('pri_damage_type', stats.get('pri_dmg_type', 'piercing' if is_missile else 'slashing'))}, {stats.get('pri_sound_type', 'none')}, 25, 1",
+        f"stat_pri_attr    {doc.get('stat_pri_attr', 'no')}",
+        sec_line,
+        f"stat_sec_attr    {doc.get('stat_sec_attr', 'no')}",
+        f"stat_pri_armour  {stats.get('armour', 5)}, {stats.get('defence_skill', 4)}, {stats.get('shield', 0)}, metal",
+        f"stat_sec_armour  {doc.get('stat_sec_armour', '0, 1, flesh')}",
+        f"stat_heat        {doc.get('stat_heat', 4)}",
+        f"stat_ground      {doc.get('stat_ground', '0, -2, -4, 0')}",
+        f"stat_mental      {doc.get('stat_mental', '9, normal, trained')}",
+        f"stat_charge_dist {doc.get('stat_charge_dist', 30 if cat == 'cavalry' else 15)}",
+        f"stat_fire_delay  {doc.get('stat_fire_delay', 0)}",
+        f"stat_food        {doc.get('stat_food', '60, 300')}",
+    ])
+    if has_dismount:
+        for k in dismount_stat_fields:
+            val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
+            if val is not None and str(val).strip() != "":
+                lines.append(f"{k:<16} {val}")
+    lines.extend([
+        f"stat_cost        1, {stats.get('cost', 600)}, {stats.get('upkeep', 150)}, 90, 70, {stats.get('cost', 600)}, 4, 150",
+        f"armour_ug_levels {doc.get('armour_ug_levels', '0')}",
+        f"armour_ug_models {doc.get('armour_ug_models', soldier_model)}",
+        f"ownership        {ownership}",
+        f"era 0            {ownership}",
+    ])
+    return "\n".join(lines)
+
+
+def export_vanilla_spec_json(
+    cfg: FactoryConfig,
+    mod_id: str = "vanilla@m2tw",
+) -> dict[str, Any]:
+    """Export EDU, EDB + recruitment links, modeldb, mount, and parameterized scripts into a JSON spec."""
+    conn = fdb.connect(cfg, readonly=True)
+    try:
+        rows = conn.execute(
+            """
+            SELECT r.kind, r.record_key, r.record_sha256, r.source_file_sha256,
+                   c.doc_json, b.vault
+            FROM mod_record_refs r
+            JOIN config_records c ON r.record_sha256 = c.record_sha256
+            JOIN blobs b ON r.source_file_sha256 = b.sha256
+            WHERE r.mod_id = ?
+            ORDER BY r.kind, r.record_key
+            """,
+            (mod_id,),
+        ).fetchall()
+
+        edu_units: list[dict[str, Any]] = []
+        edb_buildings: dict[str, dict[str, Any]] = {}
+        recruitment_links: list[dict[str, Any]] = []
+        modeldb_models: dict[str, dict[str, Any]] = {}
+        mounts: dict[str, dict[str, Any]] = {}
+
+        modeldb_source_lines: dict[str, list[str]] = {}
+
+        for row in rows:
+            kind = row["kind"]
+            rkey = row["record_key"]
+            rsha = row["record_sha256"]
+            src_sha = row["source_file_sha256"]
+            vault = row["vault"]
+            doc = json.loads(row["doc_json"])
+
+            if kind == "edu":
+                edu_units.append({"record_sha256": rsha, "key": rkey, **doc})
+            elif kind == "edb":
+                edb_buildings[rkey] = {"record_sha256": rsha, **doc}
+                for lname, lvl in (doc.get("levels") or {}).items():
+                    for rp in lvl.get("recruit_pools") or []:
+                        recruitment_links.append(
+                            {
+                                "building": doc.get("building", rkey),
+                                "level": lname,
+                                "unit": rp.get("unit", ""),
+                                "initial": rp.get("initial", 1),
+                                "rate": rp.get("rate", 0.25),
+                                "max": rp.get("max", 2),
+                                "exp": rp.get("exp", 0),
+                                "requires": rp.get("requires", ""),
+                            }
+                        )
+            elif kind == "modeldb":
+                if src_sha not in modeldb_source_lines:
+                    txt = _read_vault_text(cfg, src_sha, vault)
+                    modeldb_source_lines[src_sha] = txt.splitlines() if txt else []
+                src_lines = modeldb_source_lines[src_sha]
+                s_ln = int(doc.get("start_line") or 0)
+                e_ln = int(doc.get("end_line") or 0)
+                raw_block = ""
+                if src_lines and 1 <= s_ln <= e_ln <= len(src_lines):
+                    raw_block = "\n".join(src_lines[s_ln - 1 : e_ln]).strip()
+                entry = {"record_sha256": rsha, **doc}
+                if raw_block:
+                    entry["raw_block"] = raw_block
+                modeldb_models[rkey] = entry
+            elif kind == "mount":
+                mounts[rkey] = {"record_sha256": rsha, **doc}
+
+        # Export parameterized script_template files for this mod
+        script_rows = conn.execute(
+            """
+            SELECT f.rel_path, f.sha256, b.vault
+            FROM files f
+            JOIN blobs b ON f.sha256 = b.sha256
+            WHERE f.mod_id = ?
+            ORDER BY f.rel_path
+            """,
+            (mod_id,),
+        ).fetchall()
+
+        scripts: list[dict[str, Any]] = []
+        for srow in script_rows:
+            rel_path = str(srow["rel_path"]).replace("\\", "/")
+            _kind, role_tag = fdb._classify_asset(rel_path)
+            if role_tag != "script_template":
+                continue
+            txt = _read_vault_text(cfg, srow["sha256"], srow["vault"])
+            if txt is None:
+                continue
+            parsed = parse_m2tw_script(txt)
+            scripts.append(
+                {
+                    "rel_path": rel_path,
+                    "source_sha256": srow["sha256"],
+                    "template_sha256": canonical_sha256({"template": parsed["template"]}),
+                    "template": parsed["template"],
+                    "params": parsed["params"],
+                    "counters": parsed["counters"],
+                    "balance": parsed["balance"],
+                }
+            )
+    finally:
+        conn.close()
+
+    return {
+        "schema_version": "m2ex.mod_spec.v1",
+        "mod_id": mod_id,
+        "edu": {"units": edu_units},
+        "edb": {
+            "buildings": edb_buildings,
+            "recruitment_links": recruitment_links,
+        },
+        "modeldb": {"models": modeldb_models},
+        "mount": {"mounts": mounts},
+        "scripts": scripts,
+    }
+
+
+def audit_mod_spec(
+    spec: dict[str, Any],
+    *,
+    target_runtime: str = "vanilla",
+    m2ex_version: str | None = None,
+) -> DiagnosticReport:
+    """Run runtime-aware engine limit checks on a mod spec prior to or during compilation."""
+    return audit_mod_limits(spec, target_runtime=target_runtime, m2ex_version=m2ex_version)
+
+
+def infer_source_tier(mod_id: str, index_tier: str = "") -> tuple[str, str]:
+    """Return ``(source_tier, copyright_status)`` from a mod identifier and optional index tier."""
+    low = mod_id.lower()
+    t_low = (index_tier or "").strip().lower()
+    if low.startswith("vanilla@") or t_low in {"vanilla", "official_base"}:
+        if "dlc" in low or "kingdoms" in low:
+            return ("official_dlc", "verified")
+        return ("vanilla", "verified")
+    if low.startswith("kingdoms_") or "official_dlc" in low or t_low == "official_dlc":
+        return ("official_dlc", "verified")
+    if t_low in {"generated", "original", "original_author"} or low in {"", "generated", "custom"}:
+        return (t_low if t_low == "original_author" else "generated", "original")
+    return ("third_party_mod", "unverified_third_party")
+
+
+def build_copyright_entry(
+    *,
+    sha256: str,
+    source_tier: str,
+    copyright_status: str,
+    observed_in_mods: list[str],
+    imported_mod_filename: str = "",
+    mod_declared_credits: str = "",
+    generated_at: str = "",
+    attribution: str = "",
+) -> dict[str, Any]:
+    """Build a normalized ``CopyrightManifest`` entry dictionary."""
+    return {
+        "sha256": sha256,
+        "source_tier": source_tier,
+        "copyright_status": copyright_status,
+        "observed_in_mods": list(observed_in_mods),
+        "imported_mod_filename": imported_mod_filename,
+        "mod_declared_credits": mod_declared_credits,
+        "generated_at": generated_at,
+        "attribution": attribution or mod_declared_credits or (", ".join(observed_in_mods) if observed_in_mods else source_tier),
+    }
+
+
+def write_copyright_manifest(out_dir: Path, manifest: CopyrightManifest) -> tuple[Path, Path]:
+    """Write ``copyright_manifest.json`` and ``COPYRIGHT_MANIFEST.md`` to ``out_dir``."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "copyright_manifest.json"
+    md_path = out_dir / "COPYRIGHT_MANIFEST.md"
+    json_path.write_text(json.dumps(manifest.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    md_path.write_text(manifest.to_markdown(), encoding="utf-8")
+    return json_path, md_path
+
+
+def _collect_spec_copyright_manifest(cfg: FactoryConfig, spec: dict[str, Any], out_path: Path) -> CopyrightManifest:
+    mod_id = str(spec.get("mod_id") or out_path.name)
+    now_iso = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
+    index_tier = ""
+    index_notes = ""
+    idx_file = cfg.indexes_dir / f"{mod_id}.json"
+    if idx_file.is_file():
+        try:
+            idx_raw = json.loads(idx_file.read_text(encoding="utf-8"))
+            index_tier = str(idx_raw.get("tier") or "")
+            index_notes = str(idx_raw.get("source_notes") or "")
+        except Exception:
+            pass
+
+    source_tier, copyright_status = infer_source_tier(mod_id, index_tier)
+    credits = str(spec.get("mod_declared_credits") or spec.get("copyright_credits") or index_notes or "")
+    imported_name = str(spec.get("imported_mod_filename") or "")
+    observed = [mod_id] if mod_id else []
+
+    entries_by_sha: dict[str, dict[str, Any]] = {}
+
+    def _add(sha: Any, fname: str = "") -> None:
+        s = str(sha or "").strip()
+        if not s or s in entries_by_sha:
+            return
+        entries_by_sha[s] = build_copyright_entry(
+            sha256=s,
+            source_tier=source_tier,
+            copyright_status=copyright_status,
+            observed_in_mods=observed,
+            imported_mod_filename=fname or imported_name,
+            mod_declared_credits=credits,
+            generated_at=now_iso,
+        )
+
+    for u in (spec.get("edu") or {}).get("units") or []:
+        _add(u.get("record_sha256"), "data/export_descr_unit.txt")
+    for b in ((spec.get("edb") or {}).get("buildings") or {}).values():
+        _add(b.get("record_sha256"), "data/export_descr_buildings.txt")
+    for m in ((spec.get("modeldb") or {}).get("models") or {}).values():
+        _add(m.get("record_sha256"), "data/unit_models/battle_models.modeldb")
+        for k in ("diffuse_sha256", "normal_sha256", "sprite_sha256"):
+            _add(m.get(k))
+        for msha in m.get("mesh_sha256s") or []:
+            _add(msha)
+    for mt in ((spec.get("mount") or {}).get("mounts") or {}).values():
+        _add(mt.get("record_sha256"), "data/descr_mount.txt")
+    for sc in spec.get("scripts") or []:
+        rel = str(sc.get("rel_path") or "")
+        _add(sc.get("source_sha256"), rel)
+        _add(sc.get("template_sha256"), rel)
+
+    return CopyrightManifest(
+        mod_name=mod_id,
+        generated_at=now_iso,
+        entries=list(entries_by_sha.values()),
+    )
+
+
+def _run_generator_lint_gate(
+    out_path: Path,
+    *,
+    standalone: bool = False,
+) -> dict[str, Any]:
+    """Run static lint checks on generated output and raise on structural/standalone errors."""
+    from m2tw_linter.linter import lint_mod_dir
+
+    rep = lint_mod_dir(out_path, standalone=standalone)
+    blocking_prefixes = ("syntax.", "modeldb.char_count", "modeldb.mount_skeleton", "edu.missing_mount", "text.")
+    blocking = [
+        i
+        for i in rep.issues
+        if i.severity == "error"
+        and (standalone or i.rule_id.startswith(blocking_prefixes))
+    ]
+    if blocking:
+        summary = "; ".join(f"[{i.rule_id}] {i.message}" for i in blocking[:5])
+        raise ValueError(f"Generated mod failed lint gate ({len(blocking)} error(s)): {summary}")
+    return rep.to_dict()
+
+
+def compile_mod_from_spec_json(
+    cfg: FactoryConfig,
+    spec: dict[str, Any],
+    out_dir: str | Path,
+    *,
+    target_runtime: str | None = None,
+    m2ex_version: str | None = None,
+    standalone: bool = False,
+    check_lint: bool = True,
+) -> dict[str, Any]:
+    """Compile a declarative JSON mod spec into playable M2TW files in ``out_dir``."""
+    if "units" in spec and "edu" not in spec:
+        raise ValueError(
+            "Invalid mod spec: top-level 'units' is not supported; nest unit records under 'edu.units'."
+        )
+    out_path = Path(out_dir)
+    data_dir = out_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    files_written: list[str] = []
+
+    # 1. Compile export_descr_unit.txt
+    edu_units = (spec.get("edu") or {}).get("units") or []
+    if edu_units:
+        edu_blocks = [_serialize_edu_doc(u) for u in edu_units]
+        edu_out = data_dir / "export_descr_unit.txt"
+        edu_out.write_bytes(("\n\n".join(edu_blocks) + "\n").encode("utf-8"))
+        files_written.append(str(edu_out))
+
+    # 2. Compile export_descr_buildings.txt (merging recruitment_links)
+    edb_sec = spec.get("edb") or {}
+    buildings = copy.deepcopy(edb_sec.get("buildings") or {})
+    recruitment_links = edb_sec.get("recruitment_links") or []
+    if buildings:
+        if recruitment_links:
+            merge_unit_recruits_into_edb(buildings, recruitment_links)
+        edb_blocks = [serialize_edb_building(b_doc) for b_doc in buildings.values()]
+        edb_out = data_dir / "export_descr_buildings.txt"
+        edb_out.write_text("\n".join(edb_blocks), encoding="utf-8")
+        files_written.append(str(edb_out))
+
+    # 3. Compile battle_models.modeldb
+    models = (spec.get("modeldb") or {}).get("models") or {}
+    if models:
+        mdb_dir = data_dir / "unit_models"
+        mdb_dir.mkdir(parents=True, exist_ok=True)
+        mdb_out = mdb_dir / "battle_models.modeldb"
+        header = f"22 serialization::archive 3 0 0 {len(models)}"
+        body = [_serialize_modeldb_doc(m_doc) for m_doc in models.values()]
+        mdb_out.write_text(header + "\n" + "\n".join(body) + "\n", encoding="latin-1")
+        files_written.append(str(mdb_out))
+
+    # 4. Compile parameterized scripts
+    scripts = spec.get("scripts") or []
+    scripts_compiled = 0
+    for sc in scripts:
+        rel_path = str(sc.get("rel_path") or "").lstrip("/\\")
+        if not rel_path:
+            continue
+        template = sc.get("template")
+        if template is None and sc.get("source_sha256"):
+            raw_txt = _read_vault_text(cfg, sc["source_sha256"], "data")
+            if raw_txt is not None:
+                template = parse_m2tw_script(raw_txt)["template"]
+        if template is None:
+            continue
+        rendered = compile_m2tw_script(template, sc.get("params") or {})
+        target = out_path / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(rendered.encode("utf-8"))
+        files_written.append(str(target))
+        scripts_compiled += 1
+
+    manifest = _collect_spec_copyright_manifest(cfg, spec, out_path)
+    cm_json_path, cm_md_path = write_copyright_manifest(out_path, manifest)
+    files_written.append(str(cm_json_path))
+    files_written.append(str(cm_md_path))
+
+    result: dict[str, Any] = {
+        "schema_version": spec.get("schema_version", "m2ex.mod_spec.v1"),
+        "edu_units": len(edu_units),
+        "edb_buildings": len(buildings),
+        "modeldb_models": len(models),
+        "mounts": len((spec.get("mount") or {}).get("mounts") or {}),
+        "scripts_compiled": scripts_compiled,
+        "files_written": files_written,
+        "copyright_manifest_path": str(cm_json_path),
+        "copyright_manifest_md_path": str(cm_md_path),
+    }
+    if target_runtime is not None:
+        audit_rep = audit_mod_spec(spec, target_runtime=target_runtime, m2ex_version=m2ex_version)
+        result["limits_audit"] = audit_rep.to_dict()
+    if check_lint:
+        result["lint"] = _run_generator_lint_gate(out_path, standalone=standalone)
+    return result
+
+
+_DEFAULT_CAMPAIGN_PATHS: dict[str, str] = {
+    "regions": "data/world/maps/campaign/imperial_campaign/descr_regions.txt",
+    "resources": "data/descr_sm_resources.txt",
+    "climates": "data/descr_climates.txt",
+    "cultures": "data/descr_cultures.txt",
+    "factions": "data/descr_sm_factions.txt",
+    "descr_strat": "data/world/maps/campaign/imperial_campaign/descr_strat.txt",
+    "character_traits": "data/export_descr_character_traits.txt",
+    "ancillaries": "data/export_descr_ancillaries.txt",
+    "unit_texts": "data/text/export_units.txt",
+}
+
+_CAMPAIGN_BASENAME_MAP: dict[str, str] = {
+    "descr_regions.txt": "regions",
+    "descr_sm_resources.txt": "resources",
+    "descr_climates.txt": "climates",
+    "descr_cultures.txt": "cultures",
+    "descr_sm_factions.txt": "factions",
+    "descr_strat.txt": "descr_strat",
+    "export_descr_character_traits.txt": "character_traits",
+    "export_descr_ancillaries.txt": "ancillaries",
+    "export_units.txt": "unit_texts",
+}
+
+
+def _strip_data_prefix(rel_path: str) -> str:
+    norm = rel_path.strip().replace("\\", "/").lstrip("/")
+    if norm.lower().startswith("data/"):
+        return norm[5:]
+    return norm
+
+
+def debug_mod_spec_json(spec_or_raw: dict[str, Any] | str) -> dict[str, Any]:
+    """Dry-run debugger for declarative `mod_spec.json` used by editors before compiling."""
+    from orchestrator.m2ex_modules import M2EX_OFFICIAL_MODULES
+
+    if isinstance(spec_or_raw, str):
+        try:
+            spec = json.loads(spec_or_raw)
+        except json.JSONDecodeError as exc:
+            return {
+                "valid": False,
+                "summary": {"edu_units": 0, "modeldb_models": 0, "dismount_pairs": 0, "m2ex_modules": 0},
+                "issues": [{
+                    "severity": "error",
+                    "path": f"line:{exc.lineno}:col:{exc.colno}",
+                    "rule_id": "json.syntax_error",
+                    "message": exc.msg,
+                    "hint": f"Fix JSON syntax at line {exc.lineno}, column {exc.colno}.",
+                }],
+                "preview": {"edu": "", "modeldb": ""},
+            }
+    elif isinstance(spec_or_raw, dict):
+        spec = spec_or_raw
+    else:
+        return {
+            "valid": False,
+            "summary": {"edu_units": 0, "modeldb_models": 0, "dismount_pairs": 0, "m2ex_modules": 0},
+            "issues": [{
+                "severity": "error",
+                "path": "$",
+                "rule_id": "json.invalid_root",
+                "message": f"Root must be a JSON object, got {type(spec_or_raw).__name__}.",
+                "hint": "Wrap your mod spec in { ... }.",
+            }],
+            "preview": {"edu": "", "modeldb": ""},
+        }
+
+    issues: list[dict[str, str]] = []
+    if "units" in spec and "edu" not in spec:
+        issues.append({
+            "severity": "error",
+            "path": "$.units",
+            "rule_id": "spec.top_level_units",
+            "message": "Top-level 'units' is not supported.",
+            "hint": "Nest unit records under 'edu.units'.",
+        })
+
+    edu_units = list((spec.get("edu") or {}).get("units") or [])
+    models = dict((spec.get("modeldb") or {}).get("models") or {})
+    m2ex_mods = dict(spec.get("m2ex_modules") or {})
+    model_names_ci = {str(k).strip().lower() for k in models}
+
+    dismount_pairs = 0
+    for idx, u in enumerate(edu_units):
+        upath = f"$.edu.units[{idx}]"
+        if not isinstance(u, dict):
+            issues.append({
+                "severity": "error",
+                "path": upath,
+                "rule_id": "edu.invalid_unit_entry",
+                "message": "Unit entry must be an object.",
+                "hint": "Provide an object with type, dictionary, category, class, and soldier_model.",
+            })
+            continue
+        if not str(u.get("type") or "").strip():
+            issues.append({
+                "severity": "error",
+                "path": f"{upath}.type",
+                "rule_id": "edu.missing_type",
+                "message": "Missing required 'type' field.",
+                "hint": "Set a unique EDU unit type name.",
+            })
+        if not str(u.get("dictionary") or "").strip():
+            issues.append({
+                "severity": "warning",
+                "path": f"{upath}.dictionary",
+                "rule_id": "edu.missing_dictionary",
+                "message": "Missing 'dictionary' key (will fall back to 'type').",
+                "hint": "Set 'dictionary' with underscores for unit card & localization keys.",
+            })
+        soldier_spec = u.get("soldier")
+        s_model = str(
+            u.get("soldier_model")
+            or (soldier_spec[0] if isinstance(soldier_spec, (list, tuple)) and soldier_spec else "")
+        ).strip()
+        if not s_model:
+            issues.append({
+                "severity": "error",
+                "path": f"{upath}.soldier_model",
+                "rule_id": "edu.missing_soldier_model",
+                "message": "Missing 'soldier_model' (or 'soldier[0]').",
+                "hint": "Specify a modeldb model name.",
+            })
+        elif model_names_ci and s_model.lower() not in model_names_ci:
+            issues.append({
+                "severity": "error",
+                "path": f"{upath}.soldier_model",
+                "rule_id": "edu.unknown_soldier_model",
+                "message": f"Model '{s_model}' is not defined in modeldb.models.",
+                "hint": f"Add '{s_model}' to modeldb.models or verify spelling.",
+            })
+
+        if str(u.get("category") or "").strip().lower() == "cavalry" and not str(u.get("mount") or "").strip():
+            issues.append({
+                "severity": "error",
+                "path": f"{upath}.mount",
+                "rule_id": "edu.missing_mount_for_cavalry",
+                "message": "Cavalry unit must specify 'mount'.",
+                "hint": "Example: 'heavy horse' or 'light horse'.",
+            })
+
+        if u.get("can_dismount"):
+            dismount_pairs += 1
+            du = str(u.get("dismount_unit") or "").strip()
+            dm = str(u.get("dismount_model") or "").strip()
+            if not du:
+                issues.append({
+                    "severity": "error",
+                    "path": f"{upath}.dismount_unit",
+                    "rule_id": "edu.missing_dismount_unit",
+                    "message": "'can_dismount' is true but 'dismount_unit' is empty.",
+                    "hint": "Point 'dismount_unit' to the foot unit EDU type.",
+                })
+            if dm and model_names_ci and dm.lower() not in model_names_ci:
+                issues.append({
+                    "severity": "error",
+                    "path": f"{upath}.dismount_model",
+                    "rule_id": "edu.unknown_dismount_model",
+                    "message": f"Dismount model '{dm}' is missing from modeldb.models.",
+                    "hint": f"Add '{dm}' to modeldb.models.",
+                })
+
+    for mname, mdoc in models.items():
+        mpath = f"$.modeldb.models.{mname}"
+        if not isinstance(mdoc, dict):
+            issues.append({
+                "severity": "error",
+                "path": mpath,
+                "rule_id": "modeldb.invalid_entry",
+                "message": "Model entry must be an object.",
+                "hint": "Provide meshes/lods and faction_textures/textures.",
+            })
+            continue
+        has_meshes = bool(mdoc.get("meshes") or mdoc.get("lods"))
+        if not has_meshes and not mdoc.get("raw_block"):
+            issues.append({
+                "severity": "error",
+                "path": f"{mpath}.meshes",
+                "rule_id": "modeldb.empty_meshes",
+                "message": f"Model '{mname}' has 0 LOD meshes.",
+                "hint": "Add at least one .mesh path under 'meshes' or 'lods'.",
+            })
+        has_tex = bool(mdoc.get("faction_textures") or mdoc.get("textures"))
+        if not has_tex and not mdoc.get("raw_block"):
+            issues.append({
+                "severity": "warning",
+                "path": f"{mpath}.faction_textures",
+                "rule_id": "modeldb.empty_textures",
+                "message": f"Model '{mname}' has no faction textures defined.",
+                "hint": "Add at least one faction texture under 'faction_textures' or 'textures'.",
+            })
+
+    for mk in m2ex_mods:
+        if mk not in M2EX_OFFICIAL_MODULES:
+            issues.append({
+                "severity": "error",
+                "path": f"$.m2ex_modules.{mk}",
+                "rule_id": "m2ex.unknown_module",
+                "message": f"Unknown M2EX module '{mk}'.",
+                "hint": f"Supported modules: {', '.join(sorted(M2EX_OFFICIAL_MODULES))}.",
+            })
+
+    edu_preview = "\n\n".join(_serialize_edu_doc(u) for u in edu_units[:2] if isinstance(u, dict))
+    mdb_preview = "\n".join(_serialize_modeldb_doc(m) for m in list(models.values())[:2] if isinstance(m, dict))
+    error_count = sum(1 for i in issues if i["severity"] == "error")
+    return {
+        "valid": error_count == 0,
+        "summary": {
+            "edu_units": len(edu_units),
+            "modeldb_models": len(models),
+            "dismount_pairs": dismount_pairs,
+            "m2ex_modules": len(m2ex_mods),
+            "errors": error_count,
+            "warnings": sum(1 for i in issues if i["severity"] == "warning"),
+        },
+        "issues": issues,
+        "preview": {"edu": edu_preview, "modeldb": mdb_preview},
+    }
+
+
+def export_full_mod_spec(
+    cfg: FactoryConfig,
+    mod_id: str = "vanilla@m2tw",
+    *,
+    revision: int = 1,
+) -> dict[str, Any]:
+    """Export full mod spec (EDU/EDB/modeldb/mount/scripts + campaign & text files) with optimistic-locking metadata."""
+    base = export_vanilla_spec_json(cfg, mod_id=mod_id)
+
+    campaign_file_paths: dict[str, str] = {}
+    media_assets: dict[str, dict[str, str]] = {}
+    regions: dict[str, Any] = {}
+    resources: dict[str, Any] = {}
+    climates: dict[str, Any] = {}
+    cultures: dict[str, Any] = {}
+    factions: dict[str, Any] = {}
+    descr_strat: dict[str, Any] = {}
+    character_traits: dict[str, Any] = {}
+    ancillaries: dict[str, Any] = {}
+    unit_texts: dict[str, str] = {}
+
+    conn = fdb.connect(cfg, readonly=True)
+    try:
+        file_rows = conn.execute(
+            """
+            SELECT f.rel_path, f.sha256, b.vault
+            FROM files f
+            JOIN blobs b ON f.sha256 = b.sha256
+            WHERE f.mod_id = ?
+            ORDER BY f.rel_path
+            """,
+            (mod_id,),
+        ).fetchall()
+
+        for frow in file_rows:
+            rel_path = str(frow["rel_path"]).replace("\\", "/")
+            sha = str(frow["sha256"])
+            vault = str(frow["vault"])
+            low_rel = rel_path.lower()
+            basename = low_rel.rsplit("/", 1)[-1]
+
+            if low_rel.endswith((".mesh", ".texture")):
+                key_path = _strip_data_prefix(rel_path).lower()
+                media_assets[key_path] = {
+                    "rel_path": rel_path,
+                    "data_rel_path": _strip_data_prefix(rel_path),
+                    "sha256": sha,
+                    "vault": vault,
+                }
+                continue
+
+            sec_key = _CAMPAIGN_BASENAME_MAP.get(basename)
+            if not sec_key:
+                continue
+
+            raw_bytes = _read_vault_bytes(cfg, sha, vault)
+            if raw_bytes is None:
+                continue
+
+            campaign_file_paths[sec_key] = rel_path
+            if sec_key == "unit_texts":
+                unit_texts = parse_export_units_text(raw_bytes)
+                continue
+
+            txt = raw_bytes.decode("utf-8", errors="replace")
+            if sec_key == "regions":
+                regions = parse_descr_regions_text(txt)
+            elif sec_key == "resources":
+                resources = parse_descr_sm_resources_text(txt)
+            elif sec_key == "climates":
+                climates = parse_descr_climates_text(txt)
+            elif sec_key == "cultures":
+                cultures = parse_descr_cultures_full(txt)
+            elif sec_key == "factions":
+                fmap = parse_descr_sm_factions_text(txt)
+                factions = {"factions_order": list(fmap.keys()), "factions": fmap}
+            elif sec_key == "descr_strat":
+                descr_strat = parse_descr_strat_text(txt)
+            elif sec_key == "character_traits":
+                character_traits = parse_character_traits_text(txt)
+            elif sec_key == "ancillaries":
+                ancillaries = parse_ancillaries_text(txt)
+    finally:
+        conn.close()
+
+    spec: dict[str, Any] = {
+        "schema_version": "m2ex.mod_spec.v2",
+        "revision": int(revision),
+        "mod_id": mod_id,
+        "edu": base["edu"],
+        "edb": base["edb"],
+        "modeldb": base["modeldb"],
+        "mount": base["mount"],
+        "scripts": base["scripts"],
+        "regions": regions,
+        "resources": resources,
+        "climates": climates,
+        "cultures": cultures,
+        "factions": factions,
+        "descr_strat": descr_strat,
+        "character_traits": character_traits,
+        "ancillaries": ancillaries,
+        "unit_texts": unit_texts,
+        "campaign_file_paths": campaign_file_paths,
+        "media_assets": media_assets,
+    }
+    spec["etag"] = canonical_sha256(spec, exclude_keys=("etag", "revision", "mod_id"))
+    return spec
+
+
+def _rewrite_modeldb_for_short_hashes(
+    cfg: FactoryConfig,
+    spec: dict[str, Any],
+    out_path: Path,
+    *,
+    short_hash_media: bool,
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """Resolve media blobs, optionally rewrite modeldb paths to short hashes, and return sourcemap entries."""
+    models = (spec.get("modeldb") or {}).get("models") or {}
+    media_assets = spec.get("media_assets") or {}
+    short_hashes: dict[str, dict[str, Any]] = {}
+    media_files_written: list[str] = []
+
+    def _lookup_media(model_path: str) -> dict[str, str] | None:
+        norm = _strip_data_prefix(model_path).lower()
+        return media_assets.get(norm)
+
+    def _process_path(model_path: str) -> str:
+        if not model_path:
+            return model_path
+        info = _lookup_media(model_path)
+        if not info or not info.get("sha256"):
+            return model_path
+        sha = info["sha256"]
+        vault = info.get("vault", "media")
+        raw = _read_vault_bytes(cfg, sha, vault)
+
+        if not short_hash_media:
+            if raw is not None:
+                dest = out_path / "data" / _strip_data_prefix(model_path)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(raw)
+                media_files_written.append(str(dest))
+            return model_path
+
+        ext = Path(model_path).suffix.lower()
+        prefix = "t_" if ext == ".texture" else "m_"
+        asset_type = "texture" if ext == ".texture" else "mesh"
+        short_hex = sha[:12].lower()
+        short_name = f"{prefix}{short_hex}{ext}"
+        new_model_path = f"unit_models/{short_name}"
+        compiled_rel_path = f"data/{new_model_path}"
+
+        if raw is not None:
+            dest = out_path / compiled_rel_path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(raw)
+            media_files_written.append(str(dest))
+
+        short_hashes[short_name] = {
+            "short_hash": short_hex,
+            "compiled_path": compiled_rel_path,
+            "sha256": sha,
+            "original_path": model_path,
+            "asset_type": asset_type,
+        }
+        return new_model_path
+
+    for mdoc in models.values():
+        rewrites: dict[str, str] = {}
+        for list_key in ("meshes", "textures", "normals", "sprites", "att_textures"):
+            if mdoc.get(list_key) is not None:
+                updated_list: list[str] = []
+                for mp in mdoc[list_key]:
+                    np = _process_path(mp)
+                    updated_list.append(np)
+                    if np != mp:
+                        rewrites[mp] = np
+                mdoc[list_key] = updated_list
+
+        for ft in mdoc.get("faction_textures") or []:
+            for field in ("diffuse", "normal", "sprite", "diffuse_path", "normal_path", "sprite_path"):
+                old_v = ft.get(field) or ""
+                if old_v:
+                    new_v = _process_path(old_v)
+                    if new_v != old_v:
+                        rewrites[old_v] = new_v
+                        ft[field] = new_v
+
+        for fa in mdoc.get("faction_attachments") or []:
+            for field in ("diffuse", "normal", "diffuse_path", "normal_path"):
+                old_v = fa.get(field) or ""
+                if old_v:
+                    new_v = _process_path(old_v)
+                    if new_v != old_v:
+                        rewrites[old_v] = new_v
+                        fa[field] = new_v
+
+        if rewrites and mdoc.get("raw_block"):
+            raw_blk = str(mdoc["raw_block"])
+            for old_p, new_p in rewrites.items():
+                raw_blk = raw_blk.replace(_len_str(old_p), _len_str(new_p))
+            mdoc["raw_block"] = raw_blk
+
+    return short_hashes, media_files_written
+
+
+def compile_full_mod_spec(
+    cfg: FactoryConfig,
+    spec: dict[str, Any],
+    out_dir: str | Path,
+    *,
+    short_hash_media: bool = True,
+    target_runtime: str | None = None,
+    m2ex_version: str | None = None,
+    standalone: bool = False,
+    check_lint: bool = True,
+) -> dict[str, Any]:
+    """Compile a full mod spec JSON into M2TW files, short-hash media assets, and ``build_sourcemap.json``."""
+    out_path = Path(out_dir)
+    work_spec = copy.deepcopy(spec)
+
+    short_hashes, media_files_written = _rewrite_modeldb_for_short_hashes(
+        cfg,
+        work_spec,
+        out_path,
+        short_hash_media=short_hash_media,
+    )
+
+    result = compile_mod_from_spec_json(
+        cfg,
+        work_spec,
+        out_path,
+        target_runtime=target_runtime,
+        m2ex_version=m2ex_version,
+        standalone=standalone,
+        check_lint=False,
+    )
+    files_written: list[str] = list(result.get("files_written") or []) + media_files_written
+    campaign_files_written: list[str] = []
+
+    mounts = (work_spec.get("mount") or {}).get("mounts") or {}
+    if mounts:
+        mount_out = out_path / "data" / "descr_mount.txt"
+        mount_out.parent.mkdir(parents=True, exist_ok=True)
+        mount_out.write_text(serialize_descr_mount_text(mounts), encoding="utf-8")
+        files_written.append(str(mount_out))
+        campaign_files_written.append(str(mount_out))
+
+    c_paths = work_spec.get("campaign_file_paths") or {}
+
+    def _target_for(sec_key: str) -> Path:
+        rel = str(c_paths.get(sec_key) or _DEFAULT_CAMPAIGN_PATHS[sec_key]).lstrip("/\\")
+        p = out_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+
+    text_serializers: tuple[tuple[str, Any], ...] = (
+        ("regions", serialize_descr_regions_text),
+        ("resources", serialize_descr_sm_resources_text),
+        ("climates", serialize_descr_climates_text),
+        ("cultures", serialize_descr_cultures_text),
+        ("factions", serialize_descr_sm_factions_text),
+        ("descr_strat", serialize_descr_strat_text),
+        ("character_traits", serialize_character_traits_text),
+        ("ancillaries", serialize_ancillaries_text),
+    )
+
+    for sec_key, serializer in text_serializers:
+        sec_doc = work_spec.get(sec_key)
+        if not sec_doc:
+            continue
+        rendered = serializer(sec_doc)
+        if rendered:
+            target = _target_for(sec_key)
+            target.write_text(rendered, encoding="utf-8")
+            files_written.append(str(target))
+            campaign_files_written.append(str(target))
+
+    unit_texts = work_spec.get("unit_texts")
+    if unit_texts:
+        target = _target_for("unit_texts")
+        target.write_bytes(serialize_export_units_bytes(unit_texts))
+        files_written.append(str(target))
+        campaign_files_written.append(str(target))
+
+    from orchestrator.m2ex_modules import compile_m2ex_modules
+
+    m2ex_mod_res = compile_m2ex_modules(work_spec, out_path)
+    files_written.extend(m2ex_mod_res.get("files_written") or [])
+    result["m2ex_modules_written"] = m2ex_mod_res.get("modules_written") or []
+
+    sourcemap = {
+        "schema_version": "m2ex.build_sourcemap.v1",
+        "mod_id": str(work_spec.get("mod_id") or out_path.name),
+        "short_hash_media": short_hash_media,
+        "short_hashes": short_hashes,
+    }
+    sourcemap_path = out_path / "build_sourcemap.json"
+    sourcemap_path.write_text(json.dumps(sourcemap, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files_written.append(str(sourcemap_path))
+
+    result["schema_version"] = work_spec.get("schema_version", "m2ex.mod_spec.v2")
+    result["revision"] = int(work_spec.get("revision") or 1)
+    if check_lint:
+        result["lint"] = _run_generator_lint_gate(out_path, standalone=standalone)
+    result["etag"] = str(work_spec.get("etag") or "")
+    result["files_written"] = files_written
+    result["campaign_files_written"] = campaign_files_written
+    result["build_sourcemap_path"] = str(sourcemap_path)
+    result["short_hashes_count"] = len(short_hashes)
+    return result

@@ -1,0 +1,9 @@
+# M2EX-Mod-Factory — Core + Windows GUI & Imaging Requirements
+# Core CLI (`factory ingest/reconstruct/init/build/validate/diff/doctor`) uses Python 3.11+ stdlib only.
+# Install this file (or run `setup_env.bat`) to enable the Windows Desktop GUI, TGA/DDS image processing, and Unit Studio.
+
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pywebview>=5.0.0
+Pillow>=10.0.0
+pydantic>=2.0.0

@@ -1,0 +1,16 @@
+{
+  "schema": "m2ex-factory-config/v1",
+  "paths": {
+    "data_vault": "D:/M2TW_Dev/m2ex-data-vault",
+    "media_vault": "D:/M2TW_Dev/asset-vault",
+    "inbox": "D:/M2TW_Dev/inbox",
+    "projects": "D:/M2TW_Dev/projects",
+    "game_root": "E:/SteamLibrary/steamapps/common/Medieval II Total War",
+    "m2ex_exe": "E:/SteamLibrary/steamapps/common/Medieval II Total War/M2EX.exe"
+  },
+  "defaults": {
+    "workers": 8,
+    "min_grade_a_texture_px": 1024,
+    "min_grade_b_texture_px": 512
+  }
+}

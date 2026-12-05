@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m2ex-mod-factory"
+version = "0.7.0"
+description = "Content-addressable Mod Dissection, Asset Vault, Layered Mod Builder, and Paperdoll Composer for Medieval II: Total War (M2EX x64)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["fastapi>=0.115.0", "uvicorn>=0.30.0", "pywebview>=5.0.0", "Pillow>=10.0.0", "pydantic>=2.0.0"]
+dev = ["pytest>=8.0.0", "httpx>=0.27.0"]
+
+[project.scripts]
+factory = "shells.cli.main:main"
+m2tw-linter = "m2tw_linter.cli:main"
+
+[tool.setuptools]
+packages = [
+  "m2tw_core",
+  "m2tw_linter",
+  "m2tw_indexer",
+  "m2tw_indexer.parsers",
+  "m2tw_modeldb",
+  "m2tw_mesh",
+  "m2tw_atlas",
+  "m2tw_studio",
+  "orchestrator",
+  "shells",
+  "shells.cli",
+  "shells.web",
+]
+
+[tool.setuptools.package-dir]
+m2tw_core = "packages/m2tw-core/m2tw_core"
+m2tw_linter = "packages/m2tw-linter/m2tw_linter"
+m2tw_indexer = "packages/m2tw-indexer/m2tw_indexer"
+m2tw_modeldb = "packages/m2tw-modeldb/m2tw_modeldb"
+m2tw_mesh = "packages/m2tw-mesh/m2tw_mesh"
+m2tw_atlas = "packages/m2tw-atlas/m2tw_atlas"
+m2tw_studio = "packages/m2tw-studio/m2tw_studio"
