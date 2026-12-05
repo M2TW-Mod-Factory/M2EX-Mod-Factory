@@ -120,9 +120,10 @@
       <!-- FULL-WIDTH REAL-TIME WEBGL -->
       <div class="card doll-viewport-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="color:var(--accent);">即時 60 FPS WebGL 3D 預覽</strong>
             <span id="rigBadge" class="badge">尚未載入模型</span>
+            <button id="btnDualDismount" class="btn" style="padding:4px 10px;font-size:11px;" onclick="toggleDualDismountView()">🚶🐎 步騎雙視窗（下馬配對）：關</button>
           </div>
           <button id="btnToggleDrawer" class="btn btn-primary" style="padding:5px 11px;font-size:12px;white-space:nowrap;flex-shrink:0;" onclick="toggleDollDrawer()">✕ 收合配裝面板（放大 3D）</button>
         </div>
@@ -237,7 +238,8 @@
           </div>
           <div class="slot-card">
             <strong style="font-size:12px;">外皮貼圖（原皮 / 國家塗裝）</strong>
-            <div class="row" style="margin-top:6px;">
+            <div class="row" style="margin-top:6px;gap:8px;align-items:center;">
+              <img id="skinSwatchPreview" alt="" style="width:36px;height:36px;border-radius:5px;border:1px solid var(--border);background:#080a0f;object-fit:cover;display:none;" />
               <select id="skinTexSel" onchange="applyBodySkin()" style="flex:1;"><option value="">(尚未載入主貼圖)</option></select>
             </div>
           </div>
@@ -838,9 +840,14 @@ function m4RX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,
 function m4T(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);}
 
 function loadTexInto(texObj, url, flagKey) {
-  if (!M3D.gl || !url) return;
+  if (!url) return;
   const img = new Image(); img.crossOrigin = "anonymous";
   img.onload = () => {
+    if (flagKey === "hasTex") {
+      STATE.activeSkinImg = img;
+      if (!M3D.gl && M3D.geom) _draw2DFallback(document.getElementById("glCanvas"), M3D.geom, M3D.groupRoles);
+    }
+    if (!M3D.gl || !texObj) return;
     const gl = M3D.gl; gl.bindTexture(gl.TEXTURE_2D, texObj);
     const isPot = (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
     const wrap = isPot ? gl.REPEAT : gl.CLAMP_TO_EDGE;
@@ -852,6 +859,10 @@ function loadTexInto(texObj, url, flagKey) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     M3D[flagKey] = 1.0;
     if (flagKey === "hasTexAtt" && M3D.geom) uploadIndices();
+  };
+  img.onerror = () => {
+    const log = document.getElementById("composeLog");
+    if (log) log.textContent = `⚠️ 貼圖載入失敗：${url}`;
   };
   img.src = url;
 }
@@ -881,10 +892,17 @@ function setStudioRenderMode(mode) {
 }
 
 function applyBodySkin() {
-  const sha = document.getElementById("skinTexSel").value;
+  initGL();
+  const sel = document.getElementById("skinTexSel");
+  const sha = sel?.value;
   if (!sha) return;
   const u = `/api/texture/${sha}.png?tier=orig&max_px=1024&keep_alpha=true`;
+  const sw = document.getElementById("skinSwatchPreview");
+  if (sw) { sw.src = u; sw.style.display = "block"; }
+  M3D.hasTex = 0;
   loadTexInto(M3D.tex, u, "hasTex");
+  const log = document.getElementById("composeLog");
+  if (log && sel?.selectedOptions?.[0]) log.textContent = `🎨 已套用外皮：${sel.selectedOptions[0].textContent}`;
   const match = (STATE.factionSkins || []).find(s => s.diffuse_sha256 === sha);
   if (match) {
     if (match.normal_sha256 && match.normal_sha256 !== STATE.baseNormSha) {
@@ -991,31 +1009,62 @@ function _draw2DFallback(cvs, geom, roles) {
   const w = cvs.width || 640, h = cvs.height || 460;
   ctx.fillStyle = "#080a0f";
   ctx.fillRect(0, 0, w, h);
-  const pos = geom.positions;
-  let minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
-  for (let i = 0; i < pos.length; i += 3) {
-    if (pos[i] < minX) minX = pos[i]; if (pos[i] > maxX) maxX = pos[i];
-    if (pos[i+1] < minY) minY = pos[i+1]; if (pos[i+1] > maxY) maxY = pos[i+1];
+  const bothOn = !!(TRACKS.infantry.enabled && TRACKS.cavalry.enabled);
+  const splitEl = document.getElementById("splitPaneOverlay");
+  if (splitEl) splitEl.style.display = bothOn ? "flex" : "none";
+
+  let texSampleCtx = null;
+  if (STATE.activeSkinImg && STATE.activeSkinImg.width > 0) {
+    const tc = document.createElement("canvas");
+    tc.width = 64; tc.height = 64;
+    texSampleCtx = tc.getContext("2d");
+    texSampleCtx.drawImage(STATE.activeSkinImg, 0, 0, 64, 64);
   }
-  const span = Math.max(0.1, maxX - minX, maxY - minY);
-  const scale = Math.min(w, h) * 0.78 / span;
-  const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
-  ctx.strokeStyle = "rgba(212,164,74,0.42)";
-  ctx.lineWidth = 0.8;
-  for (const [grp, list] of Object.entries(geom.groups || {})) {
-    if (M3D.hiddenGroups[grp]) continue;
-    for (const item of list) {
-      const idx = item.indices || [];
-      ctx.beginPath();
-      for (let t = 0; t < idx.length; t += 3) {
-        const a = idx[t]*3, b = idx[t+1]*3, c = idx[t+2]*3;
-        const ax = w*0.5 + (pos[a]-cx)*scale, ay = h*0.5 - (pos[a+1]-cy)*scale;
-        const bx = w*0.5 + (pos[b]-cx)*scale, by = h*0.5 - (pos[b+1]-cy)*scale;
-        const cxp = w*0.5 + (pos[c]-cx)*scale, cyp = h*0.5 - (pos[c+1]-cy)*scale;
-        ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cxp, cyp); ctx.closePath();
-      }
-      ctx.stroke();
+  const texData = texSampleCtx ? texSampleCtx.getImageData(0, 0, 64, 64).data : null;
+
+  const _renderSub = (gObj, ox, vw) => {
+    if (!gObj?.positions?.length) return;
+    const pos = gObj.positions, uvs = gObj.uvs || [];
+    let minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i] < minX) minX = pos[i]; if (pos[i] > maxX) maxX = pos[i];
+      if (pos[i+1] < minY) minY = pos[i+1]; if (pos[i+1] > maxY) maxY = pos[i+1];
     }
+    const span = Math.max(0.1, maxX - minX, maxY - minY);
+    const scale = Math.min(vw, h) * 0.78 / span;
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
+    for (const [grp, list] of Object.entries(gObj.groups || {})) {
+      if (M3D.hiddenGroups[grp]) continue;
+      for (const item of list) {
+        const idx = item.indices || [];
+        for (let t = 0; t < idx.length; t += 3) {
+          const i0 = idx[t], i1 = idx[t+1], i2 = idx[t+2];
+          const a = i0*3, b = i1*3, c = i2*3;
+          const ax = ox + vw*0.5 + (pos[a]-cx)*scale, ay = h*0.5 - (pos[a+1]-cy)*scale;
+          const bx = ox + vw*0.5 + (pos[b]-cx)*scale, by = h*0.5 - (pos[b+1]-cy)*scale;
+          const cxp = ox + vw*0.5 + (pos[c]-cx)*scale, cyp = h*0.5 - (pos[c+1]-cy)*scale;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cxp, cyp); ctx.closePath();
+          if (texData && uvs.length >= i0*2 + 2) {
+            const u = Math.max(0, Math.min(63, Math.floor((uvs[i0*2] % 1 + 1) % 1 * 64)));
+            const v = Math.max(0, Math.min(63, Math.floor((1 - ((uvs[i0*2+1] % 1 + 1) % 1)) * 64)));
+            const p = (v * 64 + u) * 4;
+            ctx.fillStyle = `rgb(${texData[p]},${texData[p+1]},${texData[p+2]})`;
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = "rgba(212,164,74,0.42)";
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+  };
+  if (bothOn) {
+    _renderSub(geom, 0, w * 0.5);
+    _renderSub(M3D.cavGeom || geom, w * 0.5, w * 0.5);
+  } else {
+    _renderSub(geom, 0, w);
   }
 }
 
@@ -1526,6 +1575,25 @@ function renderLoop(now) {
   renderFrame();
 }
 
+function _syncDualBtn() {
+  const btn = document.getElementById("btnDualDismount");
+  const both = !!(TRACKS.infantry.enabled && TRACKS.cavalry.enabled);
+  if (btn) {
+    btn.textContent = both ? "🚶🐎 步騎雙視窗（下馬配對）：開" : "🚶🐎 步騎雙視窗（下馬配對）：關";
+    btn.classList.toggle("btn-primary", both);
+  }
+}
+
+async function toggleDualDismountView() {
+  const enable = !(TRACKS.infantry.enabled && TRACKS.cavalry.enabled);
+  setTrackEnabled("infantry", true);
+  setTrackEnabled("cavalry", enable);
+  _syncDualBtn();
+  const splitEl = document.getElementById("splitPaneOverlay");
+  if (splitEl) splitEl.style.display = enable ? "flex" : "none";
+  if (STATE.bodySha) await runComposePreview();
+}
+
 function setTrackEnabled(track, enabled) {
   const tr = TRACKS[track];
   const dom = TRACK_DOM[track];
@@ -1534,6 +1602,7 @@ function setTrackEnabled(track, enabled) {
   const c2 = document.getElementById(dom.chkPane);
   if (c1) c1.checked = tr.enabled;
   if (c2) c2.checked = tr.enabled;
+  _syncDualBtn();
 }
 
 function onTrackToggle(track) {
