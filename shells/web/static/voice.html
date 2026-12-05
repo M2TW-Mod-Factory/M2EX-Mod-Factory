@@ -188,20 +188,24 @@ async function loadVocals() {
   const q = encodeURIComponent(document.getElementById("vSearch").value || "");
   const cat = encodeURIComponent(document.getElementById("vCategory").value || "");
   const tone = encodeURIComponent(document.getElementById("vTone").value || "");
-  const res = await fetch(`/api/voice/vocals?q=${q}&category=${cat}&tone=${tone}`);
+  const res = await fetch(`/api/voice/semantics?search=${q}&category=${cat}&tone=${tone}`);
   const data = await res.json();
-  vocalsCache = data.items || [];
-  document.getElementById("vCountLabel").textContent = `顯示 ${vocalsCache.length} / ${data.total} 個語音事件`;
+  vocalsCache = data.vocals || data.items || [];
+  const totalCount = data.vocal_count ?? data.total ?? vocalsCache.length;
+  document.getElementById("vCountLabel").textContent = `顯示 ${vocalsCache.length} / ${totalCount} 個語音事件`;
   const list = document.getElementById("vocalList");
-  list.innerHTML = vocalsCache.map(v => `
-    <div class="vocal-item ${v.vocal_key === selectedVocalKey ? 'active' : ''}" onclick="selectVocal('${v.vocal_key}')">
+  list.innerHTML = vocalsCache.map(v => {
+    const vk = v.vocal_key || v.key || "";
+    return `
+    <div class="vocal-item ${vk === selectedVocalKey ? 'active' : ''}" onclick="selectVocal('${vk}')">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:12px;">${v.vocal_key}</strong>
-        <span class="badge">${v.category}</span>
+        <strong style="font-size:12px;">${vk}</strong>
+        <span class="badge">${v.category || ""}</span>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-top:3px;">${v.semantic_intent}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;">${v.semantic_intent || ""}</div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 function selectVocal(key) {
