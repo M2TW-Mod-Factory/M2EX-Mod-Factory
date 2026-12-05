@@ -605,7 +605,7 @@ async function sendToDoll(uid) {
   if (document.getElementById("chkKeepBaseCav")) document.getElementById("chkKeepBaseCav").checked = false;
   TRACKS.infantry.keepBase = false;
   TRACKS.cavalry.keepBase = false;
-  switchTab("doll", document.querySelectorAll(".nav-btn")[1]);
+  switchTab("doll", document.querySelector(".nav-btn[onclick*=\"'doll'\"]"));
   initGL();
   document.getElementById("glStatus").textContent = "⏳ 載入基底兵模中...";
   const m3 = await api(`/api/unit/${encodeURIComponent(uid)}/mesh3d`);
@@ -859,6 +859,7 @@ function loadTexInto(texObj, url, flagKey) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     M3D[flagKey] = 1.0;
     if (flagKey === "hasTexAtt" && M3D.geom) uploadIndices();
+    if (M3D.geom) renderFrame();
   };
   img.onerror = () => {
     const log = document.getElementById("composeLog");
@@ -1013,18 +1014,9 @@ function _draw2DFallback(cvs, geom, roles) {
   const splitEl = document.getElementById("splitPaneOverlay");
   if (splitEl) splitEl.style.display = bothOn ? "flex" : "none";
 
-  let texSampleCtx = null;
-  if (STATE.activeSkinImg && STATE.activeSkinImg.width > 0) {
-    const tc = document.createElement("canvas");
-    tc.width = 64; tc.height = 64;
-    texSampleCtx = tc.getContext("2d");
-    texSampleCtx.drawImage(STATE.activeSkinImg, 0, 0, 64, 64);
-  }
-  const texData = texSampleCtx ? texSampleCtx.getImageData(0, 0, 64, 64).data : null;
-
   const _renderSub = (gObj, ox, vw) => {
     if (!gObj?.positions?.length) return;
-    const pos = gObj.positions, uvs = gObj.uvs || [];
+    const pos = gObj.positions;
     let minX=1e9, minY=1e9, maxX=-1e9, maxY=-1e9;
     for (let i = 0; i < pos.length; i += 3) {
       if (pos[i] < minX) minX = pos[i]; if (pos[i] > maxX) maxX = pos[i];
@@ -1033,30 +1025,21 @@ function _draw2DFallback(cvs, geom, roles) {
     const span = Math.max(0.1, maxX - minX, maxY - minY);
     const scale = Math.min(vw, h) * 0.78 / span;
     const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
+    ctx.strokeStyle = "rgba(212,164,74,0.45)";
+    ctx.lineWidth = 0.8;
     for (const [grp, list] of Object.entries(gObj.groups || {})) {
       if (M3D.hiddenGroups[grp]) continue;
       for (const item of list) {
         const idx = item.indices || [];
+        ctx.beginPath();
         for (let t = 0; t < idx.length; t += 3) {
-          const i0 = idx[t], i1 = idx[t+1], i2 = idx[t+2];
-          const a = i0*3, b = i1*3, c = i2*3;
+          const a = idx[t]*3, b = idx[t+1]*3, c = idx[t+2]*3;
           const ax = ox + vw*0.5 + (pos[a]-cx)*scale, ay = h*0.5 - (pos[a+1]-cy)*scale;
           const bx = ox + vw*0.5 + (pos[b]-cx)*scale, by = h*0.5 - (pos[b+1]-cy)*scale;
           const cxp = ox + vw*0.5 + (pos[c]-cx)*scale, cyp = h*0.5 - (pos[c+1]-cy)*scale;
-          ctx.beginPath();
           ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cxp, cyp); ctx.closePath();
-          if (texData && uvs.length >= i0*2 + 2) {
-            const u = Math.max(0, Math.min(63, Math.floor((uvs[i0*2] % 1 + 1) % 1 * 64)));
-            const v = Math.max(0, Math.min(63, Math.floor((1 - ((uvs[i0*2+1] % 1 + 1) % 1)) * 64)));
-            const p = (v * 64 + u) * 4;
-            ctx.fillStyle = `rgb(${texData[p]},${texData[p+1]},${texData[p+2]})`;
-            ctx.fill();
-          } else {
-            ctx.strokeStyle = "rgba(212,164,74,0.42)";
-            ctx.lineWidth = 0.8;
-            ctx.stroke();
-          }
         }
+        ctx.stroke();
       }
     }
   };
