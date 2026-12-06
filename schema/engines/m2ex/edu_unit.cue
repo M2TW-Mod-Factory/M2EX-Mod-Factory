@@ -23,6 +23,44 @@ package m2ex
 	"infinite_ammo" | "no_scale" | "single_entity" | "immune_arrows" | "immune_fire" |
 	"resistance_projectiles" | "shielded" | "life_steal" | "enduring_fortitude" | "can_dismount"
 
+#EduWeaponType: "no" | "melee" | "thrown" | "missile" | "siege_missile"
+
+#EduTechType: "no" | "melee_simple" | "melee_blade" | "missile_mechanical" | "missile_gunpowder" | "artillery_mechanical" | "artillery_gunpowder" | "siege_missile"
+
+#EduDamageType: "piercing" | "blunt" | "slashing" | "fire"
+
+#EduSoundType: "none" | "sword" | "mace" | "axe" | "spear" | "knife"
+
+#EduProjectile:
+	"no" | "arrow" | "arrow_fiery" | "composite_arrow" | "composite_arrow_fiery" |
+	"cav_composite_arrow" | "cav_composite_arrow_fiery" | "bodkin_arrow" | "bodkin_arrow_fiery" |
+	"cav_bodkin_arrow" | "cav_bodkin_arrow_fiery" | "catapult" | "fiery_catapult" |
+	"trebuchet" | "fiery_trebuchet" | "tarred_rock" | "stone" | "bolt" | "javelin" |
+	"ballista" | "flaming_ballista" | "tower_ballista" | "tower_flaming_ballista" |
+	"scorpion" | "flaming_scorpion" | "repeating_ballista" | "bombard_shot" |
+	"flaming_bombard_shot" | "ribault_shot" | "monster_ribault_shot" | "grand_bombard_shot" |
+	"flaming_grand_bombard_shot" | "monster_bombard_shot" | "cannon_shot" |
+	"exploding_cannon_shot" | "culverin_shot" | "exploding_culverin_shot" | "mortar_shot" |
+	"basilisk_shot" | "exploding_basilisk_shot" | "serpentine_shot" | "elephant_cannon_shot" |
+	"cow_carcass" | "nahptha_bomb" | "hand_gun_bullet" | "arquebus_bullet" |
+	"musket_bullet" | "pistol_bullet" | "camel_gun_bullet" | "crossbow_bolt" |
+	"steel_crossbow_bolt" | "norman_catapult" | "fiery_norman_catapult"
+
+#EduAttackStat: {
+	attack:      int & >=0
+	charge:      int & >=0
+	projectile:  #EduProjectile
+	range:       int & >=0
+	ammo:        int & >=0 & <=127
+	weapon_type: #EduWeaponType
+	tech_type:   #EduTechType
+	damage_type: #EduDamageType
+	sound_type:  #EduSoundType
+	if projectile != "no" {
+		ammo: >=1
+	}
+}
+
 #SoldiersBlock: {
 	count:          int & >=1 & <=255
 	extras:         int & >=0
@@ -89,6 +127,9 @@ package m2ex
 	attributes:     [...#EduAttribute]
 	move_speed_mod?: number & >0
 	dismount?:      #DismountBlock
+	stat_pri?:      #EduAttackStat
+	stat_sec?:      #EduAttackStat
+	dismount_pri?:  #EduAttackStat
 	crowd_spacing?: #CrowdSpacing
 	ownership:      [...string] & [_, ...]
 }

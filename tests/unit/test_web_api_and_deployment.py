@@ -101,6 +101,30 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                         import subprocess
                         proc = subprocess.run([cue_bin, "vet", str(cue_path), str(doc_file), "-d", "#ModOutputCheck"], capture_output=True, text=True)
                         self.assertEqual(proc.returncode, 0, proc.stderr)
+                        edu_cue_path = Path(__file__).resolve().parents[2] / "schema" / "engines" / "m2ex" / "edu_unit.cue"
+                        stat_rows = []
+                        for ln in edu_txt.splitlines():
+                            for prefix in ("stat_pri ", "stat_sec ", "dismount_stat_pri "):
+                                if ln.startswith(prefix):
+                                    parts = [p.strip() for p in ln[len(prefix):].split(",")]
+                                    if len(parts) >= 9:
+                                        stat_rows.append({
+                                            "attack": int(parts[0]),
+                                            "charge": int(parts[1]),
+                                            "projectile": parts[2],
+                                            "range": int(parts[3]),
+                                            "ammo": int(parts[4]),
+                                            "weapon_type": parts[5],
+                                            "tech_type": parts[6],
+                                            "damage_type": parts[7],
+                                            "sound_type": parts[8],
+                                        })
+                        self.assertTrue(stat_rows)
+                        stat_file = tmp_path / "edu_stats_check.json"
+                        for row_s in stat_rows[-30:]:
+                            stat_file.write_text(_json.dumps(row_s), encoding="utf-8")
+                            p2 = subprocess.run([cue_bin, "vet", str(edu_cue_path), str(stat_file), "-d", "#EduAttackStat"], capture_output=True, text=True)
+                            self.assertEqual(p2.returncode, 0, f"{row_s}: {p2.stderr}")
             with patch.dict(os.environ, {"M2EX_APP_MODE": "single"}):
                 app_single = create_app()
                 with TestClient(app_single) as client_single:
