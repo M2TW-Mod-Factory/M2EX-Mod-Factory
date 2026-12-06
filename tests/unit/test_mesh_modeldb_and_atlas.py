@@ -65,6 +65,47 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
         res = detect_uv_overlaps(geom, target_group="shield0")
         self.assertTrue(res["has_overlap"])
 
+    def test_merge_mesh_bytes_synthetic(self) -> None:
+        import struct
+        from m2tw_mesh.mesh import extract_mesh_geometry_bytes, merge_mesh_bytes, parse_mesh_bytes
+
+        def _make_mesh(grp: str, name: str, vcount: int, tris: list[tuple[int, int, int]]) -> bytes:
+            out = bytearray(b"\x16\x00\x00\x00serialization::archive\x03" + b"\x00" * (0x4C - 27))
+            out.extend(struct.pack("<I", 1))
+            gb, nb = grp.encode("ascii"), name.encode("ascii")
+            out.extend(struct.pack("<I", len(gb)) + gb)
+            out.extend(struct.pack("<I", len(nb)) + nb)
+            out.extend(struct.pack("<I", len(tris)))
+            for a, b, c in tris:
+                out.extend(struct.pack("<3H", a, b, c))
+            out.extend(b"\x00" * 24)
+            # 8 SoA vcount blocks: scalar + (8, 8, 12, 4, 4, 4, 4)
+            out.extend(struct.pack("<I", vcount) + b"\x00" * 10)
+            for idx, stride in enumerate((8, 8, 12, 4, 4, 4, 4)):
+                out.extend(struct.pack("<I", vcount))
+                if idx == 0:  # UVs
+                    for v in range(vcount):
+                        out.extend(struct.pack("<2f", 0.1 + 0.2 * (v % 3), 0.2 + 0.2 * (v % 2)))
+                elif idx == 2:  # Positions
+                    for v in range(vcount):
+                        out.extend(struct.pack("<3f", 0.1 * (v + 1), 0.5, 0.2 * v))
+                else:
+                    out.extend(b"\x00" * (vcount * stride))
+                out.extend(b"\x00" * 8)
+            return bytes(out)
+
+        body = _make_mesh("body", "base_body", 3, [(0, 1, 2)])
+        weapon = _make_mesh("primaryactive0", "cool_sword", 3, [(0, 1, 2)])
+        merged = merge_mesh_bytes(body, weapon, attach_groups=("primaryactive0",))
+        p = parse_mesh_bytes(merged, rel_path="merged.mesh")
+        g = extract_mesh_geometry_bytes(merged)
+        self.assertTrue(p["valid"])
+        self.assertTrue(g["valid"])
+        self.assertEqual(p["submeshes"], 2)
+        self.assertEqual(p["vertices"], 6)
+        self.assertIn("body", g["groups"])
+        self.assertIn("primaryactive0", g["groups"])
+
 
 if __name__ == "__main__":
     unittest.main()

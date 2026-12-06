@@ -557,3 +557,215 @@ def grade_mesh_detail(soldier_triangles: int, *, missing_mesh: bool = False) -> 
     if soldier_triangles >= 1100:
         return "B"
     return "C"
+
+
+def _walk_submeshes_ranges(raw: bytes) -> tuple[list[dict[str, Any]], int, int, int]:
+    """Walk submeshes returning `(entries_with_byte_ranges, max_vert_idx, tail_offset, first_pos)`."""
+    n = len(raw)
+    if n < 80 or raw[:26] != _BOOST_MAGIC:
+        return [], 0, 0, -1
+
+    pos = -1
+    for probe in range(0x34, min(0x90, n - 16)):
+        l1 = struct.unpack_from("<I", raw, probe)[0]
+        if 1 <= l1 <= 48 and probe + 4 + l1 + 4 < n:
+            s1 = raw[probe + 4 : probe + 4 + l1]
+            if _is_ascii_ident(s1):
+                p2 = probe + 4 + l1
+                l2 = struct.unpack_from("<I", raw, p2)[0]
+                if 1 <= l2 <= 64 and p2 + 4 + l2 + 8 < n:
+                    s2 = raw[p2 + 4 : p2 + 4 + l2]
+                    if _is_ascii_ident(s2):
+                        pos = probe
+                        break
+    if pos == -1:
+        return [], 0, 0, -1
+
+    first_pos = pos
+    submeshes: list[dict[str, Any]] = []
+    max_vert_idx = 0
+    tail_offset = 0
+    first = True
+
+    while pos + 12 < n:
+        sm_start = pos
+        l1 = struct.unpack_from("<I", raw, pos)[0]
+        if not (1 <= l1 <= 48) or pos + 4 + l1 + 4 >= n:
+            break
+        s1 = raw[pos + 4 : pos + 4 + l1]
+        if not _is_ascii_ident(s1):
+            break
+        p2 = pos + 4 + l1
+        l2 = struct.unpack_from("<I", raw, p2)[0]
+        if not (1 <= l2 <= 64) or p2 + 4 + l2 + 4 >= n:
+            break
+        s2 = raw[p2 + 4 : p2 + 4 + l2]
+        if not _is_ascii_ident(s2):
+            break
+
+        p3 = p2 + 4 + l2
+        has_first_prefix = False
+        if first and p3 + 6 <= n and raw[p3 : p3 + 2] == b"\x00\x00":
+            tc_here = struct.unpack_from("<I", raw, p3)[0]
+            tc_skip = struct.unpack_from("<I", raw, p3 + 2)[0]
+            if (tc_here == 0 or tc_here > 80000) and 1 <= tc_skip <= 80000:
+                p3 += 2
+                has_first_prefix = True
+
+        if p3 + 4 > n:
+            break
+        tri_count = struct.unpack_from("<I", raw, p3)[0]
+        idx_end = p3 + 4 + tri_count * 6
+        if tri_count > 120000 or idx_end > n:
+            break
+
+        idxs = struct.unpack_from(f"<{tri_count * 3}H", raw, p3 + 4) if tri_count > 0 else ()
+        if idxs:
+            m = max(idxs)
+            if m > max_vert_idx:
+                max_vert_idx = m
+
+        submeshes.append({
+            "group": s1.decode("ascii", errors="ignore").lower(),
+            "name": s2.decode("ascii", errors="ignore"),
+            "start": sm_start,
+            "p3": p3,
+            "has_first_prefix": has_first_prefix,
+            "tri_count": tri_count,
+            "indices": idxs,
+            "idx_end": idx_end,
+            "next_start": 0,
+        })
+        tail_offset = idx_end
+        first = False
+
+        found_next = False
+        scan_limit = min(idx_end + 1024, n - 12)
+        for scan in range(idx_end, scan_limit):
+            nl1 = struct.unpack_from("<I", raw, scan)[0]
+            if 1 <= nl1 <= 48 and scan + 4 + nl1 + 4 < n:
+                ns1 = raw[scan + 4 : scan + 4 + nl1]
+                if _is_ascii_ident(ns1) and (ns1[0] >= 65 or ns1[0] == 95):
+                    np2 = scan + 4 + nl1
+                    nl2 = struct.unpack_from("<I", raw, np2)[0]
+                    if 1 <= nl2 <= 64 and np2 + 4 + nl2 + 4 < n:
+                        ns2 = raw[np2 + 4 : np2 + 4 + nl2]
+                        if _is_ascii_ident(ns2):
+                            ntc = struct.unpack_from("<I", raw, np2 + 4 + nl2)[0]
+                            if 1 <= ntc <= 80000 and np2 + 4 + nl2 + 4 + ntc * 6 <= n:
+                                submeshes[-1]["next_start"] = scan
+                                pos = scan
+                                found_next = True
+                                break
+        if not found_next:
+            break
+
+    return submeshes, max_vert_idx, tail_offset, first_pos
+
+
+def _find_soa_hits(raw: bytes, vcount: int, tail_offset: int) -> list[int]:
+    """Locate the 8 `vcount` uint32 offsets in the M2TW `.mesh` SoA tail."""
+    vc_bytes = struct.pack("<I", vcount)
+    hits: list[int] = []
+    cur = max(0, tail_offset)
+    while True:
+        idx = raw.find(vc_bytes, cur)
+        if idx == -1:
+            break
+        hits.append(idx)
+        cur = idx + 1
+    return hits
+
+
+def merge_mesh_bytes(
+    body_raw: bytes,
+    attach_raw: bytes,
+    *,
+    attach_groups: tuple[str, ...] = ("primaryactive0", "primaryactive1", "shield"),
+    replace_weapon_groups: bool = True,
+) -> bytes:
+    """Merge selected submeshes from ``attach_raw`` onto ``body_raw`` in Boost binary `.mesh` format."""
+    subs_a, max_va, tail_a, first_a = _walk_submeshes_ranges(body_raw)
+    subs_b, max_vb, tail_b, _ = _walk_submeshes_ranges(attach_raw)
+    if not subs_a or not subs_b or first_a < 4:
+        raise ValueError("Invalid body or attach .mesh binary")
+
+    vcount_a = max_va + 1
+    vcount_b = max_vb + 1
+    hits_a = _find_soa_hits(body_raw, vcount_a, tail_a)
+    hits_b = _find_soa_hits(attach_raw, vcount_b, tail_b)
+    if len(hits_a) < 8 or len(hits_b) < 8:
+        raise ValueError(f"Unexpected SoA buffer count (body={len(hits_a)}, attach={len(hits_b)})")
+
+    wanted_groups = {g.lower() for g in attach_groups}
+    added_b = [sm for sm in subs_b if sm["group"] in wanted_groups]
+    if not added_b:
+        raise ValueError(f"No matching attach submeshes in attach .mesh for groups={attach_groups}")
+
+    added_groups = {sm["group"] for sm in added_b}
+    kept_a = [
+        sm for sm in subs_a
+        if not (replace_weapon_groups and sm["group"] in added_groups and sm["group"] != "body")
+    ]
+    if not kept_a:
+        kept_a = [subs_a[0]]
+
+    # Standard inter-submesh Boost trailer (captured from body_raw if available, else attach_raw)
+    inter_trailer = b""
+    for src_raw, src_subs in ((body_raw, subs_a), (attach_raw, subs_b)):
+        if len(src_subs) >= 2 and src_subs[0]["next_start"] > src_subs[0]["idx_end"]:
+            inter_trailer = src_raw[src_subs[0]["idx_end"] : src_subs[0]["next_start"]]
+            break
+    end_trailer = body_raw[tail_a : hits_a[0]]
+
+    out = bytearray()
+    # Header up to first submesh, with updated submesh_count at first_a - 4
+    out.extend(body_raw[: first_a - 4])
+    out.extend(struct.pack("<I", len(kept_a) + len(added_b)))
+
+    merged_list: list[tuple[str, bytes, dict[str, Any]]] = (
+        [("A", body_raw, sm) for sm in kept_a] + [("B", attach_raw, sm) for sm in added_b]
+    )
+    for m_idx, (src_tag, src_raw, sm) in enumerate(merged_list):
+        is_last = m_idx == len(merged_list) - 1
+        if src_tag == "A":
+            # Keep exact header & indices for A
+            head_end = sm["idx_end"]
+            out.extend(src_raw[sm["start"] : head_end])
+        else:
+            # Copy B submesh header (stripping optional 2-byte first-submesh prefix if merging into slot > 0)
+            hdr_end = sm["p3"]
+            if sm["has_first_prefix"] and m_idx > 0:
+                hdr_end -= 2
+            out.extend(src_raw[sm["start"] : hdr_end])
+            out.extend(struct.pack("<I", sm["tri_count"]))
+            if sm["tri_count"] > 0:
+                shifted = [idx + vcount_a for idx in sm["indices"]]
+                out.extend(struct.pack(f"<{len(shifted)}H", *shifted))
+
+        if is_last:
+            out.extend(end_trailer)
+        else:
+            if sm["next_start"] > sm["idx_end"]:
+                out.extend(src_raw[sm["idx_end"] : sm["next_start"]])
+            else:
+                out.extend(inter_trailer)
+
+    # Merge SoA tail buffers: hit 0 is scalar vcount, hits 1..7 are vertex arrays
+    vcount_new = vcount_a + vcount_b
+    out.extend(struct.pack("<I", vcount_new))
+    out.extend(body_raw[hits_a[0] + 4 : hits_a[1]])
+
+    strides = (8, 8, 12, 4, 4, 4, 4)
+    for k, stride in enumerate(strides, start=1):
+        ha = hits_a[k]
+        hb = hits_b[k]
+        next_a = hits_a[k + 1] if k + 1 < len(hits_a) else len(body_raw)
+        va_bytes = vcount_a * stride
+        vb_bytes = vcount_b * stride
+        out.extend(struct.pack("<I", vcount_new))
+        out.extend(body_raw[ha + 4 : ha + 4 + va_bytes])
+        out.extend(attach_raw[hb + 4 : hb + 4 + vb_bytes])
+        out.extend(body_raw[ha + 4 + va_bytes : next_a])
+
+    return bytes(out)
