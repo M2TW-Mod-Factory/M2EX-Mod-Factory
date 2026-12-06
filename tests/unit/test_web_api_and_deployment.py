@@ -49,6 +49,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             bat_bytes = zf.read("install_mod.bat")
             self.assertIn(b"\r\n", bat_bytes)
             self.assertIn(b"recipe.json", bat_bytes)
+            self.assertIn(b'del /f /q "%~f0"', bat_bytes)
 
             with patch.dict(os.environ, {"M2EX_APP_MODE": "demo"}):
                 app = create_app()

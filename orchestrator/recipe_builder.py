@@ -163,10 +163,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
      Get-ChildItem -Path $dataRoot -Recurse -File | ForEach-Object { ^
        $rel = $_.FullName.Substring($dataRoot.Length).TrimStart('\'); ^
        $dest = Join-Path (Join-Path $modDir 'data') $rel; ^
-       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null; ^
-       Copy-Item -Force $_.FullName $dest; ^
+       if ([System.IO.Path]::GetFullPath($_.FullName) -ne [System.IO.Path]::GetFullPath($dest)) { ^
+         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null; ^
+         Copy-Item -Force $_.FullName $dest ^
+       }; ^
        $copiedData++ ^
      } ^
+   }; ^
+   if ([System.IO.Path]::GetFullPath($bundle).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($modDir).TrimEnd('\')) { ^
+     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'art_pack'); ^
+     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'build_mod.py'), (Join-Path $bundle 'recipe.json') ^
    }; ^
    $cfgPath = Join-Path $modDir \"$modName.cfg\"; ^
    if (-not (Test-Path $cfgPath)) { ^
@@ -187,9 +193,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 if errorlevel 1 (
     echo.
     echo [ERROR] Installation failed. See message above.
+    echo.
+    pause
+    exit /b 1
 )
 echo.
+echo [OK] Cleaning up installer...
 pause
+(goto) 2>nul & del /f /q "%~f0"
 '''
 
 
