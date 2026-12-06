@@ -152,8 +152,186 @@ $modDir = Join-Path $m2tw (Join-Path 'mods' $modName)
 New-Item -ItemType Directory -Force -Path (Join-Path $modDir 'data') | Out-Null
 Write-Host "[+] Mod Target: $modDir" -ForegroundColor Green
 
+$csPackCode = @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+
+public static class M2PackExtractor {
+    private static void CopyMatch(List<byte> dst, int mOff, int mLen) {
+        int start = dst.Count - mOff;
+        if (start < 0) throw new InvalidOperationException("LZO1X lookbehind out of bounds");
+        for (int k = 0; k < mLen; k++) {
+            dst.Add(dst[start + k]);
+        }
+    }
+
+    public static byte[] DecompressLzo1x(byte[] src) {
+        var dst = new List<byte>(65536);
+        int ip = 0, n = src.Length;
+        if (ip >= n) return dst.ToArray();
+
+        bool gotoFirstLiteral = false, gotoMatch = false;
+        int t = src[ip];
+        if (t > 17) {
+            ip++;
+            t -= 17;
+            if (t < 4) {
+                for (int i = 0; i < t; i++) dst.Add(src[ip++]);
+                t = src[ip++];
+                gotoMatch = true;
+            } else {
+                for (int i = 0; i < t; i++) dst.Add(src[ip++]);
+                gotoFirstLiteral = true;
+            }
+        }
+
+        while (true) {
+            if (!gotoMatch && !gotoFirstLiteral) {
+                t = src[ip++];
+                if (t < 16) {
+                    if (t == 0) {
+                        while (src[ip] == 0) { t += 255; ip++; }
+                        t += 15 + src[ip++];
+                    }
+                    int litLen = t + 3;
+                    for (int i = 0; i < litLen; i++) dst.Add(src[ip++]);
+                    gotoFirstLiteral = true;
+                } else {
+                    gotoMatch = true;
+                }
+            }
+
+            if (gotoFirstLiteral) {
+                gotoFirstLiteral = false;
+                t = src[ip++];
+                if (t < 16) {
+                    int mOff = 1 + 0x0800 + (t >> 2) + (src[ip++] << 2);
+                    CopyMatch(dst, mOff, 3);
+                    int t2 = src[ip - 2] & 3;
+                    if (t2 == 0) continue;
+                    for (int i = 0; i < t2; i++) dst.Add(src[ip++]);
+                    t = src[ip++];
+                    gotoMatch = true;
+                } else {
+                    gotoMatch = true;
+                }
+            }
+
+            while (gotoMatch) {
+                if (t >= 64) {
+                    int mOff = 1 + ((t >> 2) & 7) + (src[ip++] << 3);
+                    int mLen = (t >> 5) - 1 + 2;
+                    CopyMatch(dst, mOff, mLen);
+                } else if (t >= 32) {
+                    t &= 31;
+                    if (t == 0) {
+                        while (src[ip] == 0) { t += 255; ip++; }
+                        t += 31 + src[ip++];
+                    }
+                    int b0 = src[ip++], b1 = src[ip++];
+                    int mOff = 1 + (b0 >> 2) + (b1 << 6);
+                    CopyMatch(dst, mOff, t + 2);
+                } else if (t >= 16) {
+                    int mOff = (t & 8) << 11;
+                    t &= 7;
+                    if (t == 0) {
+                        while (src[ip] == 0) { t += 255; ip++; }
+                        t += 7 + src[ip++];
+                    }
+                    int b0 = src[ip++], b1 = src[ip++];
+                    mOff += (b0 >> 2) + (b1 << 6);
+                    if (mOff == 0) return dst.ToArray();
+                    mOff += 0x4000;
+                    CopyMatch(dst, mOff, t + 2);
+                } else {
+                    int mOff = 1 + (t >> 2) + (src[ip++] << 2);
+                    CopyMatch(dst, mOff, 2);
+                }
+                int tNext = src[ip - 2] & 3;
+                if (tNext == 0) { gotoMatch = false; break; }
+                for (int i = 0; i < tNext; i++) dst.Add(src[ip++]);
+                t = src[ip++];
+            }
+        }
+    }
+
+    public static int ExtractNeeded(string[] packFiles, Dictionary<string, string> wantedToDest) {
+        int extracted = 0;
+        if (wantedToDest.Count == 0) return 0;
+        var pending = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in wantedToDest) pending[kv.Key] = kv.Value;
+
+        foreach (var packPath in packFiles) {
+            if (pending.Count == 0 || !File.Exists(packPath)) continue;
+            using (var fs = new FileStream(packPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var br = new BinaryReader(fs)) {
+                if (fs.Length < 20) continue;
+                var magic = Encoding.ASCII.GetString(br.ReadBytes(4));
+                if (magic != "PACK") continue;
+                uint ver = br.ReadUInt32();
+                uint count = br.ReadUInt32();
+                uint tblSize = br.ReadUInt32();
+                uint numBlocks = br.ReadUInt32();
+                var offs = new uint[count];
+                for (uint i = 0; i < count; i++) offs[i] = br.ReadUInt32();
+                var blks = new uint[numBlocks];
+                for (uint i = 0; i < numBlocks; i++) blks[i] = br.ReadUInt32();
+                var tbl = br.ReadBytes((int)tblSize);
+
+                for (uint i = 0; i < count; i++) {
+                    int o = (int)offs[i];
+                    uint doff = BitConverter.ToUInt32(tbl, o);
+                    uint sblk = BitConverter.ToUInt32(tbl, o + 4);
+                    uint usz = BitConverter.ToUInt32(tbl, o + 8);
+                    uint csz = BitConverter.ToUInt32(tbl, o + 12);
+                    int endNul = Array.IndexOf(tbl, (byte)0, o + 16);
+                    if (endNul < 0) continue;
+                    string rel = Encoding.GetEncoding(1252).GetString(tbl, o + 16, endNul - (o + 16)).Replace('\\', '/').TrimStart('/');
+                    string destPath;
+                    if (!pending.TryGetValue(rel, out destPath)) continue;
+
+                    uint eblk = (i + 1 < count) ? BitConverter.ToUInt32(tbl, (int)offs[i + 1] + 4) : numBlocks;
+                    fs.Seek(doff, SeekOrigin.Begin);
+                    byte[] data;
+                    if (usz == 0) {
+                        data = new byte[0];
+                    } else if (csz == usz || sblk >= eblk) {
+                        data = br.ReadBytes((int)usz);
+                    } else {
+                        using (var ms = new MemoryStream((int)usz)) {
+                            uint remaining = usz;
+                            for (uint b = sblk; b < eblk; b++) {
+                                uint bsz = blks[b];
+                                uint expected = Math.Min(65536u, remaining);
+                                byte[] chunk = br.ReadBytes((int)bsz);
+                                if (bsz == expected) ms.Write(chunk, 0, chunk.Length);
+                                else {
+                                    byte[] dec = DecompressLzo1x(chunk);
+                                    ms.Write(dec, 0, dec.Length);
+                                }
+                                remaining -= expected;
+                            }
+                            data = ms.ToArray();
+                        }
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(destPath));
+                    File.WriteAllBytes(destPath, data);
+                    pending.Remove(rel);
+                    extracted++;
+                }
+            }
+        }
+        return extracted;
+    }
+}
+'@
+Add-Type -TypeDefinition $csPackCode -Language CSharp
+
 $copiedVanilla = 0
 $packedVanilla = 0
+$packWanted = New-Object 'System.Collections.Generic.Dictionary[string,string]'
 $searchRoots = @(
     $m2tw,
     (Join-Path $m2tw 'mods\americas'),
@@ -163,7 +341,8 @@ $searchRoots = @(
 )
 foreach ($a in @($recipe.assets)) {
     if (-not $a -or -not $a.path) { continue }
-    $rel = ([string]$a.path) -replace '/', '\'
+    $relPosix = ([string]$a.path).Replace('\', '/').TrimStart('/')
+    $rel = $relPosix -replace '/', '\'
     $artFile = Join-Path (Join-Path $bundle 'art_pack') $rel
     if (Test-Path $artFile -PathType Leaf) { continue }
     $found = $null
@@ -171,13 +350,29 @@ foreach ($a in @($recipe.assets)) {
         $cand = Join-Path $sr $rel
         if (Test-Path $cand -PathType Leaf) { $found = $cand; break }
     }
+    $dest = Join-Path $modDir $rel
     if ($found) {
-        $dest = Join-Path $modDir $rel
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
         Copy-Item -Force $found $dest
         $copiedVanilla++
     } else {
-        $packedVanilla++
+        $packWanted[$relPosix] = $dest
+    }
+}
+if ($packWanted.Count -gt 0) {
+    $packFiles = New-Object System.Collections.Generic.List[string]
+    foreach ($sr in $searchRoots) {
+        $pdir = Join-Path $sr 'packs'
+        if (Test-Path $pdir -PathType Container) {
+            Get-ChildItem -Path $pdir -Filter '*.pack' -File | ForEach-Object { $packFiles.Add($_.FullName) }
+        }
+    }
+    if ($packFiles.Count -gt 0) {
+        $extractedFromPack = [M2PackExtractor]::ExtractNeeded($packFiles.ToArray(), $packWanted)
+        $copiedVanilla += $extractedFromPack
+        $packedVanilla = [Math]::Max(0, $packWanted.Count - $extractedFromPack)
+    } else {
+        $packedVanilla = $packWanted.Count
     }
 }
 
