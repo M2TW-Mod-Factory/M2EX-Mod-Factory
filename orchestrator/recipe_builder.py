@@ -214,11 +214,14 @@ if ([System.IO.Path]::GetFullPath($bundle).TrimEnd('\') -eq [System.IO.Path]::Ge
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'build_mod.py'), (Join-Path $bundle 'recipe.json')
 }
 
-$cfgPath = Join-Path $modDir "$modName.cfg"
-if (-not (Test-Path $cfgPath)) {
-    $cfgText = "[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = true`r`n[log]`r`nto = system.log.txt`r`nlevel = * info`r`n"
-    [System.IO.File]::WriteAllText($cfgPath, $cfgText, [System.Text.Encoding]::ASCII)
+$staleMdb = Join-Path $modDir 'data\unit_models\battle_models.modeldb'
+if (-not (Test-Path (Join-Path $bundle 'data\unit_models\battle_models.modeldb')) -and (Test-Path $staleMdb)) {
+    Remove-Item -Force -ErrorAction SilentlyContinue $staleMdb
 }
+
+$cfgPath = Join-Path $modDir "$modName.cfg"
+$cfgText = "[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = 1`r`n[log]`r`nto = system.log.txt`r`nlevel = * warning`r`n"
+[System.IO.File]::WriteAllText($cfgPath, $cfgText, [System.Text.Encoding]::ASCII)
 
 $exeName = if (Test-Path (Join-Path $m2tw 'M2EX.exe')) { 'M2EX.exe' } elseif (Test-Path (Join-Path $m2tw 'kingdoms.exe')) { 'kingdoms.exe' } else { 'medieval2.exe' }
 if ($exeName -ne 'M2EX.exe') {

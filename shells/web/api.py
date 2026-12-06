@@ -1894,8 +1894,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="At least one unit is required to export a mod bundle.")
 
         base_edu_units: list[dict[str, Any]] = []
-        base_models: dict[str, dict[str, Any]] = {}
-        base_models_ci: dict[str, str] = {}
         seen_names: set[str] = set()
         try:
             from m2tw_indexer import db as fdb
@@ -1915,18 +1913,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
                         if d.get("raw_block") and d.get("type"):
                             base_edu_units.append({"type": d["type"], "raw_block": d["raw_block"]})
                             seen_names.add(str(d["type"]))
-                    m_rows = conn.execute(
-                        "SELECT cr.doc_json FROM config_records cr "
-                        "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
-                        "WHERE mr.mod_id = 'vanilla@m2tw' AND cr.kind = 'modeldb' "
-                        "ORDER BY mr.rowid"
-                    ).fetchall()
-                    for (mdoc_str,) in m_rows:
-                        md = json.loads(mdoc_str)
-                        mname = str(md.get("name") or "").strip()
-                        if mname:
-                            base_models[mname] = md
-                            base_models_ci[mname.lower()] = mname
                 finally:
                     conn.close()
         except Exception:
@@ -1986,67 +1972,20 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     "upkeep": max(10, cost // 4),
                 },
             }
-            # Clone & re-rig modeldb entry with selected weapon/mount skeleton when base_models is available
-            src_key = base_models_ci.get(smodel.lower())
-            if src_key and src_key in base_models:
-                import copy
-                m_clone = copy.deepcopy(base_models[src_key])
-                custom_mname = f"chaos_unit_{idx + 1}"
-                m_clone["name"] = custom_mname
-                ftexs = list(m_clone.get("faction_textures") or [])
-                if ftexs and not any(str(ft.get("faction") or "").lower() == faction.lower() for ft in ftexs):
-                    ft_copy = dict(ftexs[0])
-                    ft_copy["faction"] = faction
-                    ftexs.append(ft_copy)
-                    m_clone["faction_textures"] = ftexs
-                if mnt:
-                    m_clone["mount_type"] = "Horse"
-                    m_clone["skeletons"] = ["MTW2_HR_Bow"] if pri_missile != "no" else ["MTW2_HR_Sword"]
-                else:
-                    m_clone["mount_type"] = "None"
-                    foot_skel_map = {
-                        "longbow": "MTW2_Bowman",
-                        "crossbow": "MTW2_Crossbowman",
-                        "arquebus": "MTW2_Musketeer",
-                        "halberd": "MTW2_Halberdier",
-                        "two_handed_sword": "MTW2_Two_Handed_Sword",
-                    }
-                    m_clone["skeletons"] = [foot_skel_map.get(str(u.get("pri_weapon") or ""), "MTW2_Swordsman")]
-                base_models[custom_mname] = m_clone
-                smodel = custom_mname
-                unit_doc["soldier_model"] = custom_mname
-                unit_doc["armour_ug_models"] = custom_mname
-
             if can_dismount:
                 dw_map = {
-                    "sword": ("MTW2_Swordsman", f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"),
-                    "two_handed_sword": ("MTW2_Two_Handed_Sword", f"{max(8, atk)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"),
-                    "halberd": ("MTW2_Halberdier", f"{max(7, atk - 1)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, piercing, spear, 25, 1"),
-                    "mace": ("MTW2_Mace", f"{max(7, atk - 1)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, blunt, mace, 25, 1"),
-                    "longbow": ("MTW2_Bowman", f"{max(6, atk - 2)}, 2, arrow, 160, 30, missile, missile_mechanical, piercing, none, 25, 1"),
-                    "crossbow": ("MTW2_Crossbowman", f"{max(7, atk - 1)}, 2, bolt, 140, 28, missile, missile_mechanical, piercing, none, 25, 1"),
-                    "arquebus": ("MTW2_Musketeer", f"{max(8, atk)}, 2, musket_shot, 110, 25, missile, missile_gunpowder, piercing, none, 25, 1"),
+                    "sword": f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
+                    "two_handed_sword": f"{max(8, atk)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
+                    "halberd": f"{max(7, atk - 1)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, piercing, spear, 25, 1",
+                    "mace": f"{max(7, atk - 1)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, blunt, mace, 25, 1",
+                    "longbow": f"{max(6, atk - 2)}, 2, arrow, 160, 30, missile, missile_mechanical, piercing, none, 25, 1",
+                    "crossbow": f"{max(7, atk - 1)}, 2, bolt, 140, 28, missile, missile_mechanical, piercing, none, 25, 1",
+                    "arquebus": f"{max(8, atk)}, 2, musket_shot, 110, 25, missile, missile_gunpowder, piercing, none, 25, 1",
                 }
                 dw_key = str(u.get("dismount_weapon") or ("longbow" if pri_missile == "arrow" else "crossbow" if pri_missile == "bolt" else "arquebus" if "musket" in pri_missile else "sword"))
-                d_skel, d_pri = dw_map.get(dw_key, dw_map["sword"])
-                if src_key and src_key in base_models:
-                    import copy
-                    dm_clone = copy.deepcopy(base_models[src_key])
-                    dm_name = f"chaos_unit_{idx + 1}_dismount"
-                    dm_clone["name"] = dm_name
-                    dm_clone["mount_type"] = "None"
-                    dm_clone["skeletons"] = [d_skel]
-                    ftexs = list(dm_clone.get("faction_textures") or [])
-                    if ftexs and not any(str(ft.get("faction") or "").lower() == faction.lower() for ft in ftexs):
-                        ft_copy = dict(ftexs[0])
-                        ft_copy["faction"] = faction
-                        ftexs.append(ft_copy)
-                        dm_clone["faction_textures"] = ftexs
-                    base_models[dm_name] = dm_clone
-                    dismount_model = dm_name
+                d_pri = dw_map.get(dw_key, dw_map["sword"])
                 unit_doc["can_dismount"] = True
                 unit_doc["dismount_model"] = dismount_model
-                unit_doc["dismount_skeleton"] = str(u.get("dismount_skeleton") or d_skel)
                 unit_doc["dismount_stat_pri"] = d_pri
             edu_units.append(unit_doc)
 
@@ -2057,8 +1996,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "target_faction": faction,
             "edu": {"units": base_edu_units + edu_units},
         }
-        if base_models:
-            mod_spec["modeldb"] = {"models": base_models}
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
