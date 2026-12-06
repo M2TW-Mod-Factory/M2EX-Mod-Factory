@@ -52,7 +52,9 @@ def export_clean_release_db(
             ).fetchall()
         ]
         dst_conn.execute(f"DELETE FROM mods WHERE tier NOT IN ({placeholders})", ALLOWED_TIERS)
-        dst_conn.execute("UPDATE mods SET root_path = ''")
+        mod_cols = {r[1] for r in dst_conn.execute("PRAGMA table_info(mods)").fetchall()}
+        if "root_path" in mod_cols:
+            dst_conn.execute("UPDATE mods SET root_path = ''")
 
         allowed_mods = [r[0] for r in dst_conn.execute("SELECT mod_id FROM mods").fetchall()]
         mod_ph = ",".join("?" for _ in allowed_mods) if allowed_mods else "''"

@@ -1765,6 +1765,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
         picked: list[dict[str, Any]] = []
         seen_types: set[str] = set()
         for idx, (uid, u) in enumerate(all_units):
+            if str(u.get("category") or "").lower() == "ship":
+                continue
             utype = str(u.get("original_type") or uid)
             if utype in seen_types:
                 continue
