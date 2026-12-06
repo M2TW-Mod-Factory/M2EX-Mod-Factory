@@ -206,6 +206,9 @@
     <a class="nav-btn" href="/asset-domains" style="text-decoration:none;display:block;">📦 次要資產域 (城市/攻城/地形)</a>
     <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
 
+    <div class="nav-group">4. 打包與匯出（Export）</div>
+    <button class="nav-btn" id="navExportBtn" onclick="switchTab('export', this)">📦 Mod 下載與美術包匯出</button>
+
     <div class="proj-box">
       <label>目前編輯專案 (Active Project)</label>
       <select id="activeProjectSelect" onchange="onSelectProject()"></select>
@@ -245,26 +248,14 @@
           <div class="stat-card"><div class="k">💎 優質換皮素體 / 專案數</div><div class="v" id="st-reskin">-</div></div>
         </div>
 
-        <div class="card" id="chaosShowcaseCard" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 style="margin:0;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 &amp; 任意混搭超輕量 Mod 下載</h3>
-            <div class="row">
-              <button class="btn" onclick="loadEnglandChaosPreset()">🎲 載入英國亂鬥預設</button>
-              <button class="btn" onclick="randomizeChaosRoster()">🔀 隨機混搭跨 DLC 兵種</button>
-              <button class="btn btn-ok" onclick="exportChaosModZip()">⚡ 下載超輕量 Mod 包 (.zip + install_mod.bat)</button>
+        <div class="card" id="chaosDashboardShortcut" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
+          <div class="row" style="justify-content:space-between;align-items:center;">
+            <div>
+              <strong style="color:var(--ok);">📦 最終 Mod 下載與美術包匯出已獨立成專屬頁面</strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:4px;">可在「Mod 下載與美術包匯出」分頁自由混搭跨 DLC 兵種並下載 <code>.zip</code> + <code>install_mod.bat</code>。</div>
             </div>
+            <button class="btn btn-ok" onclick="switchTab('export', document.getElementById('navExportBtn'))">📦 前往匯出頁面 →</button>
           </div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-            把跨年代／跨 DLC 的亂七八糟兵種直接掛到指定派系（預設英國 <code>england</code>），自由增減兵種與調整數值後，直接下載僅數十 KB 的自解安裝包（玩家免裝 Python 或本工具，雙擊 <code>install_mod.bat</code> 即可組裝遊玩）。
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 0.8fr 1.6fr auto;gap:8px;align-items:end;margin-bottom:10px;">
-            <div class="field"><label>Mod 名稱</label><input id="chaosModName" value="england_chaos_demo" /></div>
-            <div class="field"><label>掛載派系</label><input id="chaosFaction" value="england" /></div>
-            <div class="field"><label>從全庫加入任意兵種</label><select id="chaosCatalogPick"></select></div>
-            <button class="btn btn-primary" onclick="addSelectedChaosUnit()">＋ 加入混搭清單</button>
-          </div>
-          <div id="chaosRosterList" style="display:grid;gap:6px;max-height:260px;overflow-y:auto;"></div>
-          <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
         </div>
 
         <div class="card" style="border-color:rgba(212,164,74,0.35);">
@@ -673,6 +664,47 @@
           </table>
         </div>
       </section>
+
+      <!-- TAB 5: EXPORT & ART PACK DOWNLOAD -->
+      <section id="tab-export" class="tab">
+        <div class="card">
+          <h3>📦 最終 Mod 建置、防呆校驗與美術包匯出</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">
+            集中管理目前專案的最終 Mod 輸出（<code>export_descr_unit.txt</code>、<code>battle_models.modeldb</code>、<code>recipe.json</code>）、3D 合成美術包與本機一鍵啟動。
+          </p>
+          <div class="row" style="gap:8px;flex-wrap:wrap;">
+            <button class="btn demo-hide-danger" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
+            <button class="btn btn-ok demo-hide-danger" onclick="buildActiveProject()">🔨 建置並防呆校驗（輸出 Mod 目錄）</button>
+            <button class="btn btn-primary demo-hide-danger" onclick="launchM2EX(false)">🚀 啟動 M2EX 實機測試</button>
+            <a class="btn" href="/ui-art" style="text-decoration:none;">🎨 匯出 UI 美術 / Loading Screen</a>
+            <a class="btn" href="/asset-domains" style="text-decoration:none;">🏛 匯出次要美術資產域</a>
+            <a class="btn" href="/texture-painter" style="text-decoration:none;">🪣 匯出換色貼圖</a>
+          </div>
+          <div class="log-box" id="exportPageLog" style="margin-top:10px;">選擇上方操作以建置專案或匯出美術包。</div>
+        </div>
+
+        <div class="card" id="chaosShowcaseCard" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 &amp; 任意混搭超輕量 Mod 下載</h3>
+            <div class="row">
+              <button class="btn" onclick="loadEnglandChaosPreset()">🎲 載入英國亂鬥預設</button>
+              <button class="btn" onclick="randomizeChaosRoster()">🔀 隨機混搭跨 DLC 兵種</button>
+              <button class="btn btn-ok" onclick="exportChaosModZip()">⚡ 下載超輕量 Mod 包 (.zip + install_mod.bat)</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+            把跨年代／跨 DLC 的亂七八糟兵種直接掛到指定派系（預設英國 <code>england</code>），自由增減兵種與調整數值後，直接下載僅數十 KB 的自解安裝包（玩家免裝 Python 或本工具，雙擊 <code>install_mod.bat</code> 即可組裝遊玩）。
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 0.8fr 1.6fr auto;gap:8px;align-items:end;margin-bottom:10px;">
+            <div class="field"><label>Mod 名稱</label><input id="chaosModName" value="england_chaos_demo" /></div>
+            <div class="field"><label>掛載派系</label><input id="chaosFaction" value="england" /></div>
+            <div class="field"><label>從全庫加入任意兵種</label><select id="chaosCatalogPick"></select></div>
+            <button class="btn btn-primary" onclick="addSelectedChaosUnit()">＋ 加入混搭清單</button>
+          </div>
+          <div id="chaosRosterList" style="display:grid;gap:6px;max-height:360px;overflow-y:auto;"></div>
+          <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -741,6 +773,8 @@ async function refreshAll() {
     const animCard = document.getElementById("localAnimUploadCard");
     if (animCard) animCard.style.display = isDemo ? "none" : "block";
     document.querySelectorAll(".demo-hide-danger").forEach(el => { el.style.display = isDemo ? "none" : ""; });
+    const cs = document.getElementById("chaosDashboardShortcut");
+    if (cs) cs.style.display = isDemo ? "block" : "none";
     const cc = document.getElementById("chaosShowcaseCard");
     if (cc) {
       cc.style.display = isDemo ? "block" : "none";
