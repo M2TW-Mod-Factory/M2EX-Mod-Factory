@@ -1894,6 +1894,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="At least one unit is required to export a mod bundle.")
 
         base_edu_units: list[dict[str, Any]] = []
+        base_models: dict[str, dict[str, Any]] = {}
+        base_models_ci: dict[str, str] = {}
         seen_names: set[str] = set()
         try:
             from m2tw_indexer import db as fdb
@@ -1913,10 +1915,71 @@ def create_app(config_path: str | None = None) -> FastAPI:
                         if d.get("raw_block") and d.get("type"):
                             base_edu_units.append({"type": d["type"], "raw_block": d["raw_block"]})
                             seen_names.add(str(d["type"]))
+                    m_rows = conn.execute(
+                        "SELECT cr.doc_json FROM config_records cr "
+                        "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                        "WHERE mr.mod_id = 'vanilla@m2tw' AND cr.kind = 'modeldb' "
+                        "ORDER BY mr.rowid"
+                    ).fetchall()
+                    for (mdoc_str,) in m_rows:
+                        md = json.loads(mdoc_str)
+                        mname = str(md.get("name") or "").strip()
+                        if mname:
+                            base_models[mname] = md
+                            base_models_ci[mname.lower()] = mname
                 finally:
                     conn.close()
         except Exception:
             pass
+
+        def _lp(s: str) -> str:
+            return f"{len(s)} {s}" if s else "0"
+
+        def _model_tex_att_rows(md: dict[str, Any]) -> tuple[list[str], list[str], list[str]]:
+            extra_paths: list[str] = []
+            ftexs = list(md.get("faction_textures") or [])
+            if ftexs and not any(str(ft.get("faction") or "").lower() == faction.lower() for ft in ftexs):
+                ft_copy = dict(ftexs[0])
+                ft_copy["faction"] = faction
+                ftexs.append(ft_copy)
+            tex_rows: list[str] = []
+            for ft in ftexs:
+                fac = str(ft.get("faction") or "")
+                diff = str(ft.get("diffuse_path") or ft.get("diffuse") or "")
+                norm = str(ft.get("normal_path") or ft.get("normal") or "")
+                spr = str(ft.get("sprite_path") or ft.get("sprite") or "")
+                tex_rows.append(f"{_lp(fac)} {_lp(diff)} {_lp(norm)} {_lp(spr)}")
+                for p in (diff, norm, spr):
+                    if p:
+                        extra_paths.append(p if p.startswith("data/") else f"data/{p}")
+            fatts = list(md.get("faction_attachments") or [])
+            if fatts and not any(str(fa.get("faction") or "").lower() == faction.lower() for fa in fatts):
+                fa_copy = dict(fatts[0])
+                fa_copy["faction"] = faction
+                fatts.append(fa_copy)
+            att_rows: list[str] = []
+            for fa in fatts:
+                fac = str(fa.get("faction") or "")
+                adiff = str(fa.get("att_diffuse_path") or fa.get("diffuse") or "")
+                anorm = str(fa.get("att_normal_path") or fa.get("normal") or "")
+                att_rows.append(f"{_lp(fac)} {_lp(adiff)} {_lp(anorm)} 0")
+                for p in (adiff, anorm):
+                    if p:
+                        extra_paths.append(p if p.startswith("data/") else f"data/{p}")
+            return tex_rows, att_rows, extra_paths
+
+        weapon_donor_models = {
+            "longbow": ["sherwood_archers", "longbowmen", "yeoman_archers"],
+            "crossbow": ["pavise_crossbowmen", "crossbowmen", "genoese_crossbowmen"],
+            "arquebus": ["arquebusiers", "hand_gunners", "musketeers"],
+            "halberd": ["halberd_militia", "swiss_pikemen", "heavy_billmen"],
+            "two_handed_sword": ["dismounted_feudal_knights", "forlorn_hope", "zweihander"],
+            "lance": ["feudal_knights", "mailed_knights"],
+        }
+        extra_vanilla_assets: list[str] = []
+        mesh_syntheses: list[dict[str, Any]] = []
+        if base_models:
+            extra_vanilla_assets.append("data/unit_models/battle_models.modeldb")
 
         edu_units: list[dict[str, Any]] = []
         for idx, u in enumerate(raw_units[:40]):
@@ -1972,6 +2035,94 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     "upkeep": max(10, cost // 4),
                 },
             }
+            src_key = base_models_ci.get(smodel.lower())
+            if src_key and src_key in base_models:
+                src_md = base_models[src_key]
+                src_meshes = list(src_md.get("meshes") or [])
+                if src_meshes:
+                    body_rel = src_meshes[0] if src_meshes[0].startswith("data/") else f"data/{src_meshes[0]}"
+                    extra_vanilla_assets.append(body_rel)
+                    tex_rows, att_rows, tex_paths = _model_tex_att_rows(src_md)
+                    extra_vanilla_assets.extend(tex_paths)
+
+                    pri_w = str(u.get("pri_weapon") or "lance")
+                    attach_rel = ""
+                    for cand in weapon_donor_models.get(pri_w, []):
+                        ck = base_models_ci.get(cand.lower())
+                        if ck and base_models[ck].get("meshes"):
+                            cm = base_models[ck]["meshes"][0]
+                            attach_rel = cm if cm.startswith("data/") else f"data/{cm}"
+                            extra_vanilla_assets.append(attach_rel)
+                            break
+
+                    synth_name = f"chaos_unit_{idx + 1}"
+                    out_mesh_rel = f"data/unit_models/_Chaos/{synth_name}_lod0.mesh"
+                    if mnt:
+                        m_type = "Horse"
+                        skel_pri = "MTW2_HR_Bow" if pri_missile != "no" else "MTW2_HR_Sword"
+                        pri_anim = "MTW2_HR_Bow_Primary" if pri_missile != "no" else "MTW2_Sword_Primary"
+                    else:
+                        m_type = "None"
+                        foot_skel_map = {
+                            "longbow": ("MTW2_Bowman", "MTW2_Bow_Primary"),
+                            "crossbow": ("MTW2_Crossbowman", "MTW2_Crossbow_Primary"),
+                            "arquebus": ("MTW2_Musketeer", "MTW2_Musket_Primary"),
+                            "halberd": ("MTW2_Halberdier", "MTW2_Halberd_Primary"),
+                            "two_handed_sword": ("MTW2_Two_Handed_Sword", "MTW2_2H_Sword_Primary"),
+                        }
+                        skel_pri, pri_anim = foot_skel_map.get(pri_w, ("MTW2_Swordsman", "MTW2_Sword_Primary"))
+
+                    mesh_syntheses.append({
+                        "model_name": synth_name,
+                        "base_model": src_key,
+                        "body_mesh": body_rel,
+                        "attach_mesh": attach_rel,
+                        "out_mesh": out_mesh_rel,
+                        "tex_rows": tex_rows,
+                        "att_rows": att_rows,
+                        "mount_type": m_type,
+                        "skeleton_pri": skel_pri,
+                        "pri_anim": pri_anim,
+                    })
+                    unit_doc["soldier_model"] = synth_name
+                    unit_doc["armour_ug_models"] = synth_name
+
+                    if can_dismount:
+                        dm_name = f"{synth_name}_dismount"
+                        dm_out = f"data/unit_models/_Chaos/{dm_name}_lod0.mesh"
+                        dw_key = str(u.get("dismount_weapon") or "sword")
+                        dw_skel_map = {
+                            "sword": ("MTW2_Swordsman", "MTW2_Sword_Primary"),
+                            "two_handed_sword": ("MTW2_Two_Handed_Sword", "MTW2_2H_Sword_Primary"),
+                            "halberd": ("MTW2_Halberdier", "MTW2_Halberd_Primary"),
+                            "mace": ("MTW2_Mace", "MTW2_Mace_Primary"),
+                            "longbow": ("MTW2_Bowman", "MTW2_Bow_Primary"),
+                            "crossbow": ("MTW2_Crossbowman", "MTW2_Crossbow_Primary"),
+                            "arquebus": ("MTW2_Musketeer", "MTW2_Musket_Primary"),
+                        }
+                        d_skel, d_anim = dw_skel_map.get(dw_key, ("MTW2_Swordsman", "MTW2_Sword_Primary"))
+                        dm_attach = ""
+                        for cand in weapon_donor_models.get(dw_key, []):
+                            ck = base_models_ci.get(cand.lower())
+                            if ck and base_models[ck].get("meshes"):
+                                cm = base_models[ck]["meshes"][0]
+                                dm_attach = cm if cm.startswith("data/") else f"data/{cm}"
+                                extra_vanilla_assets.append(dm_attach)
+                                break
+                        mesh_syntheses.append({
+                            "model_name": dm_name,
+                            "base_model": src_key,
+                            "body_mesh": body_rel,
+                            "attach_mesh": dm_attach,
+                            "out_mesh": dm_out,
+                            "tex_rows": tex_rows,
+                            "att_rows": att_rows,
+                            "mount_type": "None",
+                            "skeleton_pri": d_skel,
+                            "pri_anim": d_anim,
+                        })
+                        dismount_model = dm_name
+
             if can_dismount:
                 dw_map = {
                     "sword": f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
@@ -2038,6 +2189,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 mod_spec,
                 tmp_path,
                 art_files=art_files,
+                extra_vanilla_assets=extra_vanilla_assets,
+                mesh_syntheses=mesh_syntheses,
                 include_runner=True,
                 include_installer=True,
             )
