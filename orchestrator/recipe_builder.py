@@ -70,7 +70,7 @@ if "%BUNDLE_DIR:~-1%"=="\" set "BUNDLE_DIR=%BUNDLE_DIR:~0,-1%"
 set "TARGET_M2TW=%~1"
 set "INSTALLER_PATH=%~f0"
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = [IO.File]::ReadAllText($env:INSTALLER_PATH, [Text.Encoding]::UTF8); $i = $c.IndexOf('#__PS_START__'); if ($i -lt 0) { exit 1 }; & ([scriptblock]::Create($c.Substring($i)))"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = [IO.File]::ReadAllText($env:INSTALLER_PATH, [Text.Encoding]::UTF8); $i = $c.LastIndexOf('#__PS_START__'); if ($i -lt 0) { exit 1 }; & ([scriptblock]::Create($c.Substring($i)))"
 if errorlevel 1 (
     echo.
     echo [ERROR] Installation failed. See message above.
