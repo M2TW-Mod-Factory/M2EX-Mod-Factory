@@ -1,15 +1,25 @@
 {
-  "timestamp": "2026-12-06T05:31:16.881128+00:00",
+  "timestamp": "2026-12-06T05:44:22.038307+00:00",
   "os": "Linux 7.3.5-arch1-1 (x86_64)",
   "python": "3.14.10",
-  "total": 35,
-  "passed": 35,
+  "total": 37,
+  "passed": 37,
   "skipped": 0,
   "failed": 0,
   "errors": 0,
-  "elapsed_sec": 1.459,
+  "elapsed_sec": 1.678,
   "ok": true,
   "cases": [
+    {
+      "test": "tests.unit.test_asset_domain_registry.TestAssetDomainRegistry.test_domain_and_db_classification",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_asset_domain_registry.TestAssetDomainRegistry.test_override_reconstruct_and_api_guard",
+      "status": "PASS",
+      "detail": ""
+    },
     {
       "test": "tests.unit.test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_history_api_multi_user_rbac",
       "status": "PASS",

@@ -1089,7 +1089,19 @@ def _classify_asset(rel_path: str) -> tuple[str, str]:
         return ("sprite", "core_asset")
     if ext == ".cas":
         return ("skeleton" if "_skeletons/" in low else "animation", "core_asset")
+    if ext == ".bik":
+        return ("fmv", "core_asset")
+    if ext == ".cur":
+        return ("cursor", "core_asset")
+    if ext in (".cuf", ".ttf", ".otf"):
+        return ("font", "core_asset")
+    if ext in (".fx", ".vsh", ".psh", ".hlsl"):
+        return ("shader", "core_asset")
+    if ext in (".world", ".worldpkgdesc"):
+        return ("settlement_layout", "core_asset")
     if ext == ".tga":
+        if any(seg in f"/{low}" for seg in ("/terrain/", "/vegetation/", "/new_vegetation/", "/banners/", "/overlaytextures/", "/textures/", "/models_effects/")):
+            return ("surface", "core_asset")
         return ("ui_image", "core_asset")
     if ext in (".wav", ".mp3", ".ogg"):
         return ("audio", "core_asset")

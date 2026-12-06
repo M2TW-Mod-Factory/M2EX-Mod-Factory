@@ -46,6 +46,12 @@ from orchestrator.ui_art_registry import (
     classify_ui_art_category,
     reconstruct_ui_art_from_registry,
 )
+from orchestrator.asset_domain_registry import (
+    apply_domain_overrides,
+    classify_asset_domain,
+    normalize_domain_rel_path,
+    reconstruct_domain_assets_from_registry,
+)
 
 
 def _read_vault_bytes(cfg: FactoryConfig, sha256: str, vault: str) -> bytes | None:
@@ -477,6 +483,9 @@ def _collect_spec_copyright_manifest(cfg: FactoryConfig, spec: dict[str, Any], o
     for rel, ui_entry in (spec.get("ui_art") or {}).items():
         if isinstance(ui_entry, dict):
             _add(ui_entry.get("replacement_sha256") or ui_entry.get("source_sha256"), str(rel))
+    for rel, dom_entry in (spec.get("asset_domains") or {}).items():
+        if isinstance(dom_entry, dict):
+            _add(dom_entry.get("effective_sha256") or dom_entry.get("replacement_sha256") or dom_entry.get("source_sha256"), str(rel))
 
     return CopyrightManifest(
         mod_name=mod_id,
@@ -837,6 +846,7 @@ def export_full_mod_spec(
     campaign_file_paths: dict[str, str] = {}
     media_assets: dict[str, dict[str, str]] = {}
     ui_art_rows: list[dict[str, Any]] = []
+    asset_domains: dict[str, dict[str, Any]] = {}
     regions: dict[str, Any] = {}
     resources: dict[str, Any] = {}
     climates: dict[str, Any] = {}
@@ -879,6 +889,20 @@ def export_full_mod_spec(
 
             if classify_ui_art_category(rel_path) is not None:
                 ui_art_rows.append({"rel_path": rel_path, "sha256": sha, "vault": vault})
+            dom_cls = classify_asset_domain(rel_path)
+            if dom_cls is not None:
+                dom_name, sub_type = dom_cls
+                norm_dom = normalize_domain_rel_path(rel_path)
+                asset_domains[norm_dom] = {
+                    "rel_path": norm_dom,
+                    "domain": dom_name,
+                    "sub_type": sub_type,
+                    "source_sha256": sha,
+                    "replacement_sha256": "",
+                    "effective_sha256": sha,
+                    "vault": vault,
+                    "overridden": False,
+                }
                 continue
 
             sec_key = _CAMPAIGN_BASENAME_MAP.get(basename)
@@ -938,6 +962,7 @@ def export_full_mod_spec(
         "campaign_file_paths": campaign_file_paths,
         "media_assets": media_assets,
         "ui_art": ui_art,
+        "asset_domains": asset_domains,
     }
     spec["etag"] = canonical_sha256(spec, exclude_keys=("etag", "revision", "mod_id"))
     return spec
@@ -1060,6 +1085,11 @@ def compile_full_mod_spec(
             dict(work_spec.get("ui_art") or {}),
             work_spec["ui_art_overrides"],
         )
+    if work_spec.get("asset_domain_overrides"):
+        work_spec["asset_domains"] = apply_domain_overrides(
+            dict(work_spec.get("asset_domains") or {}),
+            work_spec["asset_domain_overrides"],
+        )
 
     short_hashes, media_files_written = _rewrite_modeldb_for_short_hashes(
         cfg,
@@ -1143,6 +1173,20 @@ def compile_full_mod_spec(
             if wf not in files_written:
                 files_written.append(wf)
         result["ui_art_report"] = ui_art_report
+
+    asset_domains = dict(work_spec.get("asset_domains") or {})
+    if asset_domains:
+        dom_report = reconstruct_domain_assets_from_registry(
+            cfg,
+            asset_domains,
+            out_path,
+            only_overridden=not bool(work_spec.get("reconstruct_all_domains", False)),
+        )
+        for wf in dom_report.get("written") or []:
+            full_wf = str(out_path / wf)
+            if full_wf not in files_written:
+                files_written.append(full_wf)
+        result["asset_domains_report"] = dom_report
 
     sourcemap = {
         "schema_version": "m2ex.build_sourcemap.v1",

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX 次要資產域註冊表（SHA-256 替換與重建）</title>
+<script src="/static/layout_mode.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+    --ok: #3fb950; --bad: #f85149; --info: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  main { padding:14px; max-width:1440px; margin:0 auto; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; }
+  input, select { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  .btn-danger { background:rgba(248,81,73,0.14); color:var(--bad); border-color:rgba(248,81,73,0.45); }
+  .badge { display:inline-block; padding:2px 7px; border-radius:4px; font-size:10.5px; font-weight:700; background:rgba(88,166,255,0.16); color:var(--info); }
+  .badge-over { background:rgba(63,185,80,0.2); color:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  th { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>📦 次要資產域註冊表（城市 / 戰略模型 / 攻城器械 / 地形 / 打光 / 影音字型）</span>
+    <a href="/" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 返回 Mod 產生器主頁</a>
+  </div>
+  <div class="row" id="domHeaderActions">
+    <span id="domSummaryPill" class="badge">載入中...</span>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px;">
+      <select id="domSel" onchange="loadDomains(0)" style="min-width:200px;">
+        <option value="">全部 6 大次要資產域</option>
+        <option value="settlements">🏰 settlements (戰術城市與積木)</option>
+        <option value="strat_models">🚩 strat_models (戰略模型與旗幟)</option>
+        <option value="siege_engines">💣 siege_engines (攻城器械)</option>
+        <option value="environment">🌲 environment (地形/植被/戰場)</option>
+        <option value="lighting_fx">☀ lighting_fx (打光/Shader/特效/鏡頭)</option>
+        <option value="media_fonts">🎞 media_fonts (過場動畫/游標/字型)</option>
+      </select>
+      <input id="qInput" placeholder="搜尋 rel_path 或 sha256..." oninput="loadDomains(0)" style="flex:1;min-width:180px;" />
+      <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+        <input type="checkbox" id="overOnly" onchange="loadDomains(0)" /> 僅看已替換
+      </label>
+    </div>
+    <div id="domStatsBar" class="row" style="font-size:11px;color:var(--muted);"></div>
+  </div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>資產域</th>
+          <th>相對路徑 (rel_path)</th>
+          <th>目前生效 SHA-256</th>
+          <th>狀態</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="domBody"></tbody>
+    </table>
+    <div class="row" style="justify-content:center;margin-top:12px;">
+      <button class="btn" onclick="prevPage()">◀ 上一頁</button>
+      <span id="pageInfo" style="font-size:12px;color:var(--muted);">0 / 0</span>
+      <button class="btn" onclick="nextPage()">下一頁 ▶</button>
+    </div>
+  </div>
+</main>
+
+<script>
+const STATE = { offset: 0, limit: 50, total: 0, items: [] };
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || `HTTP ${r.status}`);
+  return d;
+}
+
+async function loadDomains(off) {
+  if (typeof off === "number") STATE.offset = Math.max(0, off);
+  const dom = encodeURIComponent(document.getElementById("domSel").value);
+  const q = encodeURIComponent(document.getElementById("qInput").value.trim());
+  const over = document.getElementById("overOnly").checked ? "true" : "false";
+  const d = await api(`/api/asset-domains?domain=${dom}&q=${q}&overridden_only=${over}&offset=${STATE.offset}&limit=${STATE.limit}`);
+  STATE.total = d.total || 0;
+  STATE.items = d.items || [];
+  const s = d.summary || {};
+  document.getElementById("domSummaryPill").textContent = `總計 ${s.total || 0} 筆 · 已替換 ${s.overridden || 0}`;
+  const byDom = s.by_domain || {};
+  document.getElementById("domStatsBar").innerHTML = Object.entries(byDom)
+    .map(([k, v]) => `<span><code>${k}</code>: ${v.total} (改 ${v.overridden})</span>`)
+    .join(" · ");
+  renderTable();
+}
+
+function renderTable() {
+  const tb = document.getElementById("domBody");
+  const end = Math.min(STATE.total, STATE.offset + STATE.items.length);
+  document.getElementById("pageInfo").textContent = STATE.total ? `${STATE.offset + 1}-${end} / ${STATE.total}` : "0 / 0";
+  tb.innerHTML = STATE.items.length
+    ? STATE.items.map((it) => `
+      <tr>
+        <td><span class="badge">${it.domain}</span></td>
+        <td style="word-break:break-all;">${it.rel_path}</td>
+        <td><code>${(it.effective_sha256 || "").slice(0, 16)}…</code></td>
+        <td>${it.overridden ? '<span class="badge badge-over">已替換</span>' : '<span style="color:var(--muted);">原版</span>'}</td>
+        <td>
+          <button class="btn" onclick="overrideAsset('${it.rel_path.replace(/'/g, "\\'")}')">🔁 指定 SHA-256 替換</button>
+          ${it.overridden ? `<button class="btn btn-danger" onclick="restoreAsset('${it.rel_path.replace(/'/g, "\\'")}')">↩ 還原</button>` : ""}
+        </td>
+      </tr>
+    `).join("")
+    : `<tr><td colspan="5" style="color:var(--muted);">查無資料</td></tr>`;
+}
+
+function prevPage() { if (STATE.offset > 0) loadDomains(Math.max(0, STATE.offset - STATE.limit)); }
+function nextPage() { if (STATE.offset + STATE.limit < STATE.total) loadDomains(STATE.offset + STATE.limit); }
+
+async function overrideAsset(relPath) {
+  const sha = prompt(`為「${relPath}」輸入替換後的 64 字元 SHA-256：`);
+  if (!sha) return;
+  try {
+    await api("/api/asset-domains/override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rel_path: relPath, replacement_sha256: sha.trim() }),
+    });
+    await loadDomains(STATE.offset);
+  } catch (e) {
+    alert("替換失敗：" + e.message);
+  }
+}
+
+async function restoreAsset(relPath) {
+  try {
+    await api(`/api/asset-domains/override?rel_path=${encodeURIComponent(relPath)}`, { method: "DELETE" });
+    await loadDomains(STATE.offset);
+  } catch (e) {
+    alert("還原失敗：" + e.message);
+  }
+}
+
+if (window.M2EXLayout) window.M2EXLayout.initToggle("domHeaderActions");
+loadDomains(0);
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

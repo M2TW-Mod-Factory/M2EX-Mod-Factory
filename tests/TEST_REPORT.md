@@ -1,11 +1,13 @@
 # M2EX-Mod-Factory Test Report
 
-- **Timestamp (UTC)**: `2026-12-06T05:31:16.881128+00:00`
+- **Timestamp (UTC)**: `2026-12-06T05:44:22.038307+00:00`
 - **Environment**: `Linux 7.3.5-arch1-1 (x86_64)` | Python `3.14.10`
-- **Result**: `PASS` (35/35 passed, 0 skipped, 0 failed, 0 errors in `1.459s`)
+- **Result**: `PASS` (37/37 passed, 0 skipped, 0 failed, 0 errors in `1.678s`)
 
 | Test Case | Status | Detail |
 | :--- | :---: | :--- |
+| `test_asset_domain_registry.TestAssetDomainRegistry.test_domain_and_db_classification` | **PASS** |  |
+| `test_asset_domain_registry.TestAssetDomainRegistry.test_override_reconstruct_and_api_guard` | **PASS** |  |
 | `test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_history_api_multi_user_rbac` | **PASS** |  |
 | `test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_history_api_single_user_and_demo_guard` | **PASS** |  |
 | `test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_html_contains_history_controls` | **PASS** |  |

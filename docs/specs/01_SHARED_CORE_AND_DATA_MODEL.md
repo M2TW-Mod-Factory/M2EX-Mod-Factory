@@ -99,3 +99,23 @@
   - `factory/adapters/m2ex/`：M2EX 專屬（二進位解析器、`unit_compiler`、`convert`、`validate`、Squirrel 後端）。
   - 預留 `GameAdapter` 介面：`engine_id`、`capabilities`、`format_id` 註冊表、中立 `UnitIR` 與 `RuleSpec`；未來可擴充 `RTWRAdapter` / `RTWAdapter`（現階段不提前實作解析器）。
 - **雙軌驗證（`factory/schema_check.py`）**：權威規則定義於 `schema/`（JSON Schema + CUE 鏡像），以零依賴 Python 檢查器作為 Ingest/Build 閘門，並支援 `cue` CLI 檢驗。
+
+---
+
+## 5. 次要資產域定義（Secondary Asset Domains Registry）
+
+除兵種（`unit_models`）、建築（`models_building` / `EDB`）、戰役（`world`）、語音（`sounds`）與 UI 美術（`loading_screen` / `menu` / `ui_icon` / `ui_hd`）外，其餘所有原版與 Mod 目錄皆納入統一的 **SHA-256 次要資產域註冊表（`orchestrator/asset_domain_registry.py`）**，支援檢索、SHA-256 替換覆蓋、匯出重建與版權清冊追蹤：
+
+| 資產域（`domain`） | 涵蓋 `data/` 路徑 | 主要子類型（`sub_type`） | 對應 `db.py` 分類 |
+| :--- | :--- | :--- | :--- |
+| **`settlements`** | `data/settlements/**`, `data/blockset/**` | `.world` / `.worldpkgdesc` 城市佈局與積木區塊 | `settlement_layout` / `geometry` |
+| **`strat_models`** | `data/models_strat/**`, `data/banners/**`, `data/models_off_map/**`, `data/models/**` | 戰略人物模型、3D 派系旗幟與徽章貼圖 | `geometry` / `surface` / `animation` |
+| **`siege_engines`** | `data/siege_engines/**` | 攻城器械模型、動畫與貼圖 | `geometry` / `surface` / `animation` |
+| **`environment`** | `data/terrain/**`, `data/vegetation/**`, `data/new_vegetation/**`, `data/battlefield/**`, `data/models_terrain_blocks/**`, `data/models_landscape/**`, `data/overlaytextures/**`, `data/textures/**` | 地形材質、植被、戰場物件與地表疊加貼圖 | `surface` / `geometry` / `config` |
+| **`lighting_fx`** | `data/globallighting/**`, `data/shaders/**`, `data/models_effects/**`, `data/cameras/**` | 全域打光表、`.fx/.vsh/.psh` Shader、特效與鏡頭 | `shader` / `config` / `geometry` |
+| **`media_fonts`** | `data/fmv/**`, `data/cursors/**`, `data/fonts/**` | `.bik` 過場動畫、`.cur` 游標與字型檔 | `fmv` / `cursor` / `font` |
+
+### 5.1 替換與重建合約
+- 所有次要資產皆以 `rel_path`（小寫正規化）對應 `source_sha256` 與可選之 `replacement_sha256`（64 字元 SHA-256）。
+- `mod_exporter.py` 於匯出完整規格時同步記錄 `asset_domains`，於編譯重建時套用 `asset_domain_overrides` 並從 CAS 複製對應二進位物件，同時寫入版權聲明清冊（`copyright_manifest`）。
+- 透過 Web API（`GET/POST/DELETE /api/asset-domains`）與 `/asset-domains` 頁面提供查詢、替換與還原（`demo` 唯讀模式封鎖寫入）。
