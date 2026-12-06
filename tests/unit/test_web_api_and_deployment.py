@@ -245,6 +245,16 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             self.assertIn("type             Squirrel Guard", unit_txt)
             self.assertNotIn(";", unit_txt)
 
+            sq_check = REPO_ROOT / "tools" / "quirrel_check" / "bin" / "sq_check"
+            if sq_check.is_file():
+                import subprocess
+                chk = subprocess.run(
+                    [str(sq_check), str(tmp_path / "out" / "script" / "manifest.nut"), str(tmp_path / "out" / "script" / "main.nut")],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(chk.returncode, 0, f"sq_check failed: {chk.stderr}")
+
         with patch.dict(os.environ, {"M2EX_APP_MODE": "demo"}):
             app = create_app()
             with TestClient(app) as client:
