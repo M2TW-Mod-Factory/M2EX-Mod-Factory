@@ -1730,6 +1730,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
     @app.get("/api/showcase/england-chaos-preset")
     def api_showcase_england_chaos_preset() -> dict[str, Any]:
         """Return a chaotic Any-Mesh + Any-Armament + Any-Mount + M2EX-Dismount preset for England."""
+        if resolve_app_mode() != "demo":
+            raise HTTPException(status_code=404, detail="Chaos Showcase is only enabled in demo mode.")
         cfg = _cfg()
         cat = _load_catalog(cfg)
         all_units = list((cat.get("units") or {}).items())
@@ -1840,6 +1842,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
     @app.post("/api/showcase/export-mod-zip")
     def api_showcase_export_mod_zip(payload: dict[str, Any]) -> Response:
         """Export an ultra-lightweight custom unit mix-and-match mod bundle (.zip + install_mod.bat) in memory."""
+        if resolve_app_mode() != "demo":
+            raise HTTPException(status_code=404, detail="Chaos Showcase export is only enabled in demo mode.")
         import io
         import re
         import tempfile

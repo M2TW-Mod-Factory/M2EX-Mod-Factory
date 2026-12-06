@@ -245,7 +245,7 @@
           <div class="stat-card"><div class="k">💎 優質換皮素體 / 專案數</div><div class="v" id="st-reskin">-</div></div>
         </div>
 
-        <div class="card" id="chaosShowcaseCard" style="border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
+        <div class="card" id="chaosShowcaseCard" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
           <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
             <h3 style="margin:0;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 &amp; 任意混搭超輕量 Mod 下載</h3>
             <div class="row">
@@ -715,6 +715,15 @@ async function refreshAll() {
     const h = await fetch("/api/health").then(r => r.json()).catch(() => ({}));
     const sb = document.getElementById("showcaseBanner");
     if (sb) sb.style.display = h.showcase_readonly ? "block" : "none";
+    const cc = document.getElementById("chaosShowcaseCard");
+    if (cc) {
+      const isDemo = Boolean(h.showcase_readonly || h.app_mode === "demo");
+      cc.style.display = isDemo ? "block" : "none";
+      if (isDemo && !CHAOS_ROSTER.length) {
+        loadChaosCatalogPool();
+        loadEnglandChaosPreset();
+      }
+    }
   } catch {}
   const st = await api("/api/status");
   STATE.status = st;
@@ -2442,9 +2451,6 @@ async function exportChaosModZip() {
     if (st) st.textContent = "⚠️ 匯出失敗：" + e.message;
   }
 }
-
-loadChaosCatalogPool();
-loadEnglandChaosPreset();
 </script>
 <script src="/static/i18n.js"></script>
 <script>

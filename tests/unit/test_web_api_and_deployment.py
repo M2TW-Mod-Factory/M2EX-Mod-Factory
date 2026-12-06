@@ -71,6 +71,10 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     self.assertIn("dismount_model=", edu_txt)
                     self.assertTrue(any(n.startswith("art_pack/data/ui/units/") and n.endswith(".tga") for n in czf.namelist()))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/unit_info/") and n.endswith("_info.tga") for n in czf.namelist()))
+            with patch.dict(os.environ, {"M2EX_APP_MODE": "single"}):
+                app_single = create_app()
+                with TestClient(app_single) as client_single:
+                    self.assertEqual(client_single.get("/api/showcase/england-chaos-preset").status_code, 404)
 
     def test_voice_api_and_tts_command(self) -> None:
         cmd, stdin_txt = build_tts_command("edge-tts", text="Forward!", output_wav="out.wav")
