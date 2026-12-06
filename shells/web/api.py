@@ -2228,13 +2228,17 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 unit_doc["dismount_stat_pri"] = d_pri
             edu_units.append(unit_doc)
 
+        export_mode = str(payload.get("export_mode") or "legacy_edu").strip().lower()
         mod_spec: dict[str, Any] = {
             "schema_version": "m2ex.mod_spec.v1",
             "mod_id": safe_name,
             "mod_name": safe_name,
             "target_faction": faction,
-            "edu": {"units": base_edu_units + edu_units},
+            "export_mode": export_mode,
+            "edu": {"units": edu_units if export_mode == "m2ex_squirrel" else (base_edu_units + edu_units)},
         }
+        if export_mode == "m2ex_squirrel":
+            mod_spec["custom_units"] = edu_units
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

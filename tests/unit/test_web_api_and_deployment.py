@@ -201,6 +201,64 @@ class TestWebAPIAndDeployment(unittest.TestCase):
         self.assertLess(edu.index("dismount_stat_pri"), edu.index("formation"))
         self.assertLess(edu.index("ownership"), edu.index("era 0"))
 
+    def test_m2ex_squirrel_incremental_export(self) -> None:
+        from orchestrator.mod_exporter import compile_mod_from_spec_json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cfg = FactoryConfig.default(dev_root=tmp_path / "_cfg")
+            cfg.ensure_dirs()
+            spec = {
+                "schema_version": "m2ex.mod_spec.v1",
+                "mod_id": "squirrel_test_mod",
+                "export_mode": "m2ex_squirrel",
+                "edu": {
+                    "units": [
+                        {
+                            "type": "Squirrel Guard",
+                            "dictionary": "Squirrel_Guard",
+                            "category": "infantry",
+                            "class": "heavy",
+                            "soldier_model": "feudal_knights",
+                            "ownership": ["england"],
+                        }
+                    ]
+                },
+                "squirrel_bootstrap": {"generate_sprites": ["feudal_knights"]},
+            }
+            rep = compile_mod_from_spec_json(cfg, spec, tmp_path / "out", check_lint=False)
+            self.assertEqual(rep["export_mode"], "m2ex_squirrel")
+            self.assertFalse((tmp_path / "out" / "data" / "export_descr_unit.txt").exists())
+
+            manifest_txt = (tmp_path / "out" / "data" / "script" / "manifest.nut").read_text(encoding="utf-8")
+            self.assertIn('name = "squirrel_test_mod"', manifest_txt)
+            self.assertIn('entry = "main"', manifest_txt)
+            self.assertIn("apiVersion = 1", manifest_txt)
+
+            main_txt = (tmp_path / "out" / "data" / "script" / "main.nut").read_text(encoding="utf-8")
+            self.assertIn('::events.on("unitDbParsed"', main_txt)
+            self.assertIn("::units.createFromFile(relPath, 10000 + idx)", main_txt)
+            self.assertIn("data/custom_units/01_Squirrel_Guard.txt", main_txt)
+            self.assertIn("::game.models.generateSprite(modelName)", main_txt)
+
+            unit_txt = (tmp_path / "out" / "data" / "custom_units" / "01_Squirrel_Guard.txt").read_text(encoding="utf-8")
+            self.assertIn("type             Squirrel Guard", unit_txt)
+            self.assertNotIn(";", unit_txt)
+
+        with patch.dict(os.environ, {"M2EX_APP_MODE": "demo"}):
+            app = create_app()
+            with TestClient(app) as client:
+                preset = client.get("/api/showcase/england-chaos-preset").json()
+                preset["export_mode"] = "m2ex_squirrel"
+                r_sq = client.post("/api/showcase/export-mod-zip", json=preset)
+                self.assertEqual(r_sq.status_code, 200)
+                szf = zipfile.ZipFile(io.BytesIO(r_sq.content), "r")
+                names = szf.namelist()
+                self.assertNotIn("data/export_descr_unit.txt", names)
+                self.assertIn("data/script/manifest.nut", names)
+                self.assertIn("data/script/main.nut", names)
+                self.assertTrue(any(n.startswith("data/custom_units/") and n.endswith(".txt") for n in names))
+
 
 if __name__ == "__main__":
     unittest.main()
