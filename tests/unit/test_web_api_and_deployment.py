@@ -319,6 +319,50 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 self.assertIn("script/main.nut", names)
                 self.assertTrue(any(n.startswith("data/custom_units/") and n.endswith(".txt") for n in names))
 
+    def test_legacy_campaign_script_transpiler(self) -> None:
+        from orchestrator.script_transpiler import render_empty_campaign_script_stub, transpile_campaign_script
+
+        legacy = """
+script
+declare_counter mongols_arrived
+monitor_event FactionTurnStart FactionType mongols
+    if I_TurnNumber >= 20
+        if I_CompareCounter mongols_arrived == 0
+            set_counter mongols_arrived 1
+            add_money mongols 5000
+            spawn_army
+                faction mongols
+                character Subutai, named character, age 32, x 180, y 90
+                unit Mongol Heavy Archers exp 3 armour 1 weapon_lvl 1
+                unit Mongol Raiders exp 2 armour 0 weapon_lvl 0
+            end
+            move_strat_camera 180, 90
+            terminate_monitor
+        end_if
+    end_if
+end_monitor
+end_script
+"""
+        res = transpile_campaign_script(legacy, module_name="test_migrated")
+        nut = res["nut_text"]
+        self.assertEqual(res["monitors_count"], 1)
+        self.assertEqual(res["counters"], ["mongols_arrived"])
+        self.assertEqual(res["todo_count"], 1)
+        self.assertIn('::events.on("FactionTurnStart"', nut)
+        self.assertIn("_fac.spawnArmy", nut)
+        self.assertIn("_army.createUnit", nut)
+        self.assertIn("// TODO(manual): move_strat_camera 180, 90", nut)
+        self.assertEqual(render_empty_campaign_script_stub(), "script\nend_script\n")
+
+        sq_check = REPO_ROOT / "tools" / "quirrel_check" / "bin" / "sq_check"
+        if sq_check.is_file():
+            import subprocess
+            with tempfile.TemporaryDirectory() as tmp:
+                p = Path(tmp) / "migrated.nut"
+                p.write_text(nut, encoding="utf-8")
+                chk = subprocess.run([str(sq_check), str(p)], capture_output=True, text=True)
+                self.assertEqual(chk.returncode, 0, f"sq_check failed: {chk.stderr}")
+
 
 if __name__ == "__main__":
     unittest.main()
