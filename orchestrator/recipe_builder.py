@@ -731,6 +731,10 @@ $staleMdb = Join-Path $modDir 'data\unit_models\battle_models.modeldb'
 if ((-not $recipe.mesh_syntheses -or @($recipe.mesh_syntheses).Count -eq 0) -and -not (Test-Path (Join-Path $bundle 'data\unit_models\battle_models.modeldb')) -and (Test-Path $staleMdb)) {
     Remove-Item -Force -ErrorAction SilentlyContinue $staleMdb
 }
+$staleEdu = Join-Path $modDir 'data\export_descr_unit.txt'
+if ((-not (Test-Path (Join-Path $bundle 'data\export_descr_unit.txt'))) -and (Test-Path (Join-Path $bundle 'data\script\manifest.nut')) -and (Test-Path $staleEdu)) {
+    Remove-Item -Force -ErrorAction SilentlyContinue $staleEdu
+}
 
 $cfgPath = Join-Path $modDir "$modName.cfg"
 $cfgText = "[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = 1`r`n[log]`r`nto = system.log.txt`r`nlevel = * warning`r`n"
