@@ -156,33 +156,34 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
     soldier_count = int(stats.get("soldier_count") or spec_count or 40)
     attr_list = [str(a).strip() for a in (doc.get("attributes") or ["sea_faring", "hide_forest"]) if str(a).strip()]
     dismount_cfg = doc.get("dismount") if isinstance(doc.get("dismount"), dict) else {}
-    dismount_attr_fields = ("dismount_as", "dismount_model")
-    dismount_stat_fields = (
-        "dismount_mount",
+    dismount_standalone_fields = (
+        "dismount_model",
+        "dismount_skeleton",
+        "dismount_as",
+        "dismount_attack",
+        "dismount_attack_sec",
         "dismount_armour",
         "dismount_health",
         "dismount_morale",
         "dismount_speed",
-        "dismount_attack",
-        "dismount_attack_sec",
         "dismount_stat_pri",
         "dismount_stat_pri_attr",
         "dismount_stat_sec",
         "dismount_stat_sec_attr",
+        "mount_health",
+        "mount_armour",
+        "mount_mass",
+        "mount_speed",
+        "mount_charge",
     )
+    dismount_switches = ("unhorse_survives", "mount_fearless", "auto_dismount_melee")
     has_dismount = bool(
         doc.get("can_dismount")
         or dismount_cfg.get("can_dismount")
-        or any((doc.get(k) or dismount_cfg.get(k)) for k in (*dismount_attr_fields, *dismount_stat_fields))
+        or any((doc.get(k) or dismount_cfg.get(k)) for k in (*dismount_standalone_fields, *dismount_switches))
     )
     if has_dismount and "can_dismount" not in attr_list:
         attr_list.append("can_dismount")
-    for k in dismount_attr_fields:
-        val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
-        if val is not None and str(val).strip() != "":
-            tok = f"{k}={val}"
-            if tok not in attr_list:
-                attr_list.append(tok)
     attrs = ", ".join(attr_list)
     mount_name = doc.get("mount") or ("heavy horse" if cat == "cavalry" else "")
     default_form = (
@@ -240,8 +241,29 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         if has_sec
         else "stat_sec         0, 0, no, 0, 0, no, melee_simple, blunt, none, 25, 1"
     )
+    lines.append(f"attributes       {attrs}")
+    if doc.get("move_speed_mod") is not None and str(doc.get("move_speed_mod")).strip() != "":
+        lines.append(f"move_speed_mod   {doc.get('move_speed_mod')}")
+    if has_dismount:
+        # Per M2EX_DEV_dismount_EDU_example.txt: all dismount_*/mount_*/switches sit AFTER move_speed_mod and BEFORE formation.
+        emitted_pri = False
+        emitted_sec = False
+        for k in dismount_standalone_fields:
+            val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
+            if k == "dismount_stat_pri_attr" and emitted_pri and (val is None or str(val).strip() == ""):
+                val = "no"
+            elif k == "dismount_stat_sec_attr" and emitted_sec and (val is None or str(val).strip() == ""):
+                val = "no"
+            if val is not None and str(val).strip() != "":
+                lines.append(f"{k:<16} {val}")
+                if k == "dismount_stat_pri":
+                    emitted_pri = True
+                elif k == "dismount_stat_sec":
+                    emitted_sec = True
+        for sw in dismount_switches:
+            if doc.get(sw) or dismount_cfg.get(sw):
+                lines.append(sw)
     lines.extend([
-        f"attributes       {attrs}",
         f"formation        {doc.get('formation', default_form)}",
         f"stat_health      {doc.get('stat_health', '1, 0')}",
         f"stat_pri         {pri_atk}, {pri_chg}, {stats.get('pri_missile', 'no')}, {stats.get('pri_range', 0)}, {stats.get('pri_ammo', 0)}, {stats.get('pri_weapon_type', 'missile' if is_missile else 'melee')}, {raw_tech}, {stats.get('pri_damage_type', stats.get('pri_dmg_type', 'piercing' if is_missile else 'slashing'))}, {stats.get('pri_sound_type', 'none')}, 25, 1",
@@ -266,11 +288,6 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
             if isinstance(sval, (list, tuple)):
                 sval = " ".join(str(x) for x in sval)
             lines.append(f"{spacing_key:<16} {sval}")
-    if has_dismount:
-        for k in dismount_stat_fields:
-            val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
-            if val is not None and str(val).strip() != "":
-                lines.append(f"{k:<16} {val}")
     lines.extend([
         f"ownership        {ownership}",
         f"era 0            {ownership}",

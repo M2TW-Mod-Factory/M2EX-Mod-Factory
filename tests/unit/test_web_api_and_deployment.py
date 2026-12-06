@@ -69,9 +69,12 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     self.assertIn("data/export_descr_unit.txt", czf.namelist())
                     edu_txt = czf.read("data/export_descr_unit.txt").decode("utf-8")
                     self.assertIn("can_dismount", edu_txt)
-                    self.assertIn("dismount_model=", edu_txt)
+                    self.assertIn("dismount_model   ", edu_txt)
+                    self.assertNotIn("dismount_model=", edu_txt)
                     self.assertNotIn("dismount_skeleton=", edu_txt)
-                    self.assertLess(edu_txt.index("stat_cost"), edu_txt.index("dismount_stat_pri"))
+                    d_idx = edu_txt.index("dismount_stat_pri")
+                    self.assertLess(edu_txt.index("attributes", edu_txt.rfind("type ", 0, d_idx)), d_idx)
+                    self.assertLess(d_idx, edu_txt.index("formation", d_idx))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/units/") and n.endswith(".tga") for n in czf.namelist()))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/unit_info/") and n.endswith("_info.tga") for n in czf.namelist()))
                     import json as _json
@@ -136,6 +139,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 "soldier_variants": ["feudal_knights_v1", "feudal_knights_v2"],
                 "armour_variants": {"1": ["gothic_knights_v1", "gothic_knights_v2"]},
                 "spacing_factor": 0.4,
+                "dismount_model": "feudal_knights",
                 "dismount_stat_pri": "14, 4, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
                 "ownership": ["england"],
             }
@@ -145,7 +149,10 @@ class TestWebAPIAndDeployment(unittest.TestCase):
         self.assertIn("default      { feudal_knights_v1  feudal_knights_v2 }", edu)
         self.assertIn("armour 1     { gothic_knights_v1  gothic_knights_v2 }", edu)
         self.assertIn("spacing_factor   0.4", edu)
-        self.assertLess(edu.index("dismount_stat_pri"), edu.index("ownership"))
+        self.assertIn("dismount_model   feudal_knights", edu)
+        self.assertIn("dismount_stat_pri_attr no", edu)
+        self.assertLess(edu.index("attributes"), edu.index("dismount_stat_pri"))
+        self.assertLess(edu.index("dismount_stat_pri"), edu.index("formation"))
         self.assertLess(edu.index("ownership"), edu.index("era 0"))
 
 
