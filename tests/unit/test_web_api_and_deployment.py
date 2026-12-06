@@ -221,6 +221,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                             "class": "heavy",
                             "soldier_model": "feudal_knights",
                             "ownership": ["england"],
+                            "voice_set": "guard_voice",
                         }
                     ]
                 },
@@ -231,8 +232,18 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 },
                 "logistics": {
                     "base_cap": 250,
+                    "ai_auto_refit": True,
                     "refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
                 },
+                "reincarnation_rules": [
+                    {"faction": "saxons", "settlement": "London", "min_turn": 5, "units": [{"type": "Squirrel Guard", "exp": 2}]}
+                ],
+                "mongol_invasion": {
+                    "faction": "mongols",
+                    "waves": [{"turn": 20, "x": 180, "y": 90, "leader_unit": "Mongol_Bodyguard", "units": [{"type": "Squirrel Guard", "exp": 3}]}],
+                    "fort_nodes": [{"x": 175, "y": 88, "min_turn": 21}],
+                },
+                "ai_refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
             }
             rep = compile_mod_from_spec_json(cfg, spec, tmp_path / "out", check_lint=False)
             self.assertEqual(rep["export_mode"], "m2ex_squirrel")
@@ -266,6 +277,14 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             self.assertIn("type             Squirrel Guard", unit_txt)
             self.assertNotIn(";", unit_txt)
 
+            eu_text_bytes = (tmp_path / "out" / "data" / "text" / "export_units.txt").read_bytes()
+            self.assertTrue(eu_text_bytes.startswith(b"\xff\xfe"))
+            eu_text_str = eu_text_bytes[2:].decode("utf-16-le")
+            self.assertIn("{Squirrel_Guard}\tSquirrel Guard", eu_text_str)
+
+            vc_txt = (tmp_path / "out" / "data" / "unit_campaign_voicelines.txt").read_text(encoding="utf-8")
+            self.assertIn("Squirrel Guard = guard_voice", vc_txt)
+
             sq_check = REPO_ROOT / "tools" / "quirrel_check" / "bin" / "sq_check"
             if sq_check.is_file():
                 import subprocess
@@ -276,6 +295,9 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                         str(tmp_path / "out" / "script" / "lib" / "m2ex_factory.nut"),
                         str(tmp_path / "out" / "script" / "lib" / "m2ex_logistics_runtime.nut"),
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_logistics_turn.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_reincarnation.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_mongol_invasion.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_ai_refit_rotation.nut"),
                         str(tmp_path / "out" / "script" / "main.nut"),
                     ],
                     capture_output=True,
