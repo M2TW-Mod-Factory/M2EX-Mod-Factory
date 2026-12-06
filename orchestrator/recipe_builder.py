@@ -68,128 +68,9 @@ echo.
 set "BUNDLE_DIR=%~dp0"
 if "%BUNDLE_DIR:~-1%"=="\" set "BUNDLE_DIR=%BUNDLE_DIR:~0,-1%"
 set "TARGET_M2TW=%~1"
+set "INSTALLER_PATH=%~f0"
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ErrorActionPreference = 'Stop'; ^
-   $bundle = $env:BUNDLE_DIR; ^
-   $recipePath = Join-Path $bundle 'recipe.json'; ^
-   if (-not (Test-Path $recipePath)) { Write-Error 'recipe.json not found in bundle folder.'; exit 1 }; ^
-   $recipe = Get-Content -Raw -Encoding UTF8 $recipePath | ConvertFrom-Json; ^
-   $rawName = $null; ^
-   if ($recipe.mod_spec) { ^
-     if ($recipe.mod_spec.mod_id) { $rawName = [string]$recipe.mod_spec.mod_id } ^
-     elseif ($recipe.mod_spec.mod_name) { $rawName = [string]$recipe.mod_spec.mod_name } ^
-   }; ^
-   if (-not $rawName) { $rawName = 'custom_m2ex_mod' }; ^
-   $modName = ($rawName -replace '[^A-Za-z0-9_.-]+', '_').Trim('_'); ^
-   if (-not $modName) { $modName = 'custom_m2ex_mod' }; ^
-   function Test-M2TW($p) { ^
-     if (-not $p) { return $false }; ^
-     $p = $p.Trim('\"').Trim(); ^
-     if (-not (Test-Path $p -PathType Container)) { return $false }; ^
-     return (Test-Path (Join-Path $p 'medieval2.exe')) -or (Test-Path (Join-Path $p 'kingdoms.exe')) ^
-   }; ^
-   $m2tw = $env:TARGET_M2TW; ^
-   if (-not (Test-M2TW $m2tw)) { $m2tw = $env:M2TW_ROOT }; ^
-   if (-not (Test-M2TW $m2tw)) { ^
-     $candidates = New-Object System.Collections.Generic.List[string]; ^
-     try { ^
-       $steamReg = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath; ^
-       if ($steamReg) { ^
-         $candidates.Add((Join-Path $steamReg 'steamapps\common\Medieval II Total War')); ^
-         $vdf = Join-Path $steamReg 'steamapps\libraryfolders.vdf'; ^
-         if (Test-Path $vdf) { ^
-           Select-String -Path $vdf -Pattern '\"path\"\s+\"([^\"]+)\"' -AllMatches | ForEach-Object { ^
-             foreach ($m in $_.Matches) { ^
-               $lib = $m.Groups[1].Value -replace '\\\\', '\'; ^
-               $candidates.Add((Join-Path $lib 'steamapps\common\Medieval II Total War')) ^
-             } ^
-           } ^
-         } ^
-       } ^
-     } catch {}; ^
-     foreach ($p in @( ^
-       'C:\Program Files (x86)\Steam\steamapps\common\Medieval II Total War', ^
-       'C:\Program Files\Steam\steamapps\common\Medieval II Total War', ^
-       'D:\SteamLibrary\steamapps\common\Medieval II Total War', ^
-       'E:\SteamLibrary\steamapps\common\Medieval II Total War', ^
-       'C:\GOG Games\Medieval II Total War' ^
-     )) { $candidates.Add($p) }; ^
-     foreach ($c in $candidates) { if (Test-M2TW $c) { $m2tw = $c; break } } ^
-   }; ^
-   while (-not (Test-M2TW $m2tw)) { ^
-     Write-Host '[!] Could not auto-detect Medieval II: Total War folder.' -ForegroundColor Yellow; ^
-     $m2tw = Read-Host 'Enter or drag-and-drop your Medieval II Total War folder path (Ctrl+C to cancel)'; ^
-     $m2tw = $m2tw.Trim('\"').Trim(); ^
-     if (-not (Test-M2TW $m2tw)) { Write-Host '    medieval2.exe / kingdoms.exe not found there. Try again.' -ForegroundColor Red } ^
-   }; ^
-   Write-Host \"[+] M2TW Root : $m2tw\" -ForegroundColor Green; ^
-   $modDir = Join-Path $m2tw (Join-Path 'mods' $modName); ^
-   New-Item -ItemType Directory -Force -Path (Join-Path $modDir 'data') | Out-Null; ^
-   Write-Host \"[+] Mod Target: $modDir\" -ForegroundColor Green; ^
-   $copiedVanilla = 0; $packedVanilla = 0; ^
-   $searchRoots = @($m2tw, (Join-Path $m2tw 'mods\americas'), (Join-Path $m2tw 'mods\britannia'), (Join-Path $m2tw 'mods\crusades'), (Join-Path $m2tw 'mods\teutonic')); ^
-   foreach ($a in @($recipe.assets)) { ^
-     if (-not $a -or -not $a.path) { continue }; ^
-     $rel = ([string]$a.path) -replace '/', '\'; ^
-     $artFile = Join-Path (Join-Path $bundle 'art_pack') $rel; ^
-     if (Test-Path $artFile -PathType Leaf) { continue }; ^
-     $found = $null; ^
-     foreach ($sr in $searchRoots) { ^
-       $cand = Join-Path $sr $rel; ^
-       if (Test-Path $cand -PathType Leaf) { $found = $cand; break } ^
-     }; ^
-     if ($found) { ^
-       $dest = Join-Path $modDir $rel; ^
-       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null; ^
-       Copy-Item -Force $found $dest; ^
-       $copiedVanilla++ ^
-     } else { $packedVanilla++ } ^
-   }; ^
-   $copiedArt = 0; ^
-   $artRoot = Join-Path $bundle 'art_pack'; ^
-   if (Test-Path $artRoot -PathType Container) { ^
-     Get-ChildItem -Path $artRoot -Recurse -File | ForEach-Object { ^
-       $rel = $_.FullName.Substring($artRoot.Length).TrimStart('\'); ^
-       $dest = Join-Path $modDir $rel; ^
-       New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null; ^
-       Copy-Item -Force $_.FullName $dest; ^
-       $copiedArt++ ^
-     } ^
-   }; ^
-   $copiedData = 0; ^
-   $dataRoot = Join-Path $bundle 'data'; ^
-   if (Test-Path $dataRoot -PathType Container) { ^
-     Get-ChildItem -Path $dataRoot -Recurse -File | ForEach-Object { ^
-       $rel = $_.FullName.Substring($dataRoot.Length).TrimStart('\'); ^
-       $dest = Join-Path (Join-Path $modDir 'data') $rel; ^
-       if ([System.IO.Path]::GetFullPath($_.FullName) -ne [System.IO.Path]::GetFullPath($dest)) { ^
-         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null; ^
-         Copy-Item -Force $_.FullName $dest ^
-       }; ^
-       $copiedData++ ^
-     } ^
-   }; ^
-   if ([System.IO.Path]::GetFullPath($bundle).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($modDir).TrimEnd('\')) { ^
-     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'art_pack'); ^
-     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'build_mod.py'), (Join-Path $bundle 'recipe.json') ^
-   }; ^
-   $cfgPath = Join-Path $modDir \"$modName.cfg\"; ^
-   if (-not (Test-Path $cfgPath)) { ^
-     $cfgText = \"[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = true`r`n\"; ^
-     [System.IO.File]::WriteAllText($cfgPath, $cfgText, [System.Text.Encoding]::ASCII) ^
-   }; ^
-   $exeName = if (Test-Path (Join-Path $m2tw 'kingdoms.exe')) { 'kingdoms.exe' } else { 'medieval2.exe' }; ^
-   $launchPath = Join-Path $m2tw \"launch_$modName.bat\"; ^
-   $launchText = \"@echo off`r`ncd /d `\"%~dp0`\"`r`n$exeName @mods\\$modName\\$modName.cfg`r`n\"; ^
-   [System.IO.File]::WriteAllText($launchPath, $launchText, [System.Text.Encoding]::ASCII); ^
-   Write-Host ''; ^
-   Write-Host \"[OK] Installed '$modName' successfully!\" -ForegroundColor Cyan; ^
-   Write-Host \"     - Custom art files : $copiedArt\"; ^
-   Write-Host \"     - Compiled data    : $copiedData\"; ^
-   Write-Host \"     - Vanilla copied   : $copiedVanilla (packed fallback: $packedVanilla)\"; ^
-   Write-Host \"     - Launcher created : $launchPath\" -ForegroundColor Green"
-
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c = [IO.File]::ReadAllText($env:INSTALLER_PATH, [Text.Encoding]::UTF8); $i = $c.IndexOf('#__PS_START__'); if ($i -lt 0) { exit 1 }; & ([scriptblock]::Create($c.Substring($i)))"
 if errorlevel 1 (
     echo.
     echo [ERROR] Installation failed. See message above.
@@ -201,6 +82,155 @@ echo.
 echo [OK] Cleaning up installer...
 pause
 (goto) 2>nul & del /f /q "%~f0"
+exit /b 0
+
+#__PS_START__
+$ErrorActionPreference = 'Stop'
+$bundle = $env:BUNDLE_DIR
+$recipePath = Join-Path $bundle 'recipe.json'
+if (-not (Test-Path $recipePath)) {
+    Write-Error 'recipe.json not found in bundle folder.'
+    exit 1
+}
+$recipe = Get-Content -Raw -Encoding UTF8 $recipePath | ConvertFrom-Json
+$rawName = $null
+if ($recipe.mod_spec) {
+    if ($recipe.mod_spec.mod_id) { $rawName = [string]$recipe.mod_spec.mod_id }
+    elseif ($recipe.mod_spec.mod_name) { $rawName = [string]$recipe.mod_spec.mod_name }
+}
+if (-not $rawName) { $rawName = 'custom_m2ex_mod' }
+$modName = ($rawName -replace '[^A-Za-z0-9_.-]+', '_').Trim('_')
+if (-not $modName) { $modName = 'custom_m2ex_mod' }
+
+function Test-M2TW($p) {
+    if (-not $p) { return $false }
+    $p = $p.Trim('"').Trim()
+    if (-not (Test-Path $p -PathType Container)) { return $false }
+    return (Test-Path (Join-Path $p 'medieval2.exe')) -or (Test-Path (Join-Path $p 'kingdoms.exe'))
+}
+
+$m2tw = $env:TARGET_M2TW
+if (-not (Test-M2TW $m2tw)) { $m2tw = $env:M2TW_ROOT }
+if (-not (Test-M2TW $m2tw)) {
+    $candidates = New-Object System.Collections.Generic.List[string]
+    try {
+        $steamReg = (Get-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -ErrorAction SilentlyContinue).SteamPath
+        if ($steamReg) {
+            $candidates.Add((Join-Path $steamReg 'steamapps\common\Medieval II Total War'))
+            $vdf = Join-Path $steamReg 'steamapps\libraryfolders.vdf'
+            if (Test-Path $vdf) {
+                Select-String -Path $vdf -Pattern '"path"\s+"([^"]+)"' -AllMatches | ForEach-Object {
+                    foreach ($m in $_.Matches) {
+                        $lib = $m.Groups[1].Value -replace '\\\\', '\'
+                        $candidates.Add((Join-Path $lib 'steamapps\common\Medieval II Total War'))
+                    }
+                }
+            }
+        }
+    } catch {}
+    foreach ($p in @(
+        'C:\Program Files (x86)\Steam\steamapps\common\Medieval II Total War',
+        'C:\Program Files\Steam\steamapps\common\Medieval II Total War',
+        'D:\SteamLibrary\steamapps\common\Medieval II Total War',
+        'E:\SteamLibrary\steamapps\common\Medieval II Total War',
+        'C:\GOG Games\Medieval II Total War'
+    )) { $candidates.Add($p) }
+    foreach ($c in $candidates) { if (Test-M2TW $c) { $m2tw = $c; break } }
+}
+
+while (-not (Test-M2TW $m2tw)) {
+    Write-Host '[!] Could not auto-detect Medieval II: Total War folder.' -ForegroundColor Yellow
+    $m2tw = Read-Host 'Enter or drag-and-drop your Medieval II Total War folder path (Ctrl+C to cancel)'
+    $m2tw = $m2tw.Trim('"').Trim()
+    if (-not (Test-M2TW $m2tw)) {
+        Write-Host '    medieval2.exe / kingdoms.exe not found there. Try again.' -ForegroundColor Red
+    }
+}
+
+Write-Host "[+] M2TW Root : $m2tw" -ForegroundColor Green
+$modDir = Join-Path $m2tw (Join-Path 'mods' $modName)
+New-Item -ItemType Directory -Force -Path (Join-Path $modDir 'data') | Out-Null
+Write-Host "[+] Mod Target: $modDir" -ForegroundColor Green
+
+$copiedVanilla = 0
+$packedVanilla = 0
+$searchRoots = @(
+    $m2tw,
+    (Join-Path $m2tw 'mods\americas'),
+    (Join-Path $m2tw 'mods\britannia'),
+    (Join-Path $m2tw 'mods\crusades'),
+    (Join-Path $m2tw 'mods\teutonic')
+)
+foreach ($a in @($recipe.assets)) {
+    if (-not $a -or -not $a.path) { continue }
+    $rel = ([string]$a.path) -replace '/', '\'
+    $artFile = Join-Path (Join-Path $bundle 'art_pack') $rel
+    if (Test-Path $artFile -PathType Leaf) { continue }
+    $found = $null
+    foreach ($sr in $searchRoots) {
+        $cand = Join-Path $sr $rel
+        if (Test-Path $cand -PathType Leaf) { $found = $cand; break }
+    }
+    if ($found) {
+        $dest = Join-Path $modDir $rel
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+        Copy-Item -Force $found $dest
+        $copiedVanilla++
+    } else {
+        $packedVanilla++
+    }
+}
+
+$copiedArt = 0
+$artRoot = Join-Path $bundle 'art_pack'
+if (Test-Path $artRoot -PathType Container) {
+    Get-ChildItem -Path $artRoot -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($artRoot.Length).TrimStart('\')
+        $dest = Join-Path $modDir $rel
+        if ([System.IO.Path]::GetFullPath($_.FullName) -ne [System.IO.Path]::GetFullPath($dest)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -Force $_.FullName $dest
+        }
+        $copiedArt++
+    }
+}
+
+$copiedData = 0
+$dataRoot = Join-Path $bundle 'data'
+if (Test-Path $dataRoot -PathType Container) {
+    Get-ChildItem -Path $dataRoot -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($dataRoot.Length).TrimStart('\')
+        $dest = Join-Path (Join-Path $modDir 'data') $rel
+        if ([System.IO.Path]::GetFullPath($_.FullName) -ne [System.IO.Path]::GetFullPath($dest)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -Force $_.FullName $dest
+        }
+        $copiedData++
+    }
+}
+
+if ([System.IO.Path]::GetFullPath($bundle).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($modDir).TrimEnd('\')) {
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'art_pack')
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'build_mod.py'), (Join-Path $bundle 'recipe.json')
+}
+
+$cfgPath = Join-Path $modDir "$modName.cfg"
+if (-not (Test-Path $cfgPath)) {
+    $cfgText = "[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = true`r`n"
+    [System.IO.File]::WriteAllText($cfgPath, $cfgText, [System.Text.Encoding]::ASCII)
+}
+
+$exeName = if (Test-Path (Join-Path $m2tw 'kingdoms.exe')) { 'kingdoms.exe' } else { 'medieval2.exe' }
+$launchPath = Join-Path $m2tw "launch_$modName.bat"
+$launchText = "@echo off`r`ncd /d `"%~dp0`"`r`n$exeName @mods\$modName\$modName.cfg`r`n"
+[System.IO.File]::WriteAllText($launchPath, $launchText, [System.Text.Encoding]::ASCII)
+
+Write-Host ''
+Write-Host "[OK] Installed '$modName' successfully!" -ForegroundColor Cyan
+Write-Host "     - Custom art files : $copiedArt"
+Write-Host "     - Compiled data    : $copiedData"
+Write-Host "     - Vanilla copied   : $copiedVanilla (packed fallback: $packedVanilla)"
+Write-Host "     - Launcher created : $launchPath" -ForegroundColor Green
 '''
 
 
