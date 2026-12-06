@@ -1781,7 +1781,8 @@ function _populateTrackSkeletonOptions(track) {
   if (skelSel) {
     const prev = skelSel.value || tr.skeleton;
     skelSel.innerHTML = mkOpts(filtered) || `<option value="${tr.skeleton}">${tr.skeleton}</option>`;
-    if (prev && Array.from(skelSel.options).some(o => o.value === prev)) skelSel.value = prev;
+    const wantPri = Array.from(skelSel.options).find(o => o.value.toLowerCase() === (prev || "").toLowerCase());
+    if (wantPri) skelSel.value = wantPri.value;
     tr.skeleton = skelSel.value;
   }
 
