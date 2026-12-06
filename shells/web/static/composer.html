@@ -209,6 +209,15 @@
             </div>
           </div>
           <div id="recipeCodeBadge" style="display:none;font-size:11px;color:var(--ok);margin-bottom:6px;"></div>
+          <div class="row" style="gap:6px;margin-bottom:6px;">
+            <select id="scopeProject" onchange="refreshSavedRecipeDropdown()" style="flex:1;"><option value="">(全部專案 / 未掛靠)</option></select>
+            <select id="recipeStatusFilter" onchange="refreshSavedRecipeDropdown()" style="width:110px;">
+              <option value="">全部狀態</option>
+              <option value="ready">✅ 條件齊全</option>
+              <option value="missing">⚠️ 有缺漏</option>
+            </select>
+            <input id="recipeSearchQ" placeholder="🔍 搜尋配方..." oninput="refreshSavedRecipeDropdown()" style="width:110px;" />
+          </div>
           <div class="row" style="gap:8px;margin-bottom:6px;">
             <select id="savedRecipeSel" onchange="if(this.value) loadRecipeByCode(this.value)" style="flex:1;"><option value="">(📌 從已存配方代號載入...)</option></select>
           </div>
@@ -557,6 +566,15 @@ async function initMeta() {
     const s = await api("/api/status");
     const modSel = document.getElementById("fMod");
     const scopeMod = document.getElementById("scopeMod");
+    const scopeProj = document.getElementById("scopeProject");
+    if (scopeProj) {
+      (s.projects || []).forEach(p => {
+        const pn = p.name || p;
+        const op = document.createElement("option");
+        op.value = pn; op.textContent = `📁 ${pn}`;
+        scopeProj.appendChild(op);
+      });
+    }
     (s.indexes || []).forEach(m => {
       const id = m.mod_id || m;
       const o = document.createElement("option");
@@ -2308,11 +2326,12 @@ async function saveRecipeToVault() {
     (STATE.unitId || existingCode || "custom_unit").split("__").pop()
   );
   if (customLabel === null) return;
+  const project_id = document.getElementById("scopeProject")?.value || "";
   try {
     const res = await fetch("/api/composer/recipes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recipe, recipe_code: existingCode, label: customLabel }),
+      body: JSON.stringify({ recipe, recipe_code: existingCode, project_id, label: customLabel }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -2333,10 +2352,18 @@ async function refreshSavedRecipeDropdown() {
   const sel = document.getElementById("savedRecipeSel");
   if (!sel) return;
   try {
-    const d = await api("/api/composer/recipes");
+    const pid = encodeURIComponent(document.getElementById("scopeProject")?.value || "");
+    const q = encodeURIComponent((document.getElementById("recipeSearchQ")?.value || "").trim());
+    const st = encodeURIComponent(document.getElementById("recipeStatusFilter")?.value || "");
+    const d = await api(`/api/composer/recipes?project_id=${pid}&q=${q}&status=${st}`);
     const list = d.recipes || [];
     sel.innerHTML = `<option value="">(📌 從已存配方代號載入，共 ${list.length} 筆...)</option>` +
-      list.map(r => `<option value="${r.recipe_code}">${r.recipe_code} — ${r.label}</option>`).join("");
+      list.map(r => {
+        const icon = r.status === "ready" ? "✅" : (r.status === "stub" ? "📝" : "⚠️");
+        const miss = (r.missing_fields && r.missing_fields.length) ? ` [缺:${r.missing_fields.join(",")}]` : "";
+        const ptag = r.project_id ? `[${r.project_id}] ` : "";
+        return `<option value="${r.recipe_code}">${icon} ${ptag}${r.recipe_code} — ${r.label}${miss}</option>`;
+      }).join("");
     if (STATE.activeRecipeCode) sel.value = STATE.activeRecipeCode;
   } catch (_) {}
 }

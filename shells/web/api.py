@@ -664,12 +664,16 @@ def create_app(config_path: str | None = None) -> FastAPI:
         }
 
     @app.get("/api/composer/recipes")
-    def api_list_composer_recipes() -> dict[str, Any]:
+    def api_list_composer_recipes(
+        project_id: str = Query(""),
+        q: str = Query(""),
+        status: str = Query(""),
+    ) -> dict[str, Any]:
         from m2tw_core.runtime_db import RuntimeDB
 
         cfg = _cfg()
         rdb = RuntimeDB(config=cfg)
-        items = rdb.list_paperdoll_recipes()
+        items = rdb.list_paperdoll_recipes(project_id=project_id or None, q=q or None, status=status or None)
         return {"ok": True, "count": len(items), "recipes": items}
 
     @app.post("/api/composer/recipes")
@@ -684,6 +688,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
         saved = rdb.save_paperdoll_recipe(
             recipe,
             recipe_code=str(payload.get("recipe_code") or ""),
+            project_id=str(payload.get("project_id") or ""),
             label=str(payload.get("label") or ""),
         )
         return {"ok": True, **saved}
@@ -726,7 +731,12 @@ def create_app(config_path: str | None = None) -> FastAPI:
             else:
                 # Allow defining a stub recipe_code first and sculpting it in 3D later
                 stub = {"schema": "m2ex-unit-recipe/v2", "unit_id": str(payload.get("unit_id") or recipe_code), "stub": True}
-                saved_stub = rdb.save_paperdoll_recipe(stub, recipe_code=recipe_code, label=str(payload.get("display_name") or recipe_code))
+                saved_stub = rdb.save_paperdoll_recipe(
+                    stub,
+                    recipe_code=recipe_code,
+                    project_id=project_name,
+                    label=str(payload.get("display_name") or recipe_code),
+                )
                 recipe_obj = saved_stub["recipe"]
                 recipe_sha = saved_stub["recipe_sha256"]
         elif isinstance(recipe_obj, dict):

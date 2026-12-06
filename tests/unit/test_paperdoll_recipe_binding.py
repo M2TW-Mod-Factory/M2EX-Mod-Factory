@@ -53,16 +53,45 @@ class TestPaperdollRecipeBinding(unittest.TestCase):
                     "/api/composer/recipes",
                     json={
                         "recipe_code": "rcp_imperial_halberd",
+                        "project_id": "my_mod",
                         "label": "Imperial Halberd",
                         "recipe": {"schema": "m2ex-unit-recipe/v2", "unit_id": "vanilla__billmen", "body_mesh_sha": "b" * 64},
                     },
                 )
                 self.assertEqual(r_post.status_code, 200)
                 self.assertEqual(r_post.json()["recipe_code"], "rcp_imperial_halberd")
+                self.assertEqual(r_post.json()["project_id"], "my_mod")
 
                 r_list = client.get("/api/composer/recipes")
                 self.assertEqual(r_list.status_code, 200)
                 self.assertEqual(r_list.json()["count"], 2)
+
+                r_proj = client.get("/api/composer/recipes", params={"project_id": "my_mod", "q": "halberd"})
+                self.assertEqual(r_proj.status_code, 200)
+                self.assertEqual(r_proj.json()["count"], 1)
+                self.assertEqual(r_proj.json()["recipes"][0]["status"], "incomplete")
+                self.assertIn("skin_texture", r_proj.json()["recipes"][0]["missing_fields"])
+
+                r_ready = client.post(
+                    "/api/composer/recipes",
+                    json={
+                        "recipe_code": "rcp_ready_unit",
+                        "project_id": "my_mod",
+                        "label": "Ready Unit",
+                        "recipe": {
+                            "schema": "m2ex-unit-recipe/v2",
+                            "unit_id": "vanilla__billmen",
+                            "body_mesh_sha": "b" * 64,
+                            "skin_texture_sha": "c" * 64,
+                            "infantry_track": {"enabled": True, "skeleton": "fs_swordsman"},
+                        },
+                    },
+                )
+                self.assertEqual(r_ready.status_code, 200)
+                self.assertEqual(r_ready.json()["status"], "ready")
+                self.assertEqual(r_ready.json()["missing_fields"], [])
+                self.assertEqual(client.get("/api/composer/recipes", params={"status": "ready"}).json()["count"], 1)
+                self.assertEqual(client.get("/api/composer/recipes", params={"status": "missing"}).json()["count"], 2)
 
                 r_bind = client.post(
                     "/api/projects/my_mod/bind-recipe",

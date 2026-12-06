@@ -160,6 +160,38 @@ def _campaign_block_history_dict(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+def compute_recipe_status(recipe: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate whether a paperdoll recipe has all required 3D/skin/track fields or has missing pieces."""
+    r = recipe or {}
+    missing: list[str] = []
+    if not str(r.get("body_mesh_sha") or "").strip():
+        missing.append("body_mesh")
+    if not str(r.get("skin_texture_sha") or "").strip():
+        missing.append("skin_texture")
+
+    inf = r.get("infantry_track") if isinstance(r.get("infantry_track"), dict) else {}
+    cav = r.get("cavalry_track") if isinstance(r.get("cavalry_track"), dict) else {}
+    inf_on = bool(inf.get("enabled"))
+    cav_on = bool(cav.get("enabled"))
+    has_skel = bool(
+        (inf_on and str(inf.get("skeleton") or "").strip())
+        or (cav_on and str(cav.get("skeleton") or "").strip())
+        or str(r.get("skeleton") or "").strip()
+    )
+    if not has_skel:
+        missing.append("skeleton")
+    if cav_on and not str(cav.get("mount_mesh_sha") or r.get("mount_mesh_sha") or "").strip():
+        missing.append("mount_mesh")
+
+    if r.get("stub") and not str(r.get("body_mesh_sha") or "").strip():
+        status = "stub"
+    elif not missing:
+        status = "ready"
+    else:
+        status = "incomplete"
+    return {"status": status, "is_ready": not missing, "missing_fields": missing}
+
+
 class RuntimeDB:
     """SQLite persistence layer for `runtime.db` (`users`, `sessions`, `jobs`)."""
 
@@ -263,6 +295,7 @@ class RuntimeDB:
 
                 CREATE TABLE IF NOT EXISTS paperdoll_recipes (
                     recipe_code TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL DEFAULT '',
                     label TEXT NOT NULL DEFAULT '',
                     recipe_sha256 TEXT NOT NULL DEFAULT '',
                     source_unit_id TEXT NOT NULL DEFAULT '',
@@ -274,6 +307,9 @@ class RuntimeDB:
                     ON paperdoll_recipes(updated_at DESC);
                 """
             )
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(paperdoll_recipes)").fetchall()}
+            if "project_id" not in cols:
+                conn.execute("ALTER TABLE paperdoll_recipes ADD COLUMN project_id TEXT NOT NULL DEFAULT ''")
 
     # ------------------------------------------------------------------
     # Users & Auth
@@ -775,9 +811,10 @@ class RuntimeDB:
         recipe: dict[str, Any],
         *,
         recipe_code: str = "",
+        project_id: str = "",
         label: str = "",
     ) -> dict[str, Any]:
-        """Store or update a paperdoll recipe with a stable `recipe_code` + SHA-256."""
+        """Store or update a paperdoll recipe with a stable `recipe_code`, optional `project_id`, and SHA-256."""
         import re
 
         canonical = json.dumps(recipe or {}, ensure_ascii=False, sort_keys=True)
@@ -793,32 +830,40 @@ class RuntimeDB:
 
         now = time.time()
         clean_label = str(label or "").strip() or src_uid.split("__")[-1] or raw_code
+        clean_proj = str(project_id or "").strip()
         with self._connect() as conn:
             existing = conn.execute(
-                "SELECT created_at FROM paperdoll_recipes WHERE recipe_code = ?",
+                "SELECT created_at, project_id FROM paperdoll_recipes WHERE recipe_code = ?",
                 (raw_code,),
             ).fetchone()
             created_at = float(existing["created_at"]) if existing else now
+            if not clean_proj and existing is not None:
+                clean_proj = str(existing["project_id"] or "")
             conn.execute(
                 """
                 INSERT INTO paperdoll_recipes (
-                    recipe_code, label, recipe_sha256, source_unit_id, recipe_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    recipe_code, project_id, label, recipe_sha256, source_unit_id, recipe_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(recipe_code) DO UPDATE SET
+                    project_id = excluded.project_id,
                     label = excluded.label,
                     recipe_sha256 = excluded.recipe_sha256,
                     source_unit_id = excluded.source_unit_id,
                     recipe_json = excluded.recipe_json,
                     updated_at = excluded.updated_at
                 """,
-                (raw_code, clean_label, r_sha, src_uid, canonical, created_at, now),
+                (raw_code, clean_proj, clean_label, r_sha, src_uid, canonical, created_at, now),
             )
+        parsed = json.loads(canonical)
+        st = compute_recipe_status(parsed)
         return {
             "recipe_code": raw_code,
+            "project_id": clean_proj,
             "label": clean_label,
             "recipe_sha256": r_sha,
             "source_unit_id": src_uid,
-            "recipe": json.loads(canonical),
+            "recipe": parsed,
+            **st,
             "created_at": created_at,
             "updated_at": now,
         }
@@ -831,31 +876,62 @@ class RuntimeDB:
             ).fetchone()
         if row is None:
             return None
+        parsed = json.loads(row["recipe_json"] or "{}")
+        st = compute_recipe_status(parsed)
         return {
             "recipe_code": row["recipe_code"],
+            "project_id": str(row["project_id"] or "") if "project_id" in row.keys() else "",
             "label": row["label"],
             "recipe_sha256": row["recipe_sha256"],
             "source_unit_id": row["source_unit_id"],
-            "recipe": json.loads(row["recipe_json"] or "{}"),
+            "recipe": parsed,
+            **st,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }
 
-    def list_paperdoll_recipes(self, *, limit: int = 200) -> list[dict[str, Any]]:
+    def list_paperdoll_recipes(
+        self,
+        *,
+        project_id: str | None = None,
+        q: str | None = None,
+        status: str | None = None,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if project_id:
+            clauses.append("project_id = ?")
+            params.append(str(project_id).strip())
+        if q:
+            pat = f"%{str(q).strip().lower()}%"
+            clauses.append("(lower(recipe_code) LIKE ? OR lower(label) LIKE ? OR lower(source_unit_id) LIKE ? OR lower(project_id) LIKE ?)")
+            params.extend([pat, pat, pat, pat])
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(max(1, int(limit)))
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM paperdoll_recipes ORDER BY updated_at DESC LIMIT ?",
-                (max(1, int(limit)),),
+                f"SELECT * FROM paperdoll_recipes {where_sql} ORDER BY updated_at DESC LIMIT ?",
+                params,
             ).fetchall()
+        st_filter = str(status or "").strip().lower()
         out: list[dict[str, Any]] = []
         for row in rows:
+            parsed = json.loads(row["recipe_json"] or "{}")
+            st = compute_recipe_status(parsed)
+            if st_filter == "missing" and st["is_ready"]:
+                continue
+            if st_filter in {"ready", "incomplete", "stub"} and st["status"] != st_filter:
+                continue
             out.append(
                 {
                     "recipe_code": row["recipe_code"],
+                    "project_id": str(row["project_id"] or "") if "project_id" in row.keys() else "",
                     "label": row["label"],
                     "recipe_sha256": row["recipe_sha256"],
                     "source_unit_id": row["source_unit_id"],
-                    "recipe": json.loads(row["recipe_json"] or "{}"),
+                    "recipe": parsed,
+                    **st,
                     "created_at": row["created_at"],
                     "updated_at": row["updated_at"],
                 }
