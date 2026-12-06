@@ -1,0 +1,37 @@
+// CUE contract for compiled M2EX Mod output bundles (prevents Boost/EDU/CFG runtime crashes).
+package m2ex
+
+#ModOutputCheck: {
+	schema_version: 1
+	engine:         "m2ex" | "medieval2"
+
+	edu: {
+		include_vanilla_base:       bool | *true
+		unit_count:                 int & >=1
+		if include_vanilla_base {
+			unit_count: >=400
+		}
+		has_dismount_skeleton_attr: false
+		siege_missing_engine:       0
+		has_dismount_units:         bool
+	}
+
+	modeldb: {
+		present: bool
+		if present {
+			header_line: =~"^22 serialization::archive 3 0 0 0 0 [0-9]+"
+		}
+	}
+
+	cfg: {
+		file_first: "1" | "true"
+		log_level:  "* warning" | "* error"
+		if edu.has_dismount_units && engine == "m2ex" {
+			target_exe: "M2EX.exe"
+		}
+	}
+
+	art_pack: {
+		tga_unit_cards: int & >=0
+	}
+}

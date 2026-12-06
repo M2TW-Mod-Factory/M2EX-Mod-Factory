@@ -70,8 +70,33 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     edu_txt = czf.read("data/export_descr_unit.txt").decode("utf-8")
                     self.assertIn("can_dismount", edu_txt)
                     self.assertIn("dismount_model=", edu_txt)
+                    self.assertNotIn("dismount_skeleton=", edu_txt)
                     self.assertTrue(any(n.startswith("art_pack/data/ui/units/") and n.endswith(".tga") for n in czf.namelist()))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/unit_info/") and n.endswith("_info.tga") for n in czf.namelist()))
+                    import json as _json
+                    import shutil as _sh
+                    cue_bin = _sh.which("cue")
+                    if cue_bin:
+                        cue_path = Path(__file__).resolve().parents[2] / "schema" / "engines" / "m2ex" / "mod_output_format.cue"
+                        unit_cnt = sum(1 for l in edu_txt.splitlines() if l.startswith("type "))
+                        doc_file = tmp_path / "cue_check.json"
+                        doc_file.write_text(_json.dumps({
+                            "schema_version": 1,
+                            "engine": "m2ex",
+                            "edu": {
+                                "include_vanilla_base": unit_cnt >= 400,
+                                "unit_count": unit_cnt,
+                                "has_dismount_skeleton_attr": "dismount_skeleton=" in edu_txt,
+                                "siege_missing_engine": 0,
+                                "has_dismount_units": "can_dismount" in edu_txt,
+                            },
+                            "modeldb": {"present": False},
+                            "cfg": {"file_first": "1", "log_level": "* warning", "target_exe": "M2EX.exe"},
+                            "art_pack": {"tga_unit_cards": sum(1 for n in czf.namelist() if n.endswith(".tga"))},
+                        }), encoding="utf-8")
+                        import subprocess
+                        proc = subprocess.run([cue_bin, "vet", str(cue_path), str(doc_file), "-d", "#ModOutputCheck"], capture_output=True, text=True)
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
             with patch.dict(os.environ, {"M2EX_APP_MODE": "single"}):
                 app_single = create_app()
                 with TestClient(app_single) as client_single:
