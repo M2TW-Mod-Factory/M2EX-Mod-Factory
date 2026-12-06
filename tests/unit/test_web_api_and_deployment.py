@@ -71,6 +71,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     self.assertIn("can_dismount", edu_txt)
                     self.assertIn("dismount_model=", edu_txt)
                     self.assertNotIn("dismount_skeleton=", edu_txt)
+                    self.assertLess(edu_txt.index("stat_cost"), edu_txt.index("dismount_stat_pri"))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/units/") and n.endswith(".tga") for n in czf.namelist()))
                     self.assertTrue(any(n.startswith("art_pack/data/ui/unit_info/") and n.endswith("_info.tga") for n in czf.namelist()))
                     import json as _json
