@@ -2225,6 +2225,33 @@ function closeManualModal() {
 // --- England Chaos Showcase & Custom Mix-and-Match Mod Builder ---
 let CHAOS_ROSTER = [];
 let CHAOS_CATALOG_POOL = [];
+let CHAOS_MESH_OPTIONS = [];
+const CHAOS_MOUNT_OPTIONS = [
+  "", "heavy horse", "mailed horse", "barded horse", "eastern armoured horse",
+  "camel", "elephant", "elephant_rocket", "elephant_cannon"
+];
+const CHAOS_WEAPON_OPTIONS = [
+  { id: "lance", label: "Lance (衝鋒長槍)", missile: "no", range: 0, ammo: 0, atk: 16, chg: 12 },
+  { id: "two_handed_sword", label: "Two-Handed Sword (雙手大劍)", missile: "no", range: 0, ammo: 0, atk: 18, chg: 8 },
+  { id: "halberd", label: "Halberd (長戟)", missile: "no", range: 0, ammo: 0, atk: 15, chg: 7 },
+  { id: "longbow", label: "Longbow (長弓)", missile: "arrow", range: 160, ammo: 30, atk: 12, chg: 2 },
+  { id: "crossbow", label: "Crossbow (弩)", missile: "bolt", range: 140, ammo: 28, atk: 14, chg: 2 },
+  { id: "arquebus", label: "Arquebus (火繩槍)", missile: "musket_shot", range: 110, ammo: 25, atk: 15, chg: 2 },
+  { id: "javelin", label: "Javelin (標槍)", missile: "javelin", range: 65, ammo: 8, atk: 13, chg: 4 },
+];
+
+function setChaosWeapon(idx, wid) {
+  const w = CHAOS_WEAPON_OPTIONS.find(x => x.id === wid) || CHAOS_WEAPON_OPTIONS[0];
+  const u = CHAOS_ROSTER[idx];
+  if (!u) return;
+  u.pri_weapon = w.id;
+  u.pri_missile = w.missile;
+  u.pri_range = w.range;
+  u.pri_ammo = w.ammo;
+  u.attack = w.atk;
+  u.charge = w.chg;
+  renderChaosRoster();
+}
 
 function renderChaosRoster() {
   const host = document.getElementById("chaosRosterList");
@@ -2233,18 +2260,45 @@ function renderChaosRoster() {
     host.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">清單目前為空，請點「載入英國亂鬥預設」或從上方加入兵種。</div>`;
     return;
   }
-  host.innerHTML = CHAOS_ROSTER.map((u, idx) => `
-    <div style="display:grid;grid-template-columns:1.8fr 0.9fr 64px 58px 58px 58px 70px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.7);font-size:12px;">
-      <div><strong>${esc(u.type)}</strong> <span style="color:var(--muted);font-size:11px;">(${esc(u.source_mod || 'custom')})</span></div>
-      <div style="color:var(--muted);">${esc(u.category)} / ${esc(u.class)}</div>
+  const meshChoices = CHAOS_MESH_OPTIONS.length
+    ? CHAOS_MESH_OPTIONS
+    : ["teutonic_knights", "jaguar_warriors", "sherwood_archers", "dismounted_feudal_knights", "peasant"].map(m => ({ model: m, label: m }));
+
+  host.innerHTML = CHAOS_ROSTER.map((u, idx) => {
+    const mOpts = meshChoices.some(m => m.model === u.soldier_model)
+      ? meshChoices
+      : [{ model: u.soldier_model, label: u.soldier_model }, ...meshChoices];
+    return `
+    <div style="display:grid;grid-template-columns:1.2fr 1.1fr 1.1fr 1fr 78px 54px 52px 52px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.72);font-size:12px;">
+      <div>
+        <input value="${esc(u.type)}" onchange="CHAOS_ROSTER[${idx}].type=this.value;CHAOS_ROSTER[${idx}].dictionary=this.value.replace(/[^A-Za-z0-9_]+/g,'_')" style="width:100%;padding:3px 6px;font-size:12px;font-weight:600;" />
+      </div>
+      <label style="font-size:10px;color:var(--muted);">Mesh 素體
+        <select onchange="CHAOS_ROSTER[${idx}].soldier_model=this.value;CHAOS_ROSTER[${idx}].dismount_model=this.value" style="width:100%;padding:2px 4px;font-size:11px;">
+          ${mOpts.map(m => `<option value="${esc(m.model)}" ${m.model === u.soldier_model ? "selected" : ""}>${esc(m.model)}</option>`).join("")}
+        </select>
+      </label>
+      <label style="font-size:10px;color:var(--muted);">主武裝
+        <select onchange="setChaosWeapon(${idx}, this.value)" style="width:100%;padding:2px 4px;font-size:11px;">
+          ${CHAOS_WEAPON_OPTIONS.map(w => `<option value="${w.id}" ${w.id === (u.pri_weapon || 'lance') ? "selected" : ""}>${esc(w.label)}</option>`).join("")}
+        </select>
+      </label>
+      <label style="font-size:10px;color:var(--muted);">坐騎 (Mount)
+        <select onchange="CHAOS_ROSTER[${idx}].mount=this.value;if(this.value){CHAOS_ROSTER[${idx}].can_dismount=true;}" style="width:100%;padding:2px 4px;font-size:11px;">
+          ${CHAOS_MOUNT_OPTIONS.map(m => `<option value="${m}" ${m === (u.mount || '') ? "selected" : ""}>${m || "徒步 (On Foot)"}</option>`).join("")}
+        </select>
+      </label>
+      <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;white-space:nowrap;" title="M2EX can_dismount + dismount_model">
+        <input type="checkbox" ${u.can_dismount ? "checked" : ""} onchange="CHAOS_ROSTER[${idx}].can_dismount=this.checked" />
+        M2EX下馬
+      </label>
       <label style="font-size:10px;color:var(--muted);">人數<input type="number" min="1" max="240" value="${u.soldier_count}" onchange="CHAOS_ROSTER[${idx}].soldier_count=Number(this.value)||40" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
       <label style="font-size:10px;color:var(--muted);">攻<input type="number" min="1" max="99" value="${u.attack}" onchange="CHAOS_ROSTER[${idx}].attack=Number(this.value)||12" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
-      <label style="font-size:10px;color:var(--muted);">衝<input type="number" min="0" max="99" value="${u.charge}" onchange="CHAOS_ROSTER[${idx}].charge=Number(this.value)||6" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
       <label style="font-size:10px;color:var(--muted);">防<input type="number" min="0" max="99" value="${u.defence}" onchange="CHAOS_ROSTER[${idx}].defence=Number(this.value)||14" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
-      <label style="font-size:10px;color:var(--muted);">造價<input type="number" min="10" max="50000" value="${u.cost}" onchange="CHAOS_ROSTER[${idx}].cost=Number(this.value)||650" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
       <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="CHAOS_ROSTER.splice(${idx},1);renderChaosRoster();">✕</button>
     </div>
-  `).join("");
+  `;
+  }).join("");
 }
 
 async function loadChaosCatalogPool() {
@@ -2266,9 +2320,12 @@ async function loadEnglandChaosPreset() {
     const d = await api("/api/showcase/england-chaos-preset");
     document.getElementById("chaosModName").value = d.mod_name || "england_chaos_demo";
     document.getElementById("chaosFaction").value = d.faction || "england";
+    if (Array.isArray(d.mesh_options) && d.mesh_options.length) {
+      CHAOS_MESH_OPTIONS = d.mesh_options;
+    }
     CHAOS_ROSTER = d.units || [];
     renderChaosRoster();
-    if (st) st.textContent = `✅ 已載入 ${CHAOS_ROSTER.length} 個跨 DLC 亂鬥兵種並掛載到 ${d.faction || 'england'}。`;
+    if (st) st.textContent = `✅ 已載入 ${CHAOS_ROSTER.length} 個「任意 Mesh + 武裝 + 坐騎 + M2EX 下馬」混搭兵種（掛載於 ${d.faction || 'england'}）。`;
   } catch (e) {
     if (st) st.textContent = "⚠️ " + e.message;
   }
@@ -2280,20 +2337,31 @@ function addSelectedChaosUnit() {
   const u = CHAOS_CATALOG_POOL[Number(sel.value) || 0];
   if (!u) return;
   const stats = u.stats || {};
+  const w = CHAOS_WEAPON_OPTIONS[Math.floor(Math.random() * CHAOS_WEAPON_OPTIONS.length)];
+  const mnt = CHAOS_MOUNT_OPTIONS[1 + Math.floor(Math.random() * (CHAOS_MOUNT_OPTIONS.length - 1))];
+  const smodel = u.soldier_model || "peasant";
   CHAOS_ROSTER.push({
     unit_id: u.id,
-    type: u.original_type || u.id,
-    dictionary: u.dictionary || u.original_type || u.id,
+    type: `Chaos ${u.original_type || u.id}`,
+    dictionary: `Chaos_${u.original_type || u.id}`,
     source_mod: u.source_mod || "catalog",
-    category: u.category || "infantry",
-    class: u.class || "heavy",
-    soldier_model: u.soldier_model || "peasant",
-    soldier_count: Number(stats.soldier_count || 40),
-    attack: Number(stats.attack || 12),
-    charge: Number(stats.charge || 6),
+    category: "cavalry",
+    class: w.missile !== "no" ? "missile" : "heavy",
+    soldier_model: smodel,
+    soldier_count: mnt.includes("elephant") ? 6 : 24,
+    pri_weapon: w.id,
+    pri_missile: w.missile,
+    pri_range: w.range,
+    pri_ammo: w.ammo,
+    sec_weapon: "sword",
+    sec_attack: 10,
+    attack: w.atk,
+    charge: w.chg,
     defence: Number(stats.defence || 14),
-    cost: Number(stats.cost || 650),
-    mount: u.mount || "",
+    cost: Number(stats.cost || 750),
+    mount: mnt,
+    can_dismount: true,
+    dismount_model: smodel,
   });
   renderChaosRoster();
 }
@@ -2305,27 +2373,40 @@ function randomizeChaosRoster() {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  CHAOS_ROSTER = pool.slice(0, 6).map((u) => {
+  CHAOS_ROSTER = pool.slice(0, 6).map((u, idx) => {
     const stats = u.stats || {};
+    const w = CHAOS_WEAPON_OPTIONS[Math.floor(Math.random() * CHAOS_WEAPON_OPTIONS.length)];
+    const mnt = CHAOS_MOUNT_OPTIONS[1 + Math.floor(Math.random() * (CHAOS_MOUNT_OPTIONS.length - 1))];
+    const meshPick = CHAOS_MESH_OPTIONS.length
+      ? CHAOS_MESH_OPTIONS[Math.floor(Math.random() * CHAOS_MESH_OPTIONS.length)].model
+      : (u.soldier_model || "peasant");
     return {
       unit_id: u.id,
-      type: u.original_type || u.id,
-      dictionary: u.dictionary || u.original_type || u.id,
+      type: `Test Unit ${idx + 1} (Random ${meshPick})`,
+      dictionary: `Test_Unit_${idx + 1}`,
       source_mod: u.source_mod || "random",
-      category: u.category || "infantry",
-      class: u.class || "heavy",
-      soldier_model: u.soldier_model || "peasant",
-      soldier_count: Number(stats.soldier_count || 40),
-      attack: Number(stats.attack || 13),
-      charge: Number(stats.charge || 7),
+      category: "cavalry",
+      class: w.missile !== "no" ? "missile" : "heavy",
+      soldier_model: meshPick,
+      soldier_count: mnt.includes("elephant") ? 6 : 24,
+      pri_weapon: w.id,
+      pri_missile: w.missile,
+      pri_range: w.range,
+      pri_ammo: w.ammo,
+      sec_weapon: "sword",
+      sec_attack: 10,
+      attack: w.atk,
+      charge: w.chg,
       defence: Number(stats.defence || 14),
-      cost: Number(stats.cost || 700),
-      mount: u.mount || "",
+      cost: Number(stats.cost || 750),
+      mount: mnt,
+      can_dismount: true,
+      dismount_model: meshPick,
     };
   });
   renderChaosRoster();
   const st = document.getElementById("chaosExportStatus");
-  if (st) st.textContent = `🎲 已隨機混搭 ${CHAOS_ROSTER.length} 個跨庫兵種！`;
+  if (st) st.textContent = `🎲 已隨機混搭 ${CHAOS_ROSTER.length} 組「任意 Mesh × 武裝 × 坐騎 × M2EX 下馬」！`;
 }
 
 async function exportChaosModZip() {

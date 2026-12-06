@@ -66,6 +66,11 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     self.assertIn("install_mod.bat", czf.namelist())
                     self.assertIn("recipe.json", czf.namelist())
                     self.assertIn("data/export_descr_unit.txt", czf.namelist())
+                    edu_txt = czf.read("data/export_descr_unit.txt").decode("utf-8")
+                    self.assertIn("can_dismount", edu_txt)
+                    self.assertIn("dismount_model=", edu_txt)
+                    self.assertTrue(any(n.startswith("art_pack/data/ui/units/") and n.endswith(".tga") for n in czf.namelist()))
+                    self.assertTrue(any(n.startswith("art_pack/data/ui/unit_info/") and n.endswith("_info.tga") for n in czf.namelist()))
 
     def test_voice_api_and_tts_command(self) -> None:
         cmd, stdin_txt = build_tts_command("edge-tts", text="Forward!", output_wav="out.wav")

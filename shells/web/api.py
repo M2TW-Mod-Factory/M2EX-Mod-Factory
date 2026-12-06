@@ -1729,82 +1729,112 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
     @app.get("/api/showcase/england-chaos-preset")
     def api_showcase_england_chaos_preset() -> dict[str, Any]:
-        """Return a chaotic cross-DLC/cross-era unit roster attached to England for Live Demo mixing."""
+        """Return a chaotic Any-Mesh + Any-Armament + Any-Mount + M2EX-Dismount preset for England."""
         cfg = _cfg()
         cat = _load_catalog(cfg)
         all_units = list((cat.get("units") or {}).items())
-        picked: list[dict[str, Any]] = []
-        seen_sources: set[str] = set()
-        seen_types: set[str] = set()
 
-        # Pass 1: pick one high-grade unit per distinct source_mod for cross-DLC chaos
-        for uid, u in all_units:
-            src = str(u.get("source_mod") or "")
+        # Collect real meshes from composer parts if available
+        mesh_options: list[dict[str, str]] = []
+        try:
+            from m2tw_studio.composer_service import list_composer_parts
+            bodies = (list_composer_parts(cfg, category="body", limit=60).get("items") or [])
+            for b in bodies:
+                lbl = str(b.get("name") or b.get("label") or b.get("id") or "").strip()
+                if lbl:
+                    mesh_options.append({
+                        "model": lbl.split("/")[-1].replace(".mesh", ""),
+                        "label": lbl,
+                        "source_mod": str(b.get("source_mod") or "composer"),
+                    })
+        except Exception:
+            pass
+
+        mounts_cycle = ["heavy horse", "barded horse", "eastern armoured horse", "camel", "elephant", "elephant_cannon"]
+        weapons_cycle = [
+            {"pri": "lance", "pri_atk": 16, "pri_chg": 12, "missile": "no", "range": 0, "ammo": 0, "sec": "sword", "sec_atk": 11},
+            {"pri": "arquebus", "pri_atk": 15, "pri_chg": 2, "missile": "musket_shot", "range": 110, "ammo": 25, "sec": "mace", "sec_atk": 9},
+            {"pri": "longbow", "pri_atk": 12, "pri_chg": 2, "missile": "arrow", "range": 160, "ammo": 30, "sec": "sword", "sec_atk": 10},
+            {"pri": "two_handed_sword", "pri_atk": 18, "pri_chg": 8, "missile": "no", "range": 0, "ammo": 0, "sec": "none", "sec_atk": 0},
+            {"pri": "halberd", "pri_atk": 15, "pri_chg": 7, "missile": "no", "range": 0, "ammo": 0, "sec": "sword", "sec_atk": 10},
+            {"pri": "crossbow", "pri_atk": 14, "pri_chg": 2, "missile": "bolt", "range": 140, "ammo": 28, "sec": "mace", "sec_atk": 9},
+        ]
+
+        picked: list[dict[str, Any]] = []
+        seen_types: set[str] = set()
+        for idx, (uid, u) in enumerate(all_units):
             utype = str(u.get("original_type") or uid)
-            if not src or src in seen_sources or utype in seen_types:
+            if utype in seen_types:
                 continue
-            if u.get("mesh_grade") not in ("S", "A", "B"):
-                continue
-            seen_sources.add(src)
             seen_types.add(utype)
             stats = dict(u.get("stats") or {})
+            w = weapons_cycle[idx % len(weapons_cycle)]
+            mnt = mounts_cycle[idx % len(mounts_cycle)]
+            smodel = str(u.get("soldier_model") or (mesh_options[idx % len(mesh_options)]["model"] if mesh_options else "peasant"))
             picked.append({
                 "unit_id": uid,
-                "type": utype,
-                "dictionary": str(u.get("dictionary") or utype),
-                "source_mod": src,
-                "category": str(u.get("category") or "infantry"),
-                "class": str(u.get("class") or "heavy"),
-                "soldier_model": str(u.get("soldier_model") or "peasant"),
-                "soldier_count": int(stats.get("soldier_count") or 40),
-                "attack": int(stats.get("attack") or 12),
-                "charge": int(stats.get("charge") or 6),
+                "type": f"Test Unit {len(picked) + 1} - {utype}",
+                "dictionary": f"Test_Unit_{len(picked) + 1}",
+                "source_mod": str(u.get("source_mod") or "vanilla"),
+                "category": "cavalry" if mnt else "infantry",
+                "class": "missile" if w["missile"] != "no" else "heavy",
+                "soldier_model": smodel,
+                "soldier_count": 24 if "elephant" not in mnt else 6,
+                "pri_weapon": w["pri"],
+                "pri_missile": w["missile"],
+                "pri_range": w["range"],
+                "pri_ammo": w["ammo"],
+                "sec_weapon": w["sec"],
+                "sec_attack": w["sec_atk"],
+                "attack": w["pri_atk"],
+                "charge": w["pri_chg"],
                 "defence": int(stats.get("defence") or 14),
-                "cost": int(stats.get("cost") or 650),
-                "mount": str(u.get("mount") or ""),
+                "cost": int(stats.get("cost") or 750),
+                "mount": mnt,
+                "can_dismount": True,
+                "dismount_model": smodel,
                 "ownership": ["england"],
             })
-            if len(picked) >= 8:
+            if len(picked) >= 6:
                 break
 
-        # Pass 2: top up from catalog if fewer than 6
-        if len(picked) < 6:
-            for uid, u in all_units:
-                utype = str(u.get("original_type") or uid)
-                if utype in seen_types:
-                    continue
-                seen_types.add(utype)
-                stats = dict(u.get("stats") or {})
+        if not picked:
+            for idx in range(4):
+                w = weapons_cycle[idx]
+                mnt = mounts_cycle[idx]
+                smodel = ["teutonic_knights", "jaguar_warriors", "sherwood_archers", "dismounted_feudal_knights"][idx]
                 picked.append({
-                    "unit_id": uid,
-                    "type": utype,
-                    "dictionary": str(u.get("dictionary") or utype),
-                    "source_mod": str(u.get("source_mod") or "vanilla"),
-                    "category": str(u.get("category") or "infantry"),
-                    "class": str(u.get("class") or "heavy"),
-                    "soldier_model": str(u.get("soldier_model") or "peasant"),
-                    "soldier_count": int(stats.get("soldier_count") or 40),
-                    "attack": int(stats.get("attack") or 11),
-                    "charge": int(stats.get("charge") or 5),
-                    "defence": int(stats.get("defence") or 12),
-                    "cost": int(stats.get("cost") or 550),
-                    "mount": str(u.get("mount") or ""),
+                    "unit_id": f"chaos_{smodel}",
+                    "type": f"Test Unit {idx + 1} - {smodel.replace('_', ' ').title()}",
+                    "dictionary": f"Test_Unit_{idx + 1}",
+                    "source_mod": "showcase_preset",
+                    "category": "cavalry",
+                    "class": "missile" if w["missile"] != "no" else "heavy",
+                    "soldier_model": smodel,
+                    "soldier_count": 32,
+                    "pri_weapon": w["pri"],
+                    "pri_missile": w["missile"],
+                    "pri_range": w["range"],
+                    "pri_ammo": w["ammo"],
+                    "sec_weapon": w["sec"],
+                    "sec_attack": w["sec_atk"],
+                    "attack": w["pri_atk"],
+                    "charge": w["pri_chg"],
+                    "defence": 16,
+                    "cost": 850,
+                    "mount": mnt,
+                    "can_dismount": True,
+                    "dismount_model": smodel,
                     "ownership": ["england"],
                 })
-                if len(picked) >= 6:
-                    break
-
-        if not picked:
-            picked = [
-                {"unit_id": "chaos_teutonic_knights", "type": "Chaos Teutonic Knights", "dictionary": "Chaos_Teutonic_Knights", "source_mod": "kingdoms_teutonic", "category": "cavalry", "class": "heavy", "soldier_model": "teutonic_knights", "soldier_count": 32, "attack": 16, "charge": 12, "defence": 20, "cost": 1100, "mount": "heavy_horse", "ownership": ["england"]},
-                {"unit_id": "chaos_jaguar_warriors", "type": "Chaos Jaguar Warriors", "dictionary": "Chaos_Jaguar_Warriors", "source_mod": "kingdoms_americas", "category": "infantry", "class": "heavy", "soldier_model": "jaguar_warriors", "soldier_count": 60, "attack": 15, "charge": 8, "defence": 12, "cost": 720, "mount": "", "ownership": ["england"]},
-                {"unit_id": "chaos_sherwood_archers", "type": "Chaos Sherwood Archers", "dictionary": "Chaos_Sherwood_Archers", "source_mod": "medieval2", "category": "infantry", "class": "missile", "soldier_model": "sherwood_archers", "soldier_count": 48, "attack": 14, "charge": 3, "defence": 10, "cost": 680, "mount": "", "ownership": ["england"]},
-            ]
 
         return {
             "mod_name": "england_chaos_demo",
             "faction": "england",
             "units": picked,
+            "mesh_options": mesh_options[:60],
+            "mount_options": ["", "heavy horse", "mailed horse", "barded horse", "eastern armoured horse", "camel", "elephant", "elephant_rocket", "elephant_cannon"],
+            "weapon_options": weapons_cycle,
         }
 
     @app.post("/api/showcase/export-mod-zip")
@@ -1839,23 +1869,51 @@ def create_app(config_path: str | None = None) -> FastAPI:
             chg = max(0, min(99, int(u.get("charge") or 6)))
             dfn = max(0, min(99, int(u.get("defence") or 14)))
             cost = max(10, min(50000, int(u.get("cost") or 650)))
-            edu_units.append({
+            mnt = str(u.get("mount") or "").strip()
+            smodel = str(u.get("soldier_model") or "peasant").strip()
+            pri_missile = str(u.get("pri_missile") or "no").strip() or "no"
+            pri_range = int(u.get("pri_range") or (140 if pri_missile != "no" else 0))
+            pri_ammo = int(u.get("pri_ammo") or (25 if pri_missile != "no" else 0))
+            sec_weapon = str(u.get("sec_weapon") or "sword").strip()
+            sec_atk = int(u.get("sec_attack") or (10 if sec_weapon not in ("", "none", "no") else 0))
+            can_dismount = bool(u.get("can_dismount", bool(mnt))) and bool(mnt)
+            dismount_model = str(u.get("dismount_model") or smodel).strip()
+            cat_val = "cavalry" if mnt else str(u.get("category") or "infantry")
+            cls_val = "missile" if pri_missile != "no" else str(u.get("class") or "heavy")
+
+            unit_doc: dict[str, Any] = {
                 "type": utype,
                 "dictionary": udict,
-                "category": str(u.get("category") or "infantry"),
-                "class": str(u.get("class") or "heavy"),
-                "soldier_model": str(u.get("soldier_model") or "peasant"),
+                "category": cat_val,
+                "class": cls_val,
+                "soldier_model": smodel,
                 "ownership": [faction],
-                "mount": str(u.get("mount") or "") or None,
+                "mount": mnt or None,
                 "stats": {
                     "soldier_count": sc,
-                    "attack": atk,
-                    "charge": chg,
-                    "defence": dfn,
+                    "pri_atk": atk,
+                    "pri_chg": chg,
+                    "pri_missile": pri_missile,
+                    "pri_range": pri_range,
+                    "pri_ammo": pri_ammo,
+                    "pri_weapon_type": "missile" if pri_missile != "no" else "melee",
+                    "pri_tech_type": "missile_gunpowder" if "musket" in pri_missile else ("missile_mechanical" if pri_missile != "no" else "melee_simple"),
+                    "sec_atk": sec_atk,
+                    "sec_chg": max(0, sec_atk // 3),
+                    "sec_weapon_type": "melee" if sec_atk > 0 else "no",
+                    "armour": max(0, dfn // 2),
+                    "defence_skill": max(0, dfn - dfn // 2),
+                    "shield": 3 if sec_weapon in ("sword", "mace") else 0,
                     "cost": cost,
                     "upkeep": max(10, cost // 4),
                 },
-            })
+            }
+            if can_dismount:
+                unit_doc["can_dismount"] = True
+                unit_doc["dismount_model"] = dismount_model
+                unit_doc["dismount_skeleton"] = str(u.get("dismount_skeleton") or "MTW2_Swordsman")
+                unit_doc["dismount_stat_pri"] = f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"
+            edu_units.append(unit_doc)
 
         mod_spec = {
             "schema_version": "m2ex.mod_spec.v1",
@@ -1870,10 +1928,42 @@ def create_app(config_path: str | None = None) -> FastAPI:
             tmp_cfg = FactoryConfig.default(dev_root=tmp_path / "_cfg")
             tmp_cfg.ensure_dirs()
             compile_mod_from_spec_json(tmp_cfg, mod_spec, tmp_path, check_lint=False)
+
+            # Generate procedural RGBA TGA unit card + unit_info card per custom unit
+            art_files: dict[str, bytes] = {}
+            try:
+                import hashlib
+                from PIL import Image, ImageDraw
+
+                for udoc in edu_units:
+                    udict = str(udoc["dictionary"])
+                    seed = hashlib.sha256(
+                        f"{faction}:{udict}:{udoc.get('soldier_model')}:{udoc.get('mount')}".encode("utf-8")
+                    ).digest()
+                    bg = (40 + seed[0] % 120, 30 + seed[1] % 90, 35 + seed[2] % 110, 255)
+                    accent = (180 + seed[3] % 70, 120 + seed[4] % 110, 40 + seed[5] % 100, 255)
+                    for rel, sz in (
+                        (f"data/ui/units/{faction}/#{udict}.tga", (48, 64)),
+                        (f"data/ui/unit_info/{faction}/{udict}_info.tga", (160, 210)),
+                    ):
+                        im = Image.new("RGBA", sz, bg)
+                        dr = ImageDraw.Draw(im)
+                        w_px, h_px = sz
+                        dr.rectangle([2, 2, w_px - 3, h_px - 3], outline=accent, width=max(2, w_px // 24))
+                        dr.polygon([(w_px // 2, h_px // 5), (w_px * 3 // 4, h_px // 2), (w_px // 2, h_px * 4 // 5), (w_px // 4, h_px // 2)], fill=accent)
+                        if udoc.get("mount"):
+                            dr.rectangle([4, h_px - max(8, h_px // 8), w_px - 5, h_px - 4], fill=(220, 180, 70, 255))
+                        tga_buf = io.BytesIO()
+                        im.save(tga_buf, format="TGA")
+                        art_files[rel] = tga_buf.getvalue()
+            except Exception:
+                pass
+
             export_recipe_bundle(
                 None,
                 mod_spec,
                 tmp_path,
+                art_files=art_files,
                 include_runner=True,
                 include_installer=True,
             )
