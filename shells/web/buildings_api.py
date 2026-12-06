@@ -26,6 +26,7 @@ from m2tw_studio.building_service import (
     validate_building_json,
 )
 from m2tw_studio.city_assembler import assemble_settlement_city, list_settlement_worlds
+from m2tw_studio.city_scene import get_city_scene
 from m2tw_studio.composer_service import (
     render_texture_preview_png as _render_texture_preview_png,
     render_tga_to_png as _render_tga_to_png,
@@ -154,6 +155,27 @@ def api_assemble_settlement_city(
 ) -> dict[str, Any]:
     try:
         return assemble_settlement_city(_get_cfg(request), world_sha, culture=culture, include_geometry=True)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/city-scene")
+def api_city_scene(
+    request: Request,
+    world_sha: str = Query(""),
+    world_path: str = Query(""),
+    culture: str = Query(""),
+    buildings: str = Query(""),
+) -> dict[str, Any]:
+    b_list = [b.strip() for b in buildings.split(",") if b.strip()] if buildings.strip() else None
+    try:
+        return get_city_scene(
+            _get_cfg(request),
+            world_sha=world_sha,
+            world_path=world_path,
+            culture=culture,
+            buildings=b_list,
+        )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

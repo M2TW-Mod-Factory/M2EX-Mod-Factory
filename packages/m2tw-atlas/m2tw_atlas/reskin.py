@@ -444,8 +444,11 @@ def stamp_emblem_on_texture_bytes(
     height: int = 0,
     opacity: float = 0.95,
     blend_shading: bool = True,
+    rotate_deg: float = 0.0,
+    flip_x: bool = False,
+    flip_y: bool = False,
 ) -> dict[str, Any]:
-    """Composite a faction emblem/crest onto a `.texture`/image with optional shading blend."""
+    """Composite a faction emblem/crest onto a `.texture`/image with optional flip, rotation & shading blend."""
     import io
 
     Image = _require_pil()[0]
@@ -454,6 +457,15 @@ def stamp_emblem_on_texture_bytes(
     bw, bh = base_rgba.size
 
     emb = Image.open(io.BytesIO(emblem_bytes)).convert("RGBA")
+    if flip_x:
+        emb = emb.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if flip_y:
+        emb = emb.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    rot = float(rotate_deg or 0.0)
+    if rot % 360.0 != 0.0:
+        # Negate angle so positive rotate_deg matches clockwise CSS/Canvas rotation.
+        emb = emb.rotate(-rot, resample=Image.Resampling.BICUBIC, expand=True)
+
     tw = int(width) if int(width) > 0 else max(16, bw // 4)
     th = int(height) if int(height) > 0 else max(16, int(round(emb.height * (tw / max(1, emb.width)))))
     emb = emb.resize((tw, th), Image.Resampling.LANCZOS)

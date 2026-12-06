@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-06T06:24:39.298028+00:00",
+  "timestamp": "2026-12-06T07:22:58.097172+00:00",
   "os": "Linux 7.3.5-arch1-1 (x86_64)",
   "python": "3.14.10",
-  "total": 37,
-  "passed": 37,
+  "total": 55,
+  "passed": 55,
   "skipped": 0,
   "failed": 0,
   "errors": 0,
-  "elapsed_sec": 1.909,
+  "elapsed_sec": 1.954,
   "ok": true,
   "cases": [
     {
@@ -41,6 +41,46 @@
       "detail": ""
     },
     {
+      "test": "tests.unit.test_city_scene_viewport.TestCitySceneViewport.test_api_city_scene_endpoint_and_db_sha_resolution",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_city_scene_viewport.TestCitySceneViewport.test_build_city_scene_from_world_pkg_and_building_battle",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_city_scene_viewport.TestCitySceneViewport.test_buildings_html_wired_for_city_scene_viewport",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_city_scene_viewport.TestCitySceneViewport.test_graceful_fallback_when_optional_files_absent",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_cook_pipeline.TestCookPipeline.test_index_html_has_cook_modal_and_button",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_cook_pipeline.TestCookPipeline.test_missing_unit_cards_and_texts_detection",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_cook_pipeline.TestCookPipeline.test_one_click_cook_and_router_endpoints",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_cook_pipeline.TestCookPipeline.test_semantic_diff_aggregates_units_ui_art_and_asset_domains",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
       "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_case_insensitive_path_and_unit_card_isolation",
       "status": "PASS",
       "detail": ""
@@ -52,6 +92,31 @@
     },
     {
       "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_utf16le_crlf_and_runtime_db_mesh_tags",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_emblem_transform.TestEmblemTransform.test_api_texture_stamp_emblem_accepts_transform_params",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_emblem_transform.TestEmblemTransform.test_flip_then_rotate_order",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_emblem_transform.TestEmblemTransform.test_flip_x_and_flip_y",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_emblem_transform.TestEmblemTransform.test_rotate_90_clockwise_and_expand",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_emblem_transform.TestEmblemTransform.test_texture_painter_html_has_transform_controls",
       "status": "PASS",
       "detail": ""
     },
@@ -127,6 +192,31 @@
     },
     {
       "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_stub_first_recipe_and_building_categories",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_remaining_parsers.TestRemainingParsers.test_campaign_ai_db_xml_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_remaining_parsers.TestRemainingParsers.test_engines_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_remaining_parsers.TestRemainingParsers.test_formations_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_remaining_parsers.TestRemainingParsers.test_historic_events_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_remaining_parsers.TestRemainingParsers.test_projectile_parse_json_and_roundtrip",
       "status": "PASS",
       "detail": ""
     },

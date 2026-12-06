@@ -249,6 +249,7 @@ const STATE = {
   offset: 0, limit: 30, total: 0,
   currentBuilding: null, currentLevel: null,
   currentCasSha: "",
+  meshCache: {},
 };
 
 function switchTab(name, btn) {
@@ -484,72 +485,126 @@ async function loadCityList() {
   if (curVal) sel.value = curVal;
 }
 
-async function loadCityAssembly() {
+async function _getOrLoadCasMeshEntry(sha) {
+  if (!sha) return null;
+  if (STATE.meshCache[sha]) return STATE.meshCache[sha];
+  const res = await fetch(`/api/buildings/cas/${encodeURIComponent(sha)}/mesh3d`);
+  const data = await res.json();
+  if (!res.ok || !data.valid) return null;
+  const allIndices = [];
+  Object.values(data.groups || {}).forEach(arr => arr.forEach(g => allIndices.push(...g.indices)));
+  if (!allIndices.length) return null;
+  const gl = C3D.gl;
+  const posBuf = gl.createBuffer();
+  const normBuf = gl.createBuffer();
+  const uvBuf = gl.createBuffer();
+  const idxBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.positions || []), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, normBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.normals || []), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, uvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data.uvs || []), gl.STATIC_DRAW);
+  const idxArr = new Uint16Array(allIndices);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idxArr, gl.STATIC_DRAW);
+
+  const entry = {
+    sha256: sha,
+    posBuf, normBuf, uvBuf, idxBuf,
+    idxCount: idxArr.length,
+    vertexCount: data.vertex_count || 0,
+    triCount: data.tri_count || 0,
+    bounds: data.bounds || { min: [-1, 0, -1], max: [1, 2, 1], center: [0, 1, 0], radius: 1.5 },
+    textures: data.textures || [],
+    tex: gl.createTexture(),
+    hasTex: 0,
+  };
+  _loadEntryTexture(entry);
+  STATE.meshCache[sha] = entry;
+  return entry;
+}
+
+function _loadEntryTexture(entry) {
+  if (!C3D.gl || !entry || !entry.textures || !entry.textures.length) return;
+  const first = entry.textures.find(t => t.url);
+  if (!first) return;
+  const img = new Image(); img.crossOrigin = "anonymous";
+  img.onload = () => {
+    const gl = C3D.gl; gl.bindTexture(gl.TEXTURE_2D, entry.tex);
+    const isPot = (img.width & (img.width - 1)) === 0 && (img.height & (img.height - 1)) === 0;
+    const wrap = isPot ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!C3D.flipY);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    entry.hasTex = 1.0;
+  };
+  img.src = first.url;
+}
+
+async function loadCityScene() {
   initCasGL();
   const worldSha = document.getElementById("cityWorldSel")?.value || "";
   if (!worldSha) return;
   const cul = document.getElementById("cityCultureFilter")?.value || "";
-  document.getElementById("casStats").textContent = "拼裝城市中...";
-  const res = await fetch(`/api/buildings/cities/assemble?world_sha=${encodeURIComponent(worldSha)}&culture=${encodeURIComponent(cul)}`);
+  document.getElementById("casStats").textContent = "載入城市 3D 場景中...";
+  const res = await fetch(`/api/buildings/city-scene?world_sha=${encodeURIComponent(worldSha)}&culture=${encodeURIComponent(cul)}`);
   const data = await res.json();
   if (!res.ok) {
-    document.getElementById("casStats").textContent = "拼裝失敗: " + (data.detail || res.status);
+    document.getElementById("casStats").textContent = "場景載入失敗: " + (data.detail || res.status);
     return;
   }
-  const posAll = [], normAll = [], uvAll = [], idxAll = [];
-  let vBase = 0;
+
+  const sceneList = data.scene || [];
+  const uniqueShas = Array.from(new Set(sceneList.map(it => it.sha256).filter(Boolean)));
+  await Promise.all(uniqueShas.map(sha => _getOrLoadCasMeshEntry(sha)));
+
+  C3D.geom = null;
+  C3D.sceneItems = [];
   let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+  let totalVerts = 0, totalTris = 0;
   const summaryLines = [];
-  for (const pl of (data.placements || [])) {
-    const px = (pl.position && pl.position[0]) || 0;
-    const py = (pl.position && pl.position[1]) || 0;
-    const pz = (pl.position && pl.position[2]) || 0;
-    const ry = ((pl.rotation && pl.rotation[1]) || 0) * Math.PI / 180.0;
-    const cy = Math.cos(ry), sy = Math.sin(ry);
-    const g = pl.geometry;
-    summaryLines.push(`• [${pl.slot_category || "slot"}] ${pl.building_key} @ (${px.toFixed(1)}, ${py.toFixed(1)}, ${pz.toFixed(1)}) -> ${(pl.cas_path || "無 .cas").split("/").pop()}`);
-    if (!g || !g.positions || !g.positions.length) continue;
-    const nVerts = g.positions.length / 3;
-    for (let i = 0; i < nVerts; i++) {
-      const vx = g.positions[i*3], vy = g.positions[i*3+1], vz = g.positions[i*3+2];
-      const wx = vx * cy + vz * sy + px;
-      const wy = vy + py;
-      const wz = -vx * sy + vz * cy + pz;
-      posAll.push(wx, wy, wz);
-      minX = Math.min(minX, wx); minY = Math.min(minY, wy); minZ = Math.min(minZ, wz);
-      maxX = Math.max(maxX, wx); maxY = Math.max(maxY, wy); maxZ = Math.max(maxZ, wz);
-      const nx = g.normals[i*3] || 0, ny = g.normals[i*3+1] || 1, nz = g.normals[i*3+2] || 0;
-      normAll.push(nx * cy + nz * sy, ny, -nx * sy + nz * cy);
-      uvAll.push((g.uvs && g.uvs[i*2]) || 0, (g.uvs && g.uvs[i*2+1]) || 0);
-    }
-    Object.values(g.groups || {}).forEach(arr => arr.forEach(sub => {
-      for (const idx of (sub.indices || [])) {
-        if (vBase + idx < 65535) idxAll.push(vBase + idx);
-      }
-    }));
-    vBase += nVerts;
+
+  for (const item of sceneList) {
+    const pos = item.pos || [0, 0, 0];
+    const rotY = Number(item.rot_y || 0);
+    const scale = Number(item.scale || 1.0);
+    const shortCas = (item.cas_rel_path || "無 .cas").split("/").pop();
+    summaryLines.push(`• [${item.role || "block"}] ${item.building_key || shortCas} @ (${pos[0].toFixed(1)}, ${pos[1].toFixed(1)}, ${pos[2].toFixed(1)}) rotY=${rotY.toFixed(2)} -> ${shortCas}`);
+    const mesh = item.sha256 ? STATE.meshCache[item.sha256] : null;
+    if (!mesh) continue;
+    C3D.sceneItems.push({
+      pos, rot_y: rotY, scale, role: item.role || "block", cas_rel_path: item.cas_rel_path || "", mesh,
+    });
+    totalVerts += mesh.vertexCount;
+    totalTris += mesh.triCount;
+    const b = mesh.bounds || { center: [0, 0, 0], radius: 5 };
+    const r = (b.radius || 5) * scale;
+    const bc = b.center || [0, 0, 0];
+    const cx = pos[0] + bc[0] * scale, cy = pos[1] + bc[1] * scale, cz = pos[2] + bc[2] * scale;
+    minX = Math.min(minX, cx - r); minY = Math.min(minY, cy - r); minZ = Math.min(minZ, cz - r);
+    maxX = Math.max(maxX, cx + r); maxY = Math.max(maxY, cy + r); maxZ = Math.max(maxZ, cz + r);
   }
-  const cx = posAll.length ? (minX + maxX) * 0.5 : 0;
-  const cy = posAll.length ? (minY + maxY) * 0.5 : 0;
-  const cz = posAll.length ? (minZ + maxZ) * 0.5 : 0;
-  const rad = posAll.length ? Math.max(1.0, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5) : 1.0;
-  C3D.geom = {
-    positions: new Float32Array(posAll),
-    normals: new Float32Array(normAll),
-    uvs: new Float32Array(uvAll),
-    indices: new Uint16Array(idxAll),
-    bounds: { center: [cx, cy, cz], radius: rad },
-  };
-  C3D.hasTex = 0;
-  const gl = C3D.gl;
-  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.posBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.positions, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.normBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.normals, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ARRAY_BUFFER, C3D.uvBuf); gl.bufferData(gl.ARRAY_BUFFER, C3D.geom.uvs, gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, C3D.idxBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, C3D.geom.indices, gl.STATIC_DRAW);
-  document.getElementById("casStats").textContent = `全城市拼裝 | 槽位 ${data.slot_count} | 擺放 ${data.placement_count} | ${vBase} 頂點`;
+
+  for (const w of (data.warnings || [])) {
+    summaryLines.push(`⚠ ${w}`);
+  }
+
+  if (C3D.sceneItems.length) {
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+    const rad = Math.max(1.0, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5);
+    C3D.sceneBounds = { center: [cx, cy, cz], radius: rad };
+  } else {
+    C3D.sceneBounds = { center: [0, 0, 0], radius: 1.0 };
+  }
+
+  document.getElementById("casStats").textContent = `全城市 3D 場景 | ${C3D.sceneItems.length}/${sceneList.length} 棟 | ${totalVerts} 頂點 / ${totalTris} 面`;
   document.getElementById("casOverlay").textContent = `${data.settlement?.name || "City"} (${data.settlement?.culture || ""}) — 拖曳旋轉 / 滾輪縮放`;
-  document.getElementById("casNodesInfo").textContent = summaryLines.join("\n") || "(無可拼裝建築槽位)";
+  document.getElementById("casNodesInfo").textContent = summaryLines.join("\n") || "(無可拼裝建築積木)";
   checkCityAssembly();
+}
+
+async function loadCityAssembly() {
+  return loadCityScene();
 }
 
 async function checkCityAssembly() {
@@ -613,6 +668,7 @@ const C3D = {
   tex: null, hasTex: 0, flipY: true, autoSpin: true, renderMode: 0,
   rotX: 0.35, rotY: 0.6, zoom: 1.4, dragging: false, lastX: 0, lastY: 0,
   geom: null, textures: [],
+  sceneItems: [], sceneBounds: { center: [0, 0, 0], radius: 1.0 },
 };
 
 function initCasGL() {
@@ -658,7 +714,12 @@ function m4T(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);}
 function m4S(s){return new Float32Array([s,0,0,0,0,s,0,0,0,0,s,0,0,0,0,1]);}
 
 function reloadCasTextures() {
-  if (!C3D.gl || !C3D.textures.length) { C3D.hasTex = 0; return; }
+  if (!C3D.gl) return;
+  if (C3D.sceneItems && C3D.sceneItems.length) {
+    Object.values(STATE.meshCache || {}).forEach(entry => _loadEntryTexture(entry));
+    return;
+  }
+  if (!C3D.textures.length) { C3D.hasTex = 0; return; }
   const first = C3D.textures.find(t => t.url);
   if (!first) { C3D.hasTex = 0; return; }
   const img = new Image(); img.crossOrigin = "anonymous";
@@ -690,6 +751,7 @@ async function loadCasMesh(sha) {
   }
   const allIndices = [];
   Object.values(data.groups || {}).forEach(arr => arr.forEach(g => allIndices.push(...g.indices)));
+  C3D.sceneItems = [];
   C3D.geom = {
     positions: new Float32Array(data.positions || []),
     normals: new Float32Array(data.normals || []),
@@ -755,30 +817,66 @@ function casRenderLoop() {
   gl.clearColor(0.05, 0.06, 0.09, 1.0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
-  if (!C3D.geom || !C3D.geom.indices.length) return;
+
+  const hasScene = C3D.sceneItems && C3D.sceneItems.length > 0;
+  const hasSingle = C3D.geom && C3D.geom.indices.length > 0;
+  if (!hasScene && !hasSingle) return;
 
   gl.useProgram(C3D.prog);
+  const view = m4T(0, 0, -3.2 * C3D.zoom);
+  const proj = m4Persp(0.75, gl.canvas.width / gl.canvas.height, 0.05, 200.0);
+  const uModelLoc = gl.getUniformLocation(C3D.prog, "uModel");
+  const uMvpLoc = gl.getUniformLocation(C3D.prog, "uMVP");
+  const uHasTexLoc = gl.getUniformLocation(C3D.prog, "uHasTex");
+  const uRenderModeLoc = gl.getUniformLocation(C3D.prog, "uRenderMode");
+  const uTexLoc = gl.getUniformLocation(C3D.prog, "uTex");
+  const aPos = gl.getAttribLocation(C3D.prog, "aPos");
+  const aNorm = gl.getAttribLocation(C3D.prog, "aNorm");
+  const aUv = gl.getAttribLocation(C3D.prog, "aUv");
+  gl.uniform1f(uRenderModeLoc, C3D.renderMode);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(uTexLoc, 0);
+
+  if (hasScene) {
+    const b = C3D.sceneBounds || { center: [0, 0, 0], radius: 1.0 };
+    const s = 1.6 / Math.max(0.25, b.radius || 1.0);
+    const c = b.center || [0, 0, 0];
+    let globalM = m4Mul(m4S(s), m4T(-c[0], -c[1], -c[2]));
+    globalM = m4Mul(m4RY(C3D.rotY), globalM);
+    globalM = m4Mul(m4RX(C3D.rotX), globalM);
+
+    for (const item of C3D.sceneItems) {
+      const m = item.mesh;
+      if (!m || !m.idxCount) continue;
+      const p = item.pos || [0, 0, 0];
+      const localM = m4Mul(m4T(p[0], p[1], p[2]), m4Mul(m4RY(item.rot_y || 0), m4S(item.scale || 1.0)));
+      const model = m4Mul(globalM, localM);
+      const mvp = m4Mul(proj, m4Mul(view, model));
+      gl.uniformMatrix4fv(uModelLoc, false, model);
+      gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+      gl.uniform1f(uHasTexLoc, m.hasTex ? 1.0 : 0.0);
+      gl.bindTexture(gl.TEXTURE_2D, m.tex);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.posBuf); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.normBuf); gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.uvBuf); gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idxBuf);
+      gl.drawElements(gl.TRIANGLES, m.idxCount, gl.UNSIGNED_SHORT, 0);
+    }
+    return;
+  }
+
   const b = C3D.geom.bounds;
   const scale = 1.6 / Math.max(0.25, b.radius || 1.0);
   const c = b.center || [0, 0, 0];
   let model = m4Mul(m4S(scale), m4T(-c[0], -c[1], -c[2]));
   model = m4Mul(m4RY(C3D.rotY), model);
   model = m4Mul(m4RX(C3D.rotX), model);
-  const view = m4T(0, 0, -3.2 * C3D.zoom);
-  const proj = m4Persp(0.75, gl.canvas.width / gl.canvas.height, 0.05, 100.0);
   const mvp = m4Mul(proj, m4Mul(view, model));
 
-  gl.uniformMatrix4fv(gl.getUniformLocation(C3D.prog, "uModel"), false, model);
-  gl.uniformMatrix4fv(gl.getUniformLocation(C3D.prog, "uMVP"), false, mvp);
-  gl.uniform1f(gl.getUniformLocation(C3D.prog, "uHasTex"), C3D.hasTex);
-  gl.uniform1f(gl.getUniformLocation(C3D.prog, "uRenderMode"), C3D.renderMode);
-
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, C3D.tex);
-  gl.uniform1i(gl.getUniformLocation(C3D.prog, "uTex"), 0);
-
-  const aPos = gl.getAttribLocation(C3D.prog, "aPos");
-  const aNorm = gl.getAttribLocation(C3D.prog, "aNorm");
-  const aUv = gl.getAttribLocation(C3D.prog, "aUv");
+  gl.uniformMatrix4fv(uModelLoc, false, model);
+  gl.uniformMatrix4fv(uMvpLoc, false, mvp);
+  gl.uniform1f(uHasTexLoc, C3D.hasTex);
+  gl.bindTexture(gl.TEXTURE_2D, C3D.tex);
   gl.bindBuffer(gl.ARRAY_BUFFER, C3D.posBuf); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, C3D.normBuf); gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, C3D.uvBuf); gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);

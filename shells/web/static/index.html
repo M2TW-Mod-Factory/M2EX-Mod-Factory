@@ -225,6 +225,7 @@
         <button class="btn" id="btnOpenManual" onclick="openDocModal('/manual', '📖 使用手冊')">📖 使用手冊</button>
         <button class="btn" id="btnOpenCopyright" onclick="openDocModal('/copyright', '⚖ 版權立場')">⚖ 版權立場</button>
         <button class="btn" id="btnOpenJsonDebugger" onclick="openJsonDebugger()">🐛 JSON Debugger</button>
+        <button class="btn" id="btnOpenCookModal" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
         <button class="btn" onclick="refreshAll()">🔄 重新整理</button>
         <button class="btn btn-ok" onclick="buildActiveProject()">🔨 建置並防呆校驗</button>
         <button class="btn btn-primary" onclick="launchM2EX(false)">🚀 啟動 M2EX</button>
@@ -289,6 +290,7 @@
           <div class="row" style="margin-bottom:8px;">
             <button class="btn" onclick="loadLogTail()">📄 讀取 system.log.txt</button>
             <button class="btn" onclick="enrichCatalog()">✨ 補全兵卡與數值目錄</button>
+            <button class="btn btn-primary" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
           </div>
           <div class="log-box" id="dashLog">就緒。建立或選擇專案後即可一鍵建置與校驗。</div>
         </div>
@@ -2030,7 +2032,97 @@ refreshAll();
   </div>
 </div>
 
+<div id="cookPipelineModal" style="display:none;position:fixed;inset:0;background:rgba(5,7,11,0.82);z-index:215;padding:24px;align-items:center;justify-content:center;">
+  <div style="width:min(1120px,96vw);height:min(86vh,840px);background:var(--panel);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);">
+      <div class="row">
+        <strong style="color:var(--accent);">📊 語意 Diff 與一鍵 Cook</strong>
+        <span id="cookProjBadge" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <div class="row">
+        <input id="cookProfileInput" value="dev" style="width:110px;padding:5px 8px;font-size:12px;" placeholder="profile" />
+        <button class="btn" onclick="loadSemanticDiff()">🔍 重新整理 Diff</button>
+        <button class="btn btn-ok" onclick="runOneClickCook()">🚀 一鍵 Cook</button>
+        <button class="btn" onclick="closeCookModal()">✕ 關閉</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;flex:1;overflow:hidden;">
+      <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden;">
+        <div id="cookDiffSummary" style="padding:8px 10px;border-radius:8px;background:#090b0f;border:1px solid var(--border);font-size:12px;color:var(--muted);">尚未載入語意 Diff。</div>
+        <strong style="font-size:12px;color:var(--accent);">語意差異明細 (units_spec / ui_art / asset_domains)</strong>
+        <pre id="cookDiffDetail" style="flex:1;background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#e6e9ef;margin:0;white-space:pre-wrap;overflow:auto;"></pre>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden;">
+        <div id="cookReportSummary" style="padding:8px 10px;border-radius:8px;background:#090b0f;border:1px solid var(--border);font-size:12px;color:var(--muted);">點擊「🚀 一鍵 Cook」執行 Build + 缺卡檢查 + Linter。</div>
+        <strong style="font-size:12px;color:var(--accent);">Cook 綜合報告 (Build + Missing Cards + Linter)</strong>
+        <pre id="cookReportDetail" style="flex:1;background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#c9d1d9;margin:0;white-space:pre-wrap;overflow:auto;"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
+function openCookModal() {
+  if (!STATE.activeProject) return toast("請先選擇專案");
+  document.getElementById("cookPipelineModal").style.display = "flex";
+  document.getElementById("cookProjBadge").textContent = `專案: ${STATE.activeProject.name}`;
+  const profSel = document.getElementById("cookProfileInput");
+  if (profSel && STATE.activeProject.profiles?.length) {
+    profSel.value = STATE.activeProject.profiles[0];
+  }
+  loadSemanticDiff();
+}
+function closeCookModal() {
+  document.getElementById("cookPipelineModal").style.display = "none";
+}
+async function loadSemanticDiff() {
+  if (!STATE.activeProject) return;
+  const prof = document.getElementById("cookProfileInput").value.trim() || "dev";
+  try {
+    const d = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/semantic-diff?profile=${encodeURIComponent(prof)}`);
+    const s = d.summary || {};
+    document.getElementById("cookDiffSummary").innerHTML =
+      `基底: <code>${d.base_mod_id || "-"}</code> · 新增兵種: <b>${s.added_units_count || 0}</b> · ` +
+      `基底微調: <b>${s.base_overrides_count || 0}</b> · UI Art 覆寫: <b>${s.ui_art_overrides_count || 0}</b> · ` +
+      `資產域覆寫: <b>${s.asset_domain_overrides_count || 0}</b> (共 ${s.total_changes || 0} 項變更)`;
+    document.getElementById("cookDiffDetail").textContent = JSON.stringify({
+      units_spec: d.units_spec,
+      ui_art: d.ui_art,
+      asset_domains: d.asset_domains,
+    }, null, 2);
+  } catch (e) {
+    document.getElementById("cookDiffSummary").textContent = "⚠️ 載入失敗: " + e.message;
+  }
+}
+async function runOneClickCook() {
+  if (!STATE.activeProject) return toast("請先選擇專案");
+  const prof = document.getElementById("cookProfileInput").value.trim() || "dev";
+  document.getElementById("cookReportSummary").textContent = "⏳ 正在執行一鍵 Cook (Build + 缺卡檢查 + Linter)...";
+  try {
+    const r = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/cook`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: prof }),
+    });
+    if (r.output_dir) STATE.lastBuiltDir = r.output_dir;
+    const mc = r.missing_cards || {};
+    const lint = r.lint || {};
+    const errCount = (lint.issues || []).filter(i => i.severity === "error").length;
+    document.getElementById("cookReportSummary").innerHTML =
+      `<b style="color:${r.ok ? 'var(--ok)' : 'var(--bad)'};">${r.ok ? '✅ COOK PASS' : '⚠️ COOK ISSUES'}</b> · ` +
+      `缺卡/缺字: <b>${mc.missing_count || 0}</b> · Linter 錯誤: <b>${errCount}</b> · 輸出: <code>${r.output_dir || '-'}</code>`;
+    document.getElementById("cookReportDetail").textContent = JSON.stringify({
+      build: r.build,
+      missing_cards: r.missing_cards,
+      lint: r.lint,
+    }, null, 2);
+    document.getElementById("dashLog").textContent = JSON.stringify(r, null, 2);
+    toast(r.ok ? "✅ 一鍵 Cook 完成且校驗通過！" : "⚠️ 一鍵 Cook 完成，但有缺卡或 Linter 問題");
+  } catch (e) {
+    document.getElementById("cookReportSummary").textContent = "⚠️ Cook 失敗: " + e.message;
+    toast("Cook 失敗: " + e.message);
+  }
+}
 function openJsonDebugger() {
   document.getElementById("jsonDebuggerModal").style.display = "flex";
   if (!document.getElementById("jsonDebugInput").value.trim()) loadSampleDebugJson();

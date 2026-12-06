@@ -1553,6 +1553,9 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 height=int(payload.get("height") or 0),
                 opacity=float(payload.get("opacity") if payload.get("opacity") is not None else 0.95),
                 blend_shading=bool(payload.get("blend_shading", True)),
+                rotate_deg=float(payload.get("rotate_deg") or 0.0),
+                flip_x=bool(payload.get("flip_x", False)),
+                flip_y=bool(payload.get("flip_y", False)),
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))
@@ -1725,11 +1728,13 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
     from .buildings_api import router as buildings_router
     from .campaign_api import router as campaign_router
+    from .cook_api import router as cook_router
     from .emblem_api import router as emblem_router
     from .voice_api import router as voice_router
     from .auth import auth_router, cas_router
     app.include_router(buildings_router)
     app.include_router(campaign_router)
+    app.include_router(cook_router)
     app.include_router(emblem_router)
     app.include_router(voice_router)
     app.include_router(auth_router)

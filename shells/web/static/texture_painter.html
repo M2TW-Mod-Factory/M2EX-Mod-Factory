@@ -105,7 +105,19 @@
           <label style="font-size:11px;">X <input id="embX" type="number" value="64" style="width:64px;" oninput="redrawWithEmblemOverlay()" /></label>
           <label style="font-size:11px;">Y <input id="embY" type="number" value="64" style="width:64px;" oninput="redrawWithEmblemOverlay()" /></label>
           <label style="font-size:11px;">寬 <input id="embW" type="number" value="128" style="width:68px;" oninput="redrawWithEmblemOverlay()" /></label>
-          <label style="font-size:11px;">透明度 <input id="embOp" type="number" step="0.05" min="0.1" max="1" value="0.95" style="width:64px;" /></label>
+          <label style="font-size:11px;">透明度 <input id="embOp" type="number" step="0.05" min="0.1" max="1" value="0.95" style="width:64px;" oninput="redrawWithEmblemOverlay()" /></label>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <label style="font-size:11px;display:flex;align-items:center;gap:4px;">旋轉
+            <input id="embRotRange" type="range" min="-180" max="180" step="1" value="0" style="width:100px;" oninput="syncEmblemRot(this.value)" />
+            <input id="embRot" type="number" min="-180" max="180" step="1" value="0" style="width:54px;" oninput="syncEmblemRot(this.value)" />°
+          </label>
+          <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chkEmbFlipX" onchange="redrawWithEmblemOverlay()" /> 水平翻轉 (Flip H)
+          </label>
+          <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chkEmbFlipY" onchange="redrawWithEmblemOverlay()" /> 垂直翻轉 (Flip V)
+          </label>
         </div>
         <div class="row" style="margin-bottom:8px;">
           <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
@@ -153,6 +165,40 @@ function setToolMode(mode) {
   redrawWithEmblemOverlay();
 }
 
+function syncEmblemRot(val) {
+  const clamped = Math.max(-180, Math.min(180, parseFloat(val) || 0));
+  document.getElementById("embRotRange").value = clamped;
+  document.getElementById("embRot").value = clamped;
+  redrawWithEmblemOverlay();
+}
+
+function getEmblemTransformBox() {
+  const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
+  const rotDeg = parseFloat(document.getElementById("embRot").value || "0") || 0;
+  const flipX = Boolean(document.getElementById("chkEmbFlipX").checked);
+  const flipY = Boolean(document.getElementById("chkEmbFlipY").checked);
+  const natW = STATE.emblemImg ? Math.max(1, STATE.emblemImg.naturalWidth) : w;
+  const natH = STATE.emblemImg ? Math.max(1, STATE.emblemImg.naturalHeight) : w;
+  const rad = (rotDeg * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const natWRot = Math.max(1e-6, natW * cos + natH * sin);
+  const natHRot = Math.max(1e-6, natW * sin + natH * cos);
+  const boxW = w;
+  const boxH = Math.max(8, Math.round(w * (natHRot / natWRot)));
+  const scale = boxW / natWRot;
+  return {
+    boxW,
+    boxH,
+    drawW: natW * scale,
+    drawH: natH * scale,
+    rotDeg,
+    rad,
+    flipX,
+    flipY,
+  };
+}
+
 function redrawWithEmblemOverlay() {
   if (!STATE.img) return;
   drawImageOnCanvas(STATE.img);
@@ -161,15 +207,19 @@ function redrawWithEmblemOverlay() {
     const ctx = cvs.getContext("2d");
     const x = parseInt(document.getElementById("embX").value || "0", 10);
     const y = parseInt(document.getElementById("embY").value || "0", 10);
-    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
-    const h = Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth))));
+    const t = getEmblemTransformBox();
     ctx.save();
     ctx.globalAlpha = parseFloat(document.getElementById("embOp").value || "0.95");
-    ctx.drawImage(STATE.emblemImg, x, y, w, h);
-    ctx.globalAlpha = 1;
+    ctx.translate(x + t.boxW / 2, y + t.boxH / 2);
+    if (t.rad !== 0) ctx.rotate(t.rad);
+    ctx.scale(t.flipX ? -1 : 1, t.flipY ? -1 : 1);
+    ctx.drawImage(STATE.emblemImg, -t.drawW / 2, -t.drawH / 2, t.drawW, t.drawH);
+    ctx.restore();
+
+    ctx.save();
     ctx.strokeStyle = "#d4a44a";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h);
+    ctx.strokeRect(x, y, t.boxW, t.boxH);
     ctx.restore();
   }
 }
@@ -196,8 +246,7 @@ async function applyEmblemStamp() {
   if (!STATE.currentSha || !STATE.emblemB64 || STATE.busy) return;
   STATE.busy = true;
   try {
-    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
-    const h = STATE.emblemImg ? Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth)))) : w;
+    const t = getEmblemTransformBox();
     const res = await fetch("/api/texture/stamp-emblem", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -206,10 +255,13 @@ async function applyEmblemStamp() {
         emblem_b64: STATE.emblemB64,
         x: parseInt(document.getElementById("embX").value || "0", 10),
         y: parseInt(document.getElementById("embY").value || "0", 10),
-        width: w,
-        height: h,
+        width: t.boxW,
+        height: t.boxH,
         opacity: parseFloat(document.getElementById("embOp").value || "0.95"),
         blend_shading: document.getElementById("chkEmbShade").checked,
+        rotate_deg: t.rotDeg,
+        flip_x: t.flipX,
+        flip_y: t.flipY,
       }),
     });
     const data = await res.json();
@@ -339,10 +391,9 @@ document.getElementById("paintCanvas").addEventListener("pointerdown", async (ev
   const sy = Math.max(0, Math.min(cvs.height - 1, Math.floor((ev.clientY - rect.top) * (cvs.height / rect.height))));
 
   if (STATE.toolMode === "emblem") {
-    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
-    const h = STATE.emblemImg ? Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth)))) : w;
-    document.getElementById("embX").value = Math.max(0, Math.round(sx - w / 2));
-    document.getElementById("embY").value = Math.max(0, Math.round(sy - h / 2));
+    const t = getEmblemTransformBox();
+    document.getElementById("embX").value = Math.max(0, Math.round(sx - t.boxW / 2));
+    document.getElementById("embY").value = Math.max(0, Math.round(sy - t.boxH / 2));
     redrawWithEmblemOverlay();
     return;
   }
