@@ -242,14 +242,16 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"stat_cost        1, {stats.get('cost', 600)}, {stats.get('upkeep', 150)}, 90, 70, {stats.get('cost', 600)}, 4, 150",
         f"armour_ug_levels {doc.get('armour_ug_levels', '0')}",
         f"armour_ug_models {doc.get('armour_ug_models', soldier_model)}",
-        f"ownership        {ownership}",
-        f"era 0            {ownership}",
     ])
     if has_dismount:
         for k in dismount_stat_fields:
             val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
             if val is not None and str(val).strip() != "":
                 lines.append(f"{k:<16} {val}")
+    lines.extend([
+        f"ownership        {ownership}",
+        f"era 0            {ownership}",
+    ])
     return "\n".join(lines)
 
 
