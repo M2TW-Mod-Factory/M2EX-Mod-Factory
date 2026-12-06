@@ -595,7 +595,7 @@
           <div class="row">
             <button class="btn" onclick="runIngest(false, false)">🔍 1. 掃描預覽 (Dry-Run)</button>
             <button class="btn btn-primary" onclick="runIngest(true, false)">💾 2. 正式入庫並校驗 (Commit)</button>
-            <button class="btn btn-danger" onclick="runIngest(true, true)">🗑 3. 入庫校驗通過後刪除原檔 (Commit + Purge)</button>
+            <button class="btn btn-danger demo-hide-danger" onclick="runIngest(true, true)">🗑 3. 入庫校驗通過後刪除原檔 (Commit + Purge)</button>
           </div>
           <div class="log-box" id="ingestLog" style="margin-top:12px;">等待操作...</div>
         </div>
@@ -655,7 +655,7 @@
           <div id="gcSummary" style="font-size:13px;color:var(--muted);margin-bottom:10px;">點擊掃描以檢查可回收磁碟空間...</div>
           <div class="row">
             <button class="btn" onclick="loadGcPreview()">🔍 掃描孤兒物件 (Dry-Run)</button>
-            <button class="btn btn-danger" onclick="runVaultGc()">🗑 確認清理並釋放磁碟空間</button>
+            <button class="btn btn-danger demo-hide-danger" onclick="runVaultGc()">🗑 確認清理並釋放磁碟空間</button>
           </div>
         </div>
 
@@ -734,11 +734,15 @@ async function api(url, opts = {}) {
 async function refreshAll() {
   try {
     const h = await fetch("/api/health").then(r => r.json()).catch(() => ({}));
+    const isDemo = Boolean(h.showcase_readonly || h.app_mode === "demo");
+    STATE.isDemo = isDemo;
     const sb = document.getElementById("showcaseBanner");
     if (sb) sb.style.display = h.showcase_readonly ? "block" : "none";
+    const animCard = document.getElementById("localAnimUploadCard");
+    if (animCard) animCard.style.display = isDemo ? "none" : "block";
+    document.querySelectorAll(".demo-hide-danger").forEach(el => { el.style.display = isDemo ? "none" : ""; });
     const cc = document.getElementById("chaosShowcaseCard");
     if (cc) {
-      const isDemo = Boolean(h.showcase_readonly || h.app_mode === "demo");
       cc.style.display = isDemo ? "block" : "none";
       if (isDemo && !CHAOS_ROSTER.length) {
         loadChaosCatalogPool();
@@ -784,7 +788,7 @@ async function refreshAll() {
       ? `<span style="color:var(--muted);font-size:11px;">(官方回退索引)</span>`
       : `<button class="btn" style="padding:4px 8px;font-size:11px;" onclick="reconstructIndex('${idx.mod_id}','raw')">原始重組</button>
          <button class="btn btn-ok" style="padding:4px 8px;font-size:11px;" onclick="reconstructIndex('${idx.mod_id}','m2ex')">⚡ M2EX標準化</button>
-         <button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteModIndex('${idx.mod_id}')">🗑 移除</button>`;
+         ${STATE.isDemo ? "" : `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteModIndex('${idx.mod_id}')">🗑 移除</button>`}`;
     tbody.innerHTML += `<tr>
       <td><b>${idx.mod_id}</b></td>
       <td>${idx.tier}${idx.index_only ? " (僅索引)" : ""}</td>
@@ -1765,6 +1769,7 @@ function loadUnitTexturesForReskin() {
 }
 
 async function deleteModIndex(mod_id) {
+  if (STATE.isDemo) return toast("Demo 模式唯讀，已鎖定資料庫刪除機能", false);
   try {
     const dry = await api(`/api/indexes/${encodeURIComponent(mod_id)}?dry_run=true&gc=true`, { method: "DELETE" });
     const mb = ((dry.gc_report?.total_reclaimed_bytes || 0) / 1048576).toFixed(1);
