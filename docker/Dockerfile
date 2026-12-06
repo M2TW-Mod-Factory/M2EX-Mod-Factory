@@ -22,9 +22,9 @@ COPY pyproject.toml README.md LICENSE COPYRIGHT_AND_ASSETS*.md ./
 COPY packages/ ./packages/
 COPY orchestrator/ ./orchestrator/
 COPY shells/ ./shells/
-COPY profiles/ ./profiles/
 COPY schema/ ./schema/
 COPY scripts/ ./scripts/
+RUN mkdir -p ./profiles
 
 RUN pip install --no-cache-dir --no-deps -e .
 

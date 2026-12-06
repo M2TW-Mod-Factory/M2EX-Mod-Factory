@@ -160,10 +160,24 @@ window.addEventListener("message", (ev) => {
   if (ev.data && ev.data.type === "m2ex_lang") setManualLang(ev.data.lang);
 });
 (function init() {
-  let lang = "zh-TW";
+  let lang = "en";
   try {
     const qs = new URLSearchParams(window.location.search).get("lang");
-    lang = (qs && ["zh-TW", "en", "ja"].includes(qs)) ? qs : (localStorage.getItem(STORAGE_KEY) || "zh-TW");
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (qs && ["zh-TW", "en", "ja"].includes(qs)) {
+      lang = qs;
+    } else if (saved && ["zh-TW", "en", "ja"].includes(saved)) {
+      lang = saved;
+    } else {
+      const langs = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages : [navigator.language || ""];
+      for (const raw of langs) {
+        const tag = String(raw || "").trim().toLowerCase();
+        if (tag.startsWith("ja")) { lang = "ja"; break; }
+        if (tag.startsWith("zh")) { lang = "zh-TW"; break; }
+        if (tag.startsWith("en")) { lang = "en"; break; }
+      }
+    }
   } catch {}
   setManualLang(lang);
 })();

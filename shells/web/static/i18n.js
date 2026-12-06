@@ -56,6 +56,23 @@
     "✕ 關閉": { en: "✕ Close", ja: "✕ 閉じる" },
   };
 
+  function detectBrowserLang() {
+    try {
+      const langs = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || navigator.userLanguage || ""];
+      for (const raw of langs) {
+        const tag = String(raw || "").trim().toLowerCase();
+        if (!tag) continue;
+        if (tag.startsWith("ja")) return "ja";
+        if (tag.startsWith("zh")) return "zh-TW";
+        if (tag.startsWith("en")) return "en";
+      }
+      return "en";
+    } catch {}
+    return "zh-TW";
+  }
+
   function getSavedLang() {
     try {
       const qs = new URLSearchParams(window.location.search).get("lang");
@@ -66,7 +83,94 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved && SUPPORTED.includes(saved)) return saved;
     } catch {}
-    return "zh-TW";
+    return detectBrowserLang();
+  }
+
+  function ensureSwitcherStyles() {
+    if (document.getElementById("m2ex-i18n-style")) return;
+    const st = document.createElement("style");
+    st.id = "m2ex-i18n-style";
+    st.textContent = `
+      .m2ex-lang-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 999px;
+        background: rgba(15, 20, 28, 0.92);
+        border: 1.5px solid rgba(212, 164, 74, 0.65);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        flex-shrink: 0;
+      }
+      .m2ex-lang-pill.m2ex-lang-floating {
+        position: fixed;
+        top: 10px;
+        right: 14px;
+        z-index: 9999;
+        backdrop-filter: blur(8px);
+      }
+      .m2ex-lang-btn {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: #c9d1d9;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 6px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+        white-space: nowrap;
+      }
+      .m2ex-lang-btn:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .m2ex-lang-btn.active {
+        background: linear-gradient(135deg, #e5b85c, #c8922d);
+        color: #11161d;
+        font-weight: 700;
+        box-shadow: 0 1px 6px rgba(212, 164, 74, 0.45);
+      }
+    `;
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function mountLangSwitcher() {
+    ensureSwitcherStyles();
+    if (document.getElementById("m2exLangPill")) return;
+
+    const pill = document.createElement("div");
+    pill.id = "m2exLangPill";
+    pill.className = "m2ex-lang-pill";
+    pill.setAttribute("role", "group");
+    pill.setAttribute("aria-label", "UI Language");
+
+    const labels = [
+      { code: "zh-TW", text: "🌐 繁中", title: "繁體中文" },
+      { code: "en", text: "EN", title: "English" },
+      { code: "ja", text: "日本語", title: "日本語" },
+    ];
+    for (const item of labels) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "m2ex-lang-btn";
+      btn.dataset.m2exLang = item.code;
+      btn.title = item.title;
+      btn.textContent = item.text;
+      btn.addEventListener("click", () => setUiLang(item.code, true));
+      pill.appendChild(btn);
+    }
+
+    const sel = document.getElementById("uiLangSel");
+    if (sel && sel.parentElement) {
+      sel.style.display = "none";
+      sel.parentElement.insertBefore(pill, sel);
+    } else if (window.self === window.top && document.body) {
+      pill.classList.add("m2ex-lang-floating");
+      document.body.appendChild(pill);
+    }
   }
 
   function translateText(orig, lang) {
@@ -78,26 +182,39 @@
     return orig.replace(trimmed, entry[lang]);
   }
 
+  let _applying = false;
+  let _currentLang = "zh-TW";
+
   function applyI18nToDom(lang) {
     const targetLang = SUPPORTED.includes(lang) ? lang : "zh-TW";
-    document.documentElement.lang = targetLang;
-    const sel = document.getElementById("uiLangSel");
-    if (sel && sel.value !== targetLang) sel.value = targetLang;
+    _currentLang = targetLang;
+    _applying = true;
+    try {
+      document.documentElement.lang = targetLang;
+      mountLangSwitcher();
+      const sel = document.getElementById("uiLangSel");
+      if (sel && sel.value !== targetLang) sel.value = targetLang;
+      document.querySelectorAll(".m2ex-lang-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.m2exLang === targetLang);
+      });
 
-    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
-    let node;
-    while ((node = walker.nextNode())) {
-      const p = node.parentElement;
-      if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE") continue;
-      if (node._i18nOrig === undefined) node._i18nOrig = node.nodeValue;
-      const nextVal = translateText(node._i18nOrig, targetLang);
-      if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+      const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const p = node.parentElement;
+        if (!p || p.tagName === "SCRIPT" || p.tagName === "STYLE" || p.closest("#m2exLangPill")) continue;
+        if (node._i18nOrig === undefined) node._i18nOrig = node.nodeValue;
+        const nextVal = translateText(node._i18nOrig, targetLang);
+        if (node.nodeValue !== nextVal) node.nodeValue = nextVal;
+      }
+
+      document.querySelectorAll("[placeholder]").forEach((el) => {
+        if (el.dataset.i18nPh === undefined) el.dataset.i18nPh = el.getAttribute("placeholder") || "";
+        el.setAttribute("placeholder", translateText(el.dataset.i18nPh, targetLang));
+      });
+    } finally {
+      _applying = false;
     }
-
-    document.querySelectorAll("[placeholder]").forEach((el) => {
-      if (el.dataset.i18nPh === undefined) el.dataset.i18nPh = el.getAttribute("placeholder") || "";
-      el.setAttribute("placeholder", translateText(el.dataset.i18nPh, targetLang));
-    });
   }
 
   function setUiLang(lang, broadcast = true) {
@@ -115,7 +232,7 @@
     }
   }
 
-  window.M2EX_I18N = { SUPPORTED, DICT, getSavedLang, setUiLang, applyI18nToDom };
+  window.M2EX_I18N = { SUPPORTED, DICT, detectBrowserLang, getSavedLang, setUiLang, applyI18nToDom };
   window.setUiLang = setUiLang;
 
   window.addEventListener("message", (ev) => {
@@ -124,9 +241,28 @@
     }
   });
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => applyI18nToDom(getSavedLang()));
-  } else {
+  let _rafScheduled = false;
+  function startObserver() {
+    if (typeof MutationObserver === "undefined" || !document.body) return;
+    const obs = new MutationObserver(() => {
+      if (_applying || _currentLang === "zh-TW" || _rafScheduled) return;
+      _rafScheduled = true;
+      requestAnimationFrame(() => {
+        _rafScheduled = false;
+        applyI18nToDom(_currentLang);
+      });
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function initI18n() {
     applyI18nToDom(getSavedLang());
+    startObserver();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initI18n);
+  } else {
+    initI18n();
   }
 })();
