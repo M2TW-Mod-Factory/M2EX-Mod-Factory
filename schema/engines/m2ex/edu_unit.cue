@@ -31,20 +31,8 @@ package m2ex
 
 #EduSoundType: "none" | "sword" | "mace" | "axe" | "spear" | "knife"
 
-#EduProjectile:
-	"no" | "arrow" | "arrow_fiery" | "composite_arrow" | "composite_arrow_fiery" |
-	"cav_composite_arrow" | "cav_composite_arrow_fiery" | "bodkin_arrow" | "bodkin_arrow_fiery" |
-	"cav_bodkin_arrow" | "cav_bodkin_arrow_fiery" | "catapult" | "fiery_catapult" |
-	"trebuchet" | "fiery_trebuchet" | "tarred_rock" | "stone" | "bolt" | "javelin" |
-	"ballista" | "flaming_ballista" | "tower_ballista" | "tower_flaming_ballista" |
-	"scorpion" | "flaming_scorpion" | "repeating_ballista" | "bombard_shot" |
-	"flaming_bombard_shot" | "ribault_shot" | "monster_ribault_shot" | "grand_bombard_shot" |
-	"flaming_grand_bombard_shot" | "monster_bombard_shot" | "cannon_shot" |
-	"exploding_cannon_shot" | "culverin_shot" | "exploding_culverin_shot" | "mortar_shot" |
-	"basilisk_shot" | "exploding_basilisk_shot" | "serpentine_shot" | "elephant_cannon_shot" |
-	"cow_carcass" | "nahptha_bomb" | "hand_gun_bullet" | "arquebus_bullet" |
-	"musket_bullet" | "pistol_bullet" | "camel_gun_bullet" | "crossbow_bolt" |
-	"steel_crossbow_bolt" | "norman_catapult" | "fiery_norman_catapult"
+// Validated dynamically against the active base + mod descr_projectile.txt set (not a closed hardcoded list).
+#EduProjectile: "no" | (string & != "")
 
 #EduAttackStat: {
 	attack:      int & >=0

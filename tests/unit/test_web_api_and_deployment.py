@@ -120,6 +120,28 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                                             "sound_type": parts[8],
                                         })
                         self.assertTrue(stat_rows)
+                        # Verify projectiles dynamically against vanilla descr_projectile.txt in factory.db
+                        from m2tw_core.cas import object_path as _obj_path
+                        from m2tw_core.config import FactoryConfig as _FC
+                        import sqlite3 as _sq
+                        _fcfg = _FC.load()
+                        _dbp = _fcfg.data_vault / "db" / "factory.db"
+                        if _dbp.is_file():
+                            _conn = _sq.connect(str(_dbp))
+                            _prows = _conn.execute("SELECT sha256 FROM files WHERE LOWER(rel_path) LIKE '%descr_projectile%'").fetchall()
+                            _conn.close()
+                            if _prows:
+                                valid_proj = {"no"}
+                                for (_psha,) in _prows:
+                                    _pp = _obj_path(_fcfg.data_objects_dir, _psha)
+                                    if _pp.is_file():
+                                        _ptxt = _pp.read_text(encoding="utf-8", errors="ignore")
+                                        for l in _ptxt.splitlines():
+                                            parts_p = l.split()
+                                            if len(parts_p) >= 2 and parts_p[0] == "projectile":
+                                                valid_proj.add(parts_p[1].strip())
+                                for row_s in stat_rows:
+                                    self.assertIn(row_s["projectile"], valid_proj, f"Unknown projectile in {row_s}")
                         stat_file = tmp_path / "edu_stats_check.json"
                         for row_s in stat_rows[-30:]:
                             stat_file.write_text(_json.dumps(row_s), encoding="utf-8")
