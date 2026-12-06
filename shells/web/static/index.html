@@ -2427,6 +2427,33 @@ function randomizeChaosRoster() {
       dismount_model: meshPick,
     };
   });
+  const footPool = CHAOS_MESH_OPTIONS.filter(m => !/horse|camel|elephant/i.test(m.model));
+  const artMesh = footPool.length
+    ? footPool[Math.floor(Math.random() * footPool.length)].model
+    : "jaguar_warriors";
+  CHAOS_ROSTER.push({
+    unit_id: "chaos_random_cannon",
+    type: `Test Unit 7 - Cannon (${artMesh})`,
+    dictionary: "Test_Unit_7",
+    source_mod: "random_siege",
+    category: "siege",
+    class: "missile",
+    soldier_model: artMesh,
+    soldier_count: 16,
+    pri_weapon: "arquebus",
+    pri_missile: "cannon_ball",
+    pri_range: 340,
+    pri_ammo: 30,
+    sec_weapon: "sword",
+    sec_attack: 14,
+    attack: 45,
+    charge: 4,
+    defence: 14,
+    cost: 1150,
+    mount: "",
+    can_dismount: false,
+    dismount_model: artMesh,
+  });
   renderChaosRoster();
   const st = document.getElementById("chaosExportStatus");
   if (st) st.textContent = `🎲 已隨機混搭 ${CHAOS_ROSTER.length} 組「任意 Mesh × 武裝 × 坐騎 × M2EX 下馬」！`;

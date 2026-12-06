@@ -1832,20 +1832,21 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     "ownership": ["england"],
                 })
 
-        # Test Unit 7: Aztec Jaguar Warrior foot infantry crew operating a Cannon
-        jaguar_mesh = "jaguar_warriors"
-        for mo in mesh_options:
-            if "jaguar" in mo["model"].lower():
-                jaguar_mesh = mo["model"]
-                break
+        # Test Unit 7: Always Cannon (siege), with a randomly picked foot Mesh
+        import random
+        infantry_meshes = [
+            mo["model"] for mo in mesh_options
+            if not any(k in mo["model"].lower() for k in ("horse", "camel", "elephant"))
+        ]
+        rand_artillery_mesh = random.choice(infantry_meshes) if infantry_meshes else "jaguar_warriors"
         picked.append({
-            "unit_id": "chaos_jaguar_cannon",
-            "type": "Test Unit 7 - Jaguar Warrior Cannon Crew",
+            "unit_id": "chaos_random_cannon",
+            "type": f"Test Unit 7 - Cannon ({rand_artillery_mesh})",
             "dictionary": "Test_Unit_7",
             "source_mod": "showcase_preset",
             "category": "siege",
             "class": "missile",
-            "soldier_model": jaguar_mesh,
+            "soldier_model": rand_artillery_mesh,
             "soldier_count": 16,
             "pri_weapon": "arquebus",
             "pri_missile": "cannon_ball",
@@ -1859,7 +1860,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "cost": 1150,
             "mount": "",
             "can_dismount": False,
-            "dismount_model": jaguar_mesh,
+            "dismount_model": rand_artillery_mesh,
             "ownership": ["england"],
         })
 
