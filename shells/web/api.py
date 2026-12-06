@@ -1135,6 +1135,78 @@ def create_app(config_path: str | None = None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))
 
+    @app.post("/api/composer/import-anim-file")
+    async def api_composer_import_anim_file(
+        request: Request,
+        filename: str = Query(...),
+        mod_id: str = Query("vanilla@m2tw"),
+        offset: int = Query(0, ge=0),
+        total_size: int = Query(0, ge=0),
+        chunk_sha256: str = Query(""),
+    ) -> dict[str, Any]:
+        import hashlib
+        import os
+        import re
+
+        allowed = {"skeletons.idx", "skeletons.dat", "pack.idx", "pack.dat"}
+        fname = Path(filename).name.lower()
+        if fname not in allowed:
+            raise HTTPException(status_code=400, detail=f"Only {sorted(allowed)} are supported")
+        safe_mod = re.sub(r"[^A-Za-z0-9_@.-]+", "_", mod_id).strip("_") or "vanilla@m2tw"
+        cfg = _cfg()
+        stage_dir = cfg.data_vault / "staging_anims" / safe_mod
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        body = await request.body()
+        if not body and offset == 0 and total_size > 0:
+            raise HTTPException(status_code=400, detail="Empty file body")
+        actual_sha = hashlib.sha256(body).hexdigest()
+        if chunk_sha256 and actual_sha != chunk_sha256.lower():
+            raise HTTPException(status_code=400, detail=f"Chunk SHA-256 mismatch at offset {offset}")
+        target = stage_dir / fname
+        if offset == 0 and total_size > 0 and (not target.exists() or target.stat().st_size != total_size):
+            with target.open("wb") as fp:
+                fp.truncate(total_size)
+        fd = os.open(target, os.O_CREAT | os.O_RDWR, 0o644)
+        try:
+            written = os.pwrite(fd, body, offset) if body else 0
+        finally:
+            os.close(fd)
+        staged = sorted(p.name for p in stage_dir.iterdir() if p.is_file())
+        return {
+            "ok": True,
+            "mod_id": safe_mod,
+            "filename": fname,
+            "offset": offset,
+            "chunk_bytes": written,
+            "chunk_sha256": actual_sha,
+            "staged": staged,
+        }
+
+    @app.post("/api/composer/import-anim-commit")
+    def api_composer_import_anim_commit(payload: dict[str, Any]) -> dict[str, Any]:
+        import re
+        import shutil
+        from m2tw_indexer.pack_harvest import import_animation_dir
+
+        mod_id = str(payload.get("mod_id") or "vanilla@m2tw").strip()
+        safe_mod = re.sub(r"[^A-Za-z0-9_@.-]+", "_", mod_id).strip("_") or "vanilla@m2tw"
+        cfg = _cfg()
+        stage_dir = cfg.data_vault / "staging_anims" / safe_mod
+        if not stage_dir.is_dir():
+            raise HTTPException(status_code=400, detail="No staged animation archive files found")
+        expected_sizes = payload.get("expected_sizes") or {}
+        for fname, exp_sz in expected_sizes.items():
+            p = stage_dir / Path(str(fname)).name.lower()
+            if not p.is_file() or p.stat().st_size != int(exp_sz):
+                actual = p.stat().st_size if p.is_file() else -1
+                raise HTTPException(status_code=400, detail=f"File size check failed for {fname}: expected {exp_sz}, got {actual}")
+        try:
+            res = import_animation_dir(cfg, stage_dir, mod_id=safe_mod)
+            shutil.rmtree(stage_dir, ignore_errors=True)
+            return res
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
     @app.get("/api/logs/tail")
     def api_logs_tail(lines: int = Query(80, ge=10, le=500)) -> dict[str, Any]:
         cfg = _cfg()

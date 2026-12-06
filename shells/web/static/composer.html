@@ -171,8 +171,13 @@
             <button id="btnStudioVanilla" class="btn btn-primary" onclick="setStudioRenderMode('vanilla')">原版材質 (Vanilla)</button>
             <button id="btnStudioEnhanced" class="btn" onclick="setStudioRenderMode('enhanced')">法線強化 (Enhanced)</button>
           </div>
-          <div class="toolbar-group" style="margin-left:auto;">
-            <button id="btnToggleWeapons" class="btn" onclick="toggleWeaponsVisible()">⚔ 武器：顯示</button>
+          <div id="weaponDisplayToggle" class="toolbar-group" style="margin-left:auto;" title="切換 3D 預覽顯示武器（主／副武器，不影響保留自帶武器設定）">
+            <button id="btnWeapAll" class="btn btn-primary" onclick="setWeaponDisplayMode('all')">⚔ 全部</button>
+            <button id="btnWeapPri" class="btn" onclick="setWeaponDisplayMode('primary')">⚔ 主武器</button>
+            <button id="btnWeapSec" class="btn" onclick="setWeaponDisplayMode('secondary')">🗡 副武器</button>
+            <button id="btnWeapNone" class="btn" onclick="setWeaponDisplayMode('none')">🚫 隱藏</button>
+          </div>
+          <div class="toolbar-group">
             <button id="btnToggleMount" class="btn" onclick="toggleMountVisible()">🐎 坐騎：顯示</button>
           </div>
         </div>
@@ -243,11 +248,11 @@
 
         <!-- STEP TABS: BODY + PARALLEL INFANTRY & CAVALRY TRACKS -->
         <div class="row" style="gap:6px;margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:8px;">
-          <button class="btn btn-primary step-btn" onclick="switchStep('body', this)">1. 本體 Mesh＋外皮</button>
+          <button class="btn btn-primary step-btn" onclick="switchStep('body', this)">1. 本體 Mesh＋共同外皮</button>
           <span style="width:1px;height:18px;background:var(--border);margin:0 2px;"></span>
-          <button class="btn step-btn" onclick="switchStep('infantry', this)">2. 步兵軌道 (Infantry)</button>
+          <button class="btn step-btn" onclick="switchStep('infantry', this)">2. 步兵狀態＋武器</button>
           <span style="width:1px;height:18px;background:var(--border);margin:0 2px;"></span>
-          <button class="btn step-btn" onclick="switchStep('cavalry', this)">3. 騎兵軌道 (Cavalry)</button>
+          <button class="btn step-btn" onclick="switchStep('cavalry', this)">3. 騎兵狀態＋坐騎</button>
           <div style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:11px;padding-left:8px;border-left:1px solid var(--border);">
             <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
               <input type="checkbox" id="chkTrackInfantry" checked onchange="onTrackToggle('infantry')" /> 步兵 ON
@@ -300,7 +305,7 @@
               <select id="infSkelSel" onchange="onTrackSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
             </div>
             <div class="row" style="gap:6px;">
-              <select id="infAnimSlotSel" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <select id="infAnimSlotSel" onchange="TRACKS.infantry.animSlot=this.value; playTrackAnim('infantry')" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
               <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('infantry')">▶ 預覽動作</button>
             </div>
             <input type="checkbox" id="chkTrackInfantryPane" checked style="display:none;" onchange="document.getElementById('chkTrackInfantry').checked=this.checked; onTrackToggle('infantry')" />
@@ -313,7 +318,7 @@
             <button class="btn btn-primary" style="width:100%;padding:8px 10px;margin-bottom:8px;" onclick="openPicker('infantry')">⚔ 展開挑選步兵武器 ▾</button>
             <div class="row" style="justify-content:space-between;">
               <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="chkKeepBaseInf" onchange="TRACKS.infantry.keepBase=this.checked; for(const g of Object.keys(M3D.geom?.groups||{})){ if(_isAttGroup(g,M3D.groupRoles)) M3D.hiddenGroups[g]=!this.checked; } renderPartsBar(); uploadIndices(); if(TRACKS.infantry.extraParts.length) runComposePreview()" /> 保留自帶武器
+                <input type="checkbox" id="chkKeepBaseInf" onchange="TRACKS.infantry.keepBase=this.checked; if(STATE.bodySha) runComposePreview()" /> 保留自帶武器
               </label>
               <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearTrackWeapons('infantry')">🔄 清空武器</button>
             </div>
@@ -335,7 +340,7 @@
               <select id="cavSkelSel" onchange="onTrackSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_lance">騎槍騎兵 (mtw2_hr_lance)</option></select>
             </div>
             <div class="row" style="gap:6px;">
-              <select id="cavAnimSlotSel" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <select id="cavAnimSlotSel" onchange="TRACKS.cavalry.animSlot=this.value; playTrackAnim('cavalry')" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
               <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('cavalry')">▶ 預覽動作</button>
             </div>
           </div>
@@ -356,7 +361,7 @@
             <button class="btn btn-primary" style="width:100%;padding:8px 10px;margin-bottom:8px;" onclick="openPicker('cavalry')">🔱 展開挑選騎兵武器 ▾</button>
             <div class="row" style="justify-content:space-between;">
               <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
-                <input type="checkbox" id="chkKeepBaseCav" onchange="TRACKS.cavalry.keepBase=this.checked; if(M3D.cavGeom) loadCavGeomIntoGL(M3D.cavGeom, M3D.cavGroupRoles, null); if(TRACKS.cavalry.extraParts.length) runComposePreview()" /> 保留自帶武器
+                <input type="checkbox" id="chkKeepBaseCav" onchange="TRACKS.cavalry.keepBase=this.checked; if(STATE.bodySha) runComposePreview()" /> 保留自帶武器
               </label>
               <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="clearTrackWeapons('cavalry')">🔄 清空武器</button>
             </div>
@@ -487,7 +492,7 @@ const TRACK_DOM = {
   infantry: { chk: "chkTrackInfantry", chkPane: "chkTrackInfantryPane", catSel: "infSkelCatSel", skelSel: "infSkelSel", slotSel: "infAnimSlotSel", slotCatSel: "infSlotCatSel", hint: "infCompatHint", pills: "infWeaponPills", q: "infPartQ", wall: "infPartWall", pageInfo: "infPartPageInfo", mixInfo: "infMixInfo", keepBase: "chkKeepBaseInf" },
   cavalry: { chk: "chkTrackCavalry", chkPane: "chkTrackCavalryPane", catSel: "cavSkelCatSel", skelSel: "cavSkelSel", slotSel: "cavAnimSlotSel", slotCatSel: "cavSlotCatSel", hint: "cavCompatHint", pills: "cavWeaponPills", q: "cavPartQ", wall: "cavPartWall", pageInfo: "cavPartPageInfo", mixInfo: "cavMixInfo", keepBase: "chkKeepBaseCav" },
 };
-const M3D = { gl: null, prog: null, geom: null, cavGeom: null, mountGeom: null, showMount: true, studioMode: "vanilla", studioEnhanced: false, rotY: 0.35, rotX: 0.12, zoom: 1.55, infCam: { rotY: 0.35, rotX: 0.12, zoom: 1.55 }, cavCam: { rotY: 0.45, rotX: 0.10, zoom: 1.55 }, dragTarget: "single", autoSpin: false, flipY: false, dragging: false, lastX: 0, lastY: 0, variantChoice: {}, hiddenGroups: {}, groupRoles: {}, cavGroupRoles: {}, tex: null, texAtt: null, texCavAtt: null, texMount: null, texNorm: null, texAttNorm: null, texMountNorm: null, texEnv: null, hasTex: 0, hasTexAtt: 0, hasTexCavAtt: 0, hasTexMount: 0, hasTexNorm: 0, hasTexAttNorm: 0, hasTexMountNorm: 0, hasTexEnv: 0, bodyUvScale: [1, 1], bodyUvOffset: [0, 0], attUvScale: [1, 1], attUvOffset: [0, 0], cavAttUvScale: [1, 1], cavAttUvOffset: [0, 0], bodyCount: 0, attCount: 0, cavBodyCount: 0, cavAttCount: 0, mountCount: 0 };
+const M3D = { gl: null, prog: null, geom: null, cavGeom: null, mountGeom: null, showMount: true, weaponDisplayMode: "all", studioMode: "vanilla", studioEnhanced: false, rotY: 0.35, rotX: 0.12, zoom: 1.55, infCam: { rotY: 0.35, rotX: 0.12, zoom: 1.55 }, cavCam: { rotY: 0.45, rotX: 0.10, zoom: 1.55 }, dragTarget: "single", autoSpin: false, flipY: false, dragging: false, lastX: 0, lastY: 0, variantChoice: {}, hiddenGroups: {}, groupRoles: {}, cavGroupRoles: {}, tex: null, texAtt: null, texCavAtt: null, texMount: null, texNorm: null, texAttNorm: null, texMountNorm: null, texEnv: null, hasTex: 0, hasTexAtt: 0, hasTexCavAtt: 0, hasTexMount: 0, hasTexNorm: 0, hasTexAttNorm: 0, hasTexMountNorm: 0, hasTexEnv: 0, bodyUvScale: [1, 1], bodyUvOffset: [0, 0], attUvScale: [1, 1], attUvOffset: [0, 0], cavAttUvScale: [1, 1], cavAttUvOffset: [0, 0], bodyCount: 0, attCount: 0, cavBodyCount: 0, cavAttCount: 0, mountCount: 0 };
 const THUMB_CACHE = new Map();
 const THUMB_GL = { cvs: null, gl: null, pr: null, b1: null, b2: null, ib: null };
 let THUMB_QUEUE = Promise.resolve();
@@ -1042,16 +1047,33 @@ function applyUvLayout(geom, roles, uvLayout) {
   }
 }
 
+function _isGroupHiddenByWeaponMode(g, roles, mode) {
+  if (!_isAttGroup(g, roles)) return false;
+  const m = mode || "all";
+  if (m === "none") return true;
+  if (m === "all") return false;
+  const gl_g = g.toLowerCase();
+  if (m === "primary") return gl_g.includes("secondary");
+  if (m === "secondary") return gl_g.includes("primary");
+  return false;
+}
+
+function _syncWeaponDisplayButtons() {
+  const m = M3D.weaponDisplayMode || "all";
+  const map = { all: "btnWeapAll", primary: "btnWeapPri", secondary: "btnWeapSec", none: "btnWeapNone" };
+  for (const [k, id] of Object.entries(map)) {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle("btn-primary", m === k);
+  }
+}
+
 function loadGeomIntoGL(geom, rig, roles, uvLayout) {
   M3D.geom = geom; M3D.groupRoles = roles || {}; M3D.variantChoice = {}; M3D.hiddenGroups = {};
-  M3D.weaponsVisible = !!TRACKS.infantry.keepBase;
-  if (!M3D.weaponsVisible) {
-    for (const g of Object.keys(geom.groups || {})) {
-      if (_isAttGroup(g, M3D.groupRoles)) M3D.hiddenGroups[g] = true;
-    }
+  M3D.weaponDisplayMode = M3D.weaponDisplayMode || "all";
+  for (const g of Object.keys(geom.groups || {})) {
+    if (_isGroupHiddenByWeaponMode(g, M3D.groupRoles, M3D.weaponDisplayMode)) M3D.hiddenGroups[g] = true;
   }
-  const wBtn = document.getElementById("btnToggleWeapons");
-  if (wBtn) wBtn.textContent = M3D.weaponsVisible ? "⚔ 武器：顯示" : "⚔ 武器：隱藏";
+  _syncWeaponDisplayButtons();
   applyUvLayout(geom, M3D.groupRoles, uvLayout);
   M3D.basePos = new Float32Array(geom.positions);
   M3D.skinnedPos = new Float32Array(geom.positions);
@@ -1192,16 +1214,35 @@ async function loadAnimSlots() {
   } catch {}
 }
 
-async function playTrackAnim(track) {
+async function playTrackAnim(track, opts = {}) {
   const tr = TRACKS[track];
   const dom = TRACK_DOM[track];
+  const silent = !!opts.silent;
+  if (!tr.enabled && typeof setTrackEnabled === "function") {
+    setTrackEnabled(track, true);
+    if (STATE.bodySha) await runComposePreview();
+  }
   const skel = document.getElementById(dom.skelSel)?.value || tr.skeleton;
   const slot = document.getElementById(dom.slotSel)?.value || tr.animSlot || "stand_a_idle";
+  tr.skeleton = skel;
+  tr.animSlot = slot;
   const isCav = track === "cavalry";
   const targetGeom = (isCav && TRACKS.infantry.enabled && M3D.cavGeom) ? M3D.cavGeom : M3D.geom;
-  if (!targetGeom || !targetGeom.has_skin) return alert("目前模型缺少骨骼權重資料，無法套用動畫");
-  const res = await api(`/api/composer/anim?skeleton=${encodeURIComponent(skel)}&slot=${encodeURIComponent(slot)}`);
-  if (!res.anim) return alert(`找不到動作檔：${res.cas_rel}`);
+  if (!targetGeom || !targetGeom.has_skin) {
+    if (!silent) alert("目前模型缺少骨骼權重資料，無法套用動畫");
+    return false;
+  }
+  let res;
+  try {
+    res = await api(`/api/composer/anim?skeleton=${encodeURIComponent(skel)}&slot=${encodeURIComponent(slot)}`);
+  } catch (err) {
+    if (!silent) document.getElementById("composeLog").textContent = `⚠️ 無法載入 [${track}] 動作 (${skel}/${slot})：${err?.message || err}`;
+    return false;
+  }
+  if (!res.anim) {
+    if (!silent) document.getElementById("composeLog").textContent = `⚠️ 找不到動作檔：${res.cas_rel}`;
+    return false;
+  }
   const st = { bones: res.bones, anim: res.anim, frame: 0, lastTick: performance.now(), playing: true };
   if (isCav && TRACKS.infantry.enabled && M3D.cavGeom) {
     M3D.cavAnimState = st;
@@ -1219,6 +1260,7 @@ async function playTrackAnim(track) {
     } catch { M3D.mountAnimState = null; }
   }
   document.getElementById("composeLog").textContent = `▶ 播放 [${track}] 骨架動作：${skel} / ${slot} (${res.anim.nframes} 幀)`;
+  return true;
 }
 
 async function loadAndPlayAnim() {
@@ -1361,11 +1403,17 @@ function loadCavGeomIntoGL(geom, roles, uvLayout) {
   gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cPosBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.cBasePos, gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cNormBuf); gl.bufferData(gl.ARRAY_BUFFER, M3D.cBaseNorm, gl.DYNAMIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, M3D.cUvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geom.uvs), gl.STATIC_DRAW);
+  uploadCavIndices();
+}
+
+function uploadCavIndices() {
+  const gl = M3D.gl; if (!gl || !M3D.cavGeom) return;
   const bIdx = [], aIdx = [];
-  for (const [g, list] of Object.entries(geom.groups || {})) {
+  const mode = M3D.weaponDisplayMode || "all";
+  for (const [g, list] of Object.entries(M3D.cavGeom.groups || {})) {
+    if (_isGroupHiddenByWeaponMode(g, M3D.cavGroupRoles, mode)) continue;
     const arr = list[0].indices;
     const isAtt = _isAttGroup(g, M3D.cavGroupRoles);
-    if (isAtt && !TRACKS.cavalry.keepBase) continue;
     const dst = ((M3D.hasTexCavAtt || M3D.hasTexAtt || STATE.baseAttSha) && isAtt) ? aIdx : bIdx;
     for (let i = 0; i < arr.length; i++) dst.push(arr[i]);
   }
@@ -1460,25 +1508,21 @@ function toggleDrawerDock() {
   if (btn) btn.textContent = isLeft ? "⇄ 移到右側" : "⇄ 移到左側";
 }
 
-function toggleWeaponsVisible() {
-  M3D.weaponsVisible = !(M3D.weaponsVisible ?? !!TRACKS.infantry.keepBase);
-  const vis = M3D.weaponsVisible;
-  TRACKS.infantry.keepBase = vis;
-  TRACKS.cavalry.keepBase = vis;
-  const cbInf = document.getElementById("chkKeepBaseInf");
-  const cbCav = document.getElementById("chkKeepBaseCav");
-  if (cbInf) cbInf.checked = vis;
-  if (cbCav) cbCav.checked = vis;
+function setWeaponDisplayMode(mode) {
+  M3D.weaponDisplayMode = mode || "all";
+  _syncWeaponDisplayButtons();
   for (const g of Object.keys(M3D.geom?.groups || {})) {
-    if (_isAttGroup(g, M3D.groupRoles)) M3D.hiddenGroups[g] = !vis;
+    if (_isAttGroup(g, M3D.groupRoles)) {
+      M3D.hiddenGroups[g] = _isGroupHiddenByWeaponMode(g, M3D.groupRoles, M3D.weaponDisplayMode);
+    }
   }
-  for (const g of Object.keys(M3D.cavGeom?.groups || {})) {
-    if (_isAttGroup(g, M3D.cavGroupRoles)) M3D.hiddenGroups[g] = !vis;
-  }
+  if (M3D.geom) renderPartsBar();
   uploadIndices();
-  if (typeof uploadCavIndices === "function" && M3D.cavGeom) uploadCavIndices();
-  const btn = document.getElementById("btnToggleWeapons");
-  if (btn) btn.textContent = vis ? "⚔ 武器：顯示" : "⚔ 武器：隱藏";
+  if (M3D.cavGeom) uploadCavIndices();
+}
+
+function toggleWeaponsVisible() {
+  setWeaponDisplayMode((M3D.weaponDisplayMode || "all") === "none" ? "all" : "none");
 }
 
 function toggleMountVisible() {
@@ -1748,10 +1792,16 @@ async function onTrackSkeletonChange(track, skipPartReload) {
     const slotSel = document.getElementById(dom.slotSel);
     if (slotSel) {
       slotSel.innerHTML = (d.slots || []).map(it => `<option value="${it.slot}">${it.slot}</option>`).join("") || `<option value="stand_a_idle">stand_a_idle</option>`;
+      const idleOpt = Array.from(slotSel.options).find(o => o.value.toLowerCase() === "stand_a_idle");
+      if (idleOpt) slotSel.value = idleOpt.value;
       tr.animSlot = slotSel.value;
     }
   } catch {}
   if (!skipPartReload) await loadTrackPartWall(track, 0);
+  const targetGeom = (track === "cavalry" && TRACKS.infantry.enabled && M3D.cavGeom) ? M3D.cavGeom : M3D.geom;
+  if (tr.enabled && targetGeom?.has_skin) {
+    await playTrackAnim(track, { silent: true });
+  }
 }
 
 function clearTrackWeapons(track) {
@@ -2171,6 +2221,12 @@ async function runComposePreview() {
   }
   const activeLabels = [infPayload.enabled ? "步兵" : "", cavPayload.enabled ? "騎兵" : ""].filter(Boolean).join("＋") || "素體";
   document.getElementById("composeLog").textContent = `✅ 合成完成 [${activeLabels}]：${res.geometry.vertex_count} 頂點, rig=${res.rig.rig_family}, atlas格數=${res.placements.length}`;
+  if (infPayload.enabled && M3D.geom?.has_skin) {
+    await playTrackAnim("infantry", { silent: true });
+  }
+  if (cavPayload.enabled && ((infPayload.enabled && M3D.cavGeom?.has_skin) || (!infPayload.enabled && M3D.geom?.has_skin))) {
+    await playTrackAnim("cavalry", { silent: true });
+  }
 }
 
 async function runHarvest(dry) {

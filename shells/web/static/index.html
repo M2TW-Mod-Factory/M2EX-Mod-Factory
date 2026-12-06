@@ -599,6 +599,27 @@
           </div>
           <div class="log-box" id="ingestLog" style="margin-top:12px;">等待操作...</div>
         </div>
+
+        <div class="card" id="localAnimUploadCard">
+          <h3>🦴 從本機瀏覽器直接抓取骨架與動作庫（<code>skeletons.idx/dat</code> ＋ <code>pack.idx/dat</code>）</h3>
+          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
+            當開發機沒有掛載遊戲本體目錄時，可直接從 Windows 瀏覽器挑選遊戲的 <code>data/animations</code> 資料夾（或選取 <code>skeletons.idx</code>、<code>skeletons.dat</code>、<code>pack.idx</code>、<code>pack.dat</code>），以 4 MB 分塊串流上傳並解包寫入 <code>asset-vault</code> 與資料庫（Demo 模式唯讀不開放）。
+          </p>
+          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <select id="animImportModId">
+              <option value="vanilla@m2tw">主程式 (vanilla@m2tw)</option>
+              <option value="kingdoms_americas@official">美洲 (kingdoms_americas@official)</option>
+              <option value="kingdoms_british_isles@official">不列顛 (kingdoms_british_isles@official)</option>
+              <option value="kingdoms_crusades@official">十字軍 (kingdoms_crusades@official)</option>
+              <option value="kingdoms_teutonic@official">條頓 (kingdoms_teutonic@official)</option>
+            </select>
+            <input id="localAnimFolderInput" type="file" webkitdirectory directory multiple style="display:none;" onchange="uploadLocalAnimArchives(Array.from(this.files || []), this)" />
+            <input id="localAnimFilesInput" type="file" multiple accept=".idx,.dat" style="display:none;" onchange="uploadLocalAnimArchives(Array.from(this.files || []), this)" />
+            <button class="btn btn-primary" onclick="document.getElementById('localAnimFolderInput').click()">📁 選擇 data/animations 資料夾並匯入</button>
+            <button class="btn" onclick="document.getElementById('localAnimFilesInput').click()">📄 手動多選 .idx / .dat 檔案</button>
+          </div>
+          <div class="log-box" id="animUploadLog">尚未上傳本機骨架／動作封存檔。</div>
+        </div>
       </section>
 
       <!-- TAB 4: SETTINGS -->
@@ -2005,6 +2026,129 @@ async function runIngest(commit, purge) {
   } catch (e) {
     document.getElementById("ingestLog").textContent = "錯誤：" + e.message;
     toast("消化失敗: " + e.message);
+  }
+}
+
+async function _sha256Hex(arrayBuffer) {
+  if (!window.crypto?.subtle) return "";
+  const hashBuf = await window.crypto.subtle.digest("SHA-256", arrayBuffer);
+  return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function uploadLocalAnimArchives(fileList, inputEl) {
+  const logEl = document.getElementById("animUploadLog");
+  if (!logEl) return;
+  logEl.textContent = `⏳ 正在檢查已選取的 ${fileList?.length || 0} 個檔案...`;
+  const modId = document.getElementById("animImportModId")?.value || "vanilla@m2tw";
+  const wantedNames = new Set(["skeletons.idx", "skeletons.dat", "pack.idx", "pack.dat"]);
+  const picked = Array.from(fileList || []).filter(f => wantedNames.has((f.name || "").toLowerCase()));
+  if (!picked.length) {
+    logEl.textContent = "⚠️ 選取的資料夾或檔案中找不到 skeletons.idx / skeletons.dat / pack.idx / pack.dat。";
+    if (inputEl) inputEl.value = "";
+    return;
+  }
+  const CHUNK = 1024 * 1024;
+  const CONCURRENCY = 6;
+  const expectedSizes = {};
+  let diagStep = "init";
+  let diagUrl = "";
+  try {
+    diagStep = "ping /api/health";
+    const ping = await fetch("/api/health", { cache: "no-store" });
+    if (!ping.ok) throw new Error(`health HTTP ${ping.status}`);
+
+    const postChunk = (url, buf) => new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", url, true);
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      xhr.timeout = 60000;
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { reject(new Error(`Invalid JSON: ${xhr.responseText?.slice(0, 120)}`)); }
+        } else {
+          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200)}`));
+        }
+      };
+      xhr.onerror = () => reject(new Error(`XHR network error (status=${xhr.status}, url=${url})`));
+      xhr.ontimeout = () => reject(new Error(`XHR timeout (url=${url})`));
+      xhr.send(buf);
+    });
+
+    for (let i = 0; i < picked.length; i++) {
+      const f = picked[i];
+      expectedSizes[f.name.toLowerCase()] = f.size;
+      const offsets = [];
+      for (let off = 0; off < f.size || (f.size === 0 && off === 0); off += CHUNK) {
+        offsets.push(off);
+      }
+      let nextIdx = 0;
+      let doneChunks = 0;
+      let doneBytes = 0;
+      const total = Math.max(1, f.size);
+
+      const uploadOneChunk = async (off) => {
+        diagStep = `read_slice ${f.name}@${off}`;
+        const slice = f.slice(off, Math.min(f.size, off + CHUNK));
+        const buf = await slice.arrayBuffer();
+        const sha = await _sha256Hex(buf);
+        const url = `/api/composer/import-anim-file?filename=${encodeURIComponent(f.name)}&mod_id=${encodeURIComponent(modId)}&offset=${off}&total_size=${f.size}&chunk_sha256=${sha}`;
+        diagUrl = url;
+        let lastErr = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          try {
+            diagStep = `upload ${f.name}@${off} (${buf.byteLength}B, try ${attempt})`;
+            const j = await postChunk(url, buf);
+            if (j.chunk_bytes !== buf.byteLength) {
+              throw new Error(`寫入長度不符 (${j.chunk_bytes} != ${buf.byteLength})`);
+            }
+            return buf.byteLength;
+          } catch (e) {
+            lastErr = e;
+            if (attempt < 3) await new Promise(r => setTimeout(r, 350 * attempt));
+          }
+        }
+        throw lastErr;
+      };
+
+      // Send offset 0 first so server pre-truncates target file cleanly, then parallelize remaining chunks
+      if (offsets.length) {
+        logEl.textContent = `⏳ 正在傳送 (${i + 1}/${picked.length}) ${f.name} 第 1/${offsets.length} 塊...`;
+        const firstBytes = await uploadOneChunk(offsets[0]);
+        doneChunks = 1;
+        doneBytes += firstBytes;
+        nextIdx = 1;
+        logEl.textContent = `⏳ [${CONCURRENCY} 線程並行] (${i + 1}/${picked.length}) ${f.name} · ${(doneBytes / 1048576).toFixed(1)} / ${(f.size / 1048576).toFixed(1)} MB (${Math.round((doneBytes / total) * 100)}%)`;
+      }
+
+      const worker = async () => {
+        while (nextIdx < offsets.length) {
+          const idx = nextIdx++;
+          const nBytes = await uploadOneChunk(offsets[idx]);
+          doneChunks++;
+          doneBytes += nBytes;
+          const pct = Math.round((doneBytes / total) * 100);
+          logEl.textContent = `⏳ [${CONCURRENCY} 線程並行] (${i + 1}/${picked.length}) ${f.name} · ${(doneBytes / 1048576).toFixed(1)} / ${(f.size / 1048576).toFixed(1)} MB (${pct}%) · ${doneChunks}/${offsets.length} 塊校驗 OK`;
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, Math.max(0, offsets.length - 1)) }, worker));
+    }
+
+    diagStep = "commit";
+    diagUrl = "/api/composer/import-anim-commit";
+    logEl.textContent = "⏳ 全部檔案傳輸與大小校驗完成，正在解包寫入 asset-vault 與資料庫...";
+    const res = await api("/api/composer/import-anim-commit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mod_id: modId, expected_sizes: expectedSizes }),
+    });
+    logEl.textContent = JSON.stringify(res, null, 2);
+    toast("✅ 骨架與動作庫匯入完成！");
+  } catch (err) {
+    logEl.textContent = `❌ 匯入失敗 [${diagStep}]：${err?.message || err}`;
+    toast("匯入失敗: " + (err?.message || err));
+  } finally {
+    if (inputEl) inputEl.value = "";
   }
 }
 

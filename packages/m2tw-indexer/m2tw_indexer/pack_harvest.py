@@ -11,8 +11,9 @@ from typing import Any
 
 from m2tw_core.cas import object_path
 from m2tw_core.config import FactoryConfig
-from m2tw_indexer.db import rebuild_db
+from m2tw_indexer.db import connect, rebuild_db
 from m2tw_indexer.parsers.packfile import list_pack_entries, read_pack_entry_bytes
+from m2tw_mesh.cas_idx import iter_pack_anim_entries, iter_skeleton_dat_entries
 
 OFFICIAL_PACK_MAP: dict[str, str] = {
     "vanilla@m2tw": "packs",
@@ -138,4 +139,83 @@ def harvest_official_packs(
         "total_mb": round(total_bytes / (1024 * 1024), 2),
         "per_mod": per_mod,
         "db_stats": db_stats,
+    }
+
+
+def import_animation_dir(
+    cfg: FactoryConfig,
+    anim_dir: Path,
+    *,
+    mod_id: str = "vanilla@m2tw",
+) -> dict[str, Any]:
+    """Unpack `skeletons.idx`+`skeletons.dat` and `pack.idx`+`pack.dat` into `asset-vault` & DB."""
+    entries: list[tuple[str, bytes]] = []
+    skel_idx = anim_dir / "skeletons.idx"
+    skel_dat = anim_dir / "skeletons.dat"
+    skel_count = 0
+    if skel_idx.is_file() and skel_dat.is_file():
+        for name, raw in iter_skeleton_dat_entries(skel_idx.read_bytes(), skel_dat.read_bytes()):
+            entries.append((f"data/animations/_skeletons/{name.lower()}.cas", raw))
+            skel_count += 1
+
+    pack_idx = anim_dir / "pack.idx"
+    pack_dat = anim_dir / "pack.dat"
+    anim_count = 0
+    if pack_idx.is_file() and pack_dat.is_file():
+        for rel, raw in iter_pack_anim_entries(pack_idx.read_bytes(), pack_dat.read_bytes()):
+            norm = rel.replace("\\", "/").lstrip("/").lower()
+            if not norm.startswith("data/animations/") and not norm.startswith("mods/"):
+                norm = f"data/animations/{norm}"
+            entries.append((norm, raw))
+            anim_count += 1
+
+    if not entries:
+        raise ValueError("No valid skeleton or animation entries found in uploaded files")
+
+    idx_path = cfg.indexes_dir / f"{mod_id}.json"
+    idx_doc = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.is_file() else None
+    idx_files = idx_doc.get("files", {}) if idx_doc else None
+
+    conn = connect(config=cfg)
+    conn.execute(
+        "INSERT OR IGNORE INTO mods(mod_id, engine, name, official_base) VALUES (?, 'm2tw', ?, 1)",
+        (mod_id, mod_id),
+    )
+
+    new_blobs = 0
+    skipped_blobs = 0
+    total_bytes = 0
+    for rel_path, raw in entries:
+        sha = hashlib.sha256(raw).hexdigest()
+        total_bytes += len(raw)
+        if _has_blob(cfg, sha):
+            skipped_blobs += 1
+        else:
+            dst = object_path(cfg.media_objects_dir, sha)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(raw)
+            new_blobs += 1
+        conn.execute(
+            "INSERT OR IGNORE INTO blobs(sha256, vault, size) VALUES (?, 'media', ?)",
+            (sha, len(raw)),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO files(mod_id, rel_path, sha256) VALUES (?, ?, ?)",
+            (mod_id, rel_path, sha),
+        )
+        if idx_files is not None:
+            idx_files[rel_path] = {"vault": "media", "sha256": sha, "size": len(raw)}
+
+    conn.commit()
+    if idx_doc is not None:
+        idx_path.write_text(json.dumps(idx_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    return {
+        "ok": True,
+        "mod_id": mod_id,
+        "skeletons_extracted": skel_count,
+        "animations_extracted": anim_count,
+        "new_blobs": new_blobs,
+        "skipped_existing": skipped_blobs,
+        "total_mb": round(total_bytes / (1024 * 1024), 2),
     }

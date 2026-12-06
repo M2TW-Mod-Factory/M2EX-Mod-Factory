@@ -1224,7 +1224,15 @@ def load_skeleton_anim(cfg: FactoryConfig, skeleton: str, slot: str) -> dict[str
 
     cas_rel = found_cas or f"data/animations/{skeleton}/{skeleton}_{slot}.cas"
     anim_data = None
-    if cfg.game_root:
+    anim_row = conn.execute(
+        "SELECT f.sha256 FROM files f WHERE LOWER(f.rel_path) = ? LIMIT 1",
+        (cas_rel.lower(),),
+    ).fetchone()
+    if anim_row:
+        anim_path = object_path(cfg.media_objects_dir, anim_row[0])
+        if anim_path.is_file():
+            anim_data = parse_pack_anim_bytes(anim_path.read_bytes())
+    if anim_data is None and cfg.game_root:
         anim_bytes = read_pack_anim_entry(cfg.game_root / "data/animations", cas_rel)
         if not anim_bytes and cas_rel.lower().startswith("mods/"):
             dlc = cas_rel.split("/")[1]
