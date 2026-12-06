@@ -352,6 +352,7 @@ public static class M2MeshMerger {
         maxVert = 0; tailOffset = 0; firstPos = -1;
         int n = raw.Length;
         if (n < 80) return list;
+        if (!Encoding.ASCII.GetString(raw, 4, 22).Equals("serialization::archive", StringComparison.Ordinal)) return list;
 
         int pos = -1;
         int limit = Math.Min(0x90, n - 16);
@@ -529,7 +530,12 @@ public static class M2MeshMerger {
                         byte[] tc = BitConverter.GetBytes(sm.TriCount);
                         ms.Write(tc, 0, 4);
                         for (int t = 0; t < sm.Indices.Length; t++) {
-                            byte[] vb = BitConverter.GetBytes((ushort)(sm.Indices[t] + vcountA));
+                            int shiftedIdx = sm.Indices[t] + vcountA;
+                            if (shiftedIdx > 65535) {
+                                File.WriteAllBytes(outPath, bodyRaw);
+                                return false;
+                            }
+                            byte[] vb = BitConverter.GetBytes((ushort)shiftedIdx);
                             ms.Write(vb, 0, 2);
                         }
                     }
@@ -640,7 +646,7 @@ if ($packWanted.Count -gt 0) {
     foreach ($sr in $searchRoots) {
         $pdir = Join-Path $sr 'packs'
         if (Test-Path $pdir -PathType Container) {
-            Get-ChildItem -Path $pdir -Filter '*.pack' -File | ForEach-Object { $packFiles.Add($_.FullName) }
+            Get-ChildItem -Path $pdir -Filter '*.pack' -File | Sort-Object Name -Descending | ForEach-Object { $packFiles.Add($_.FullName) }
         }
     }
     if ($packFiles.Count -gt 0) {
@@ -663,22 +669,24 @@ if ($recipe.mesh_syntheses -and @($recipe.mesh_syntheses).Count -gt 0) {
         $outFull = Join-Path $modDir (([string]$msyn.out_mesh) -replace '/', '\')
         if ([M2MeshMerger]::TryMergeToFile($bodyFull, $attachFull, $outFull)) {
             $synthesizedMeshes++
+            $meshRelNoData = ([string]$msyn.out_mesh) -replace '^data/', ''
+            $texRows = @()
+            foreach ($tr in @($msyn.tex_rows)) { if ($null -ne $tr -and [string]$tr -ne '') { $texRows += [string]$tr } }
+            $attRows = @()
+            foreach ($ar in @($msyn.att_rows)) { if ($null -ne $ar -and [string]$ar -ne '') { $attRows += [string]$ar } }
+            if ($texRows.Count -gt 0) {
+                $blk = [M2ModelDbPatcher]::BuildBlock(
+                    [string]$msyn.model_name,
+                    $meshRelNoData,
+                    [string[]]$texRows,
+                    [string[]]$attRows,
+                    [string]$msyn.mount_type,
+                    [string]$msyn.skeleton_pri,
+                    [string]$msyn.pri_anim
+                )
+                $mdbBlocks.Add($blk)
+            }
         }
-        $meshRelNoData = ([string]$msyn.out_mesh) -replace '^data/', ''
-        $texRows = @()
-        foreach ($tr in @($msyn.tex_rows)) { $texRows += [string]$tr }
-        $attRows = @()
-        foreach ($ar in @($msyn.att_rows)) { $attRows += [string]$ar }
-        $blk = [M2ModelDbPatcher]::BuildBlock(
-            [string]$msyn.model_name,
-            $meshRelNoData,
-            $texRows,
-            $attRows,
-            [string]$msyn.mount_type,
-            [string]$msyn.skeleton_pri,
-            [string]$msyn.pri_anim
-        )
-        $mdbBlocks.Add($blk)
     }
     $mdbPath = Join-Path $modDir 'data\unit_models\battle_models.modeldb'
     if (Test-Path $mdbPath -PathType Leaf) {
@@ -734,7 +742,7 @@ if ($exeName -ne 'M2EX.exe') {
     if (Test-Path $eduPath -PathType Leaf) {
         $eduRaw = [System.IO.File]::ReadAllText($eduPath, [System.Text.Encoding]::UTF8)
         $eduClean = $eduRaw -replace '(?m)^dismount_\w+.*\r?\n', ''
-        $eduClean = $eduClean -replace ',\s*can_dismount\b', '' -replace ',\s*dismount_\w+=[^,\r\n]+', ''
+        $eduClean = $eduClean -replace '(?:,\s*|\b)can_dismount(?:,\s*)?', '' -replace '(?:,\s*|\b)dismount_\w+=[^,\r\n]+(?:,\s*)?', ''
         [System.IO.File]::WriteAllText($eduPath, $eduClean, [System.Text.Encoding]::UTF8)
         Write-Host '[i] M2EX.exe not found; stripped M2EX dismount tokens for vanilla compatibility.' -ForegroundColor Yellow
     }

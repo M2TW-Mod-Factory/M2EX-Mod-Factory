@@ -76,7 +76,7 @@ def _len_str(s: str) -> str:
     return f"{len(s)} {s}" if s else "0"
 
 
-def _serialize_modeldb_doc(doc: dict[str, Any]) -> str:
+def _serialize_modeldb_doc(doc: dict[str, Any], *, is_first: bool = False) -> str:
     """Serialize a structured modeldb record into Boost ``serialization::archive 3`` text."""
     raw_block = str(doc.get("raw_block") or "").strip()
     if raw_block and not raw_block.startswith("22 serialization::archive"):
@@ -94,13 +94,14 @@ def _serialize_modeldb_doc(doc: dict[str, Any]) -> str:
     fatts = list(doc.get("faction_attachments") or doc.get("attachments") or [])
     skels = list(doc.get("skeletons") or ([doc["skeleton"]] if doc.get("skeleton") else []))
 
-    scale = doc.get("scale", 1.0)
-    parts: list[str] = [f"{_len_str(name)} {scale} 0 0", f"{len(meshes)} 0 0"]
+    scale = doc.get("scale", 1)
+    trk = "0 0 " if is_first else ""
+    parts: list[str] = [f"{_len_str(name)} {scale} {trk}{len(meshes)} {trk}".strip()]
     for idx, mpath in enumerate(meshes):
         dist = 121 * (idx + 1) * (idx + 1)
         parts.append(f"{_len_str(mpath)} {dist}")
 
-    parts.append(f"0 0 {len(ftexs)} 0 0")
+    parts.append(f"{trk}{len(ftexs)} {trk}".strip())
     for ft in ftexs:
         fac = str(ft.get("faction") or "")
         diff = str(ft.get("diffuse") or ft.get("diffuse_path") or "")
@@ -108,7 +109,7 @@ def _serialize_modeldb_doc(doc: dict[str, Any]) -> str:
         spr = str(ft.get("sprite") or ft.get("sprite_path") or "")
         parts.extend([_len_str(fac), _len_str(diff), _len_str(norm), _len_str(spr)])
 
-    parts.append(f"0 0 {len(fatts)} 0 0")
+    parts.append(f"{trk}{len(fatts)} {trk}".strip())
     for fa in fatts:
         fac = str(fa.get("faction") or "")
         diff = str(fa.get("diffuse") or fa.get("diffuse_path") or "")
@@ -122,7 +123,7 @@ def _serialize_modeldb_doc(doc: dict[str, Any]) -> str:
     skel_pri = str(skels[0]) if skels else "MTW2_Swordsman"
     skel_sec = str(skels[1]) if len(skels) > 1 else ""
     pri_anim = str(doc.get("primary_weapon_anim") or ("MTW2_HR_Bow_Primary" if "bow" in skel_pri.lower() else "MTW2_Sword_Primary"))
-    parts.append("0 0 1")
+    parts.append(f"{trk}1".strip())
     parts.append(_len_str(mount_type))
     if skel_sec:
         sec_anim = str(doc.get("secondary_weapon_anim") or ("MTW2_Mace_Primary" if "mace" in skel_sec.lower() else "MTW2_Sword_Primary"))
@@ -567,7 +568,7 @@ def compile_mod_from_spec_json(
         mdb_dir.mkdir(parents=True, exist_ok=True)
         mdb_out = mdb_dir / "battle_models.modeldb"
         header = f"22 serialization::archive 3 0 0 0 0 {len(models)} 0 0"
-        body = [_serialize_modeldb_doc(m_doc) for m_doc in models.values()]
+        body = [_serialize_modeldb_doc(m_doc, is_first=(i == 0)) for i, m_doc in enumerate(models.values())]
         mdb_out.write_text(header + "\n" + "\n".join(body) + "\n", encoding="latin-1")
         files_written.append(str(mdb_out))
 
