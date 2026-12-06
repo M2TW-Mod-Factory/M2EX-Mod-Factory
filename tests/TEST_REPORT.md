@@ -1,8 +1,8 @@
 # M2EX-Mod-Factory Test Report
 
-- **Timestamp (UTC)**: `2026-12-06T05:23:58.360513+00:00`
+- **Timestamp (UTC)**: `2026-12-06T05:31:16.881128+00:00`
 - **Environment**: `Linux 7.3.5-arch1-1 (x86_64)` | Python `3.14.10`
-- **Result**: `PASS` (34/34 passed, 0 skipped, 0 failed, 0 errors in `1.41s`)
+- **Result**: `PASS` (35/35 passed, 0 skipped, 0 failed, 0 errors in `1.459s`)
 
 | Test Case | Status | Detail |
 | :--- | :---: | :--- |
@@ -23,6 +23,7 @@
 | `test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_emblem_uv_overlap_detection` | **PASS** |  |
 | `test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_modeldb_roundtrip_and_length_prefix` | **PASS** |  |
 | `test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_studio_tga_unit_card_and_eligibility` | **PASS** |  |
+| `test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_emblem_stamp_and_per_faction_texture_mode` | **PASS** |  |
 | `test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_faction_texture_auto_match_and_synthesis` | **PASS** |  |
 | `test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_interactive_flood_recolor_api_and_page` | **PASS** |  |
 | `test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_runtime_db_recipe_crud_and_api_bind` | **PASS** |  |

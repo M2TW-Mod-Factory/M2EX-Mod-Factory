@@ -749,6 +749,15 @@ def create_app(config_path: str | None = None) -> FastAPI:
         source_asset_id = str(payload.get("source_asset_id") or recipe_obj.get("unit_id") or "").strip()
         unit_id = str(payload.get("unit_id") or recipe_code or f"custom_{recipe_sha[:8]}").strip()
         skin_sha = str(recipe_obj.get("skin_texture_sha") or "").strip().lower()
+        texture_mode = str(payload.get("texture_mode") or "shared").strip().lower()
+        if texture_mode not in {"shared", "per_faction"}:
+            texture_mode = "shared"
+        raw_ftex = payload.get("faction_textures")
+        ftex_map: dict[str, str] = {}
+        if isinstance(raw_ftex, dict):
+            for fk, fv in raw_ftex.items():
+                if str(fk).strip() and str(fv).strip():
+                    ftex_map[str(fk).strip().lower()] = str(fv).strip().lower()
 
         spec_path = cfg.projects_dir / project_name / "layers" / "02_custom_units" / "units_spec.json"
         if spec_path.is_file():
@@ -763,7 +772,14 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "recipe_sha256": recipe_sha,
             "source_asset_id": source_asset_id,
             "naming_mode": "shared",
-            "factions": [{"faction_id": fid, "texture_sha256": skin_sha} for fid in factions_list],
+            "texture_mode": texture_mode,
+            "factions": [
+                {
+                    "faction_id": fid,
+                    "texture_sha256": (ftex_map.get(fid.lower()) or skin_sha) if texture_mode == "per_faction" else skin_sha,
+                }
+                for fid in factions_list
+            ],
             "shared": {
                 "edu_type": unit_id.replace("_", " "),
                 "native_name": display_name or unit_id,
@@ -1359,6 +1375,64 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "width": res["width"],
             "height": res["height"],
             "pixels_changed": res["pixels_changed"],
+            "preview_png_b64": base64.b64encode(res["png_bytes"]).decode("ascii"),
+        }
+
+    @app.post("/api/texture/stamp-emblem")
+    def api_texture_stamp_emblem(payload: dict[str, Any]) -> dict[str, Any]:
+        import base64
+        import hashlib
+        from m2tw_atlas.reskin import stamp_emblem_on_texture_bytes
+        from orchestrator.ui_art_registry import is_valid_sha256
+
+        cfg = _cfg()
+        src_sha = str(payload.get("source_sha256") or "").strip().lower()
+        if not is_valid_sha256(src_sha):
+            raise HTTPException(status_code=400, detail="Valid source_sha256 is required")
+        p = object_path(cfg.media_objects_dir, src_sha)
+        if not p.is_file():
+            p = object_path(cfg.data_objects_dir, src_sha)
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail="Source texture not found in CAS")
+
+        emb_b64 = str(payload.get("emblem_b64") or "").strip()
+        if not emb_b64:
+            raise HTTPException(status_code=400, detail="emblem_b64 is required")
+        if "," in emb_b64 and emb_b64.startswith("data:"):
+            emb_b64 = emb_b64.split(",", 1)[1]
+        try:
+            emb_bytes = base64.b64decode(emb_b64, validate=False)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid emblem_b64: {exc}")
+
+        try:
+            res = stamp_emblem_on_texture_bytes(
+                p.read_bytes(),
+                emb_bytes,
+                x=int(payload.get("x") or 0),
+                y=int(payload.get("y") or 0),
+                width=int(payload.get("width") or 0),
+                height=int(payload.get("height") or 0),
+                opacity=float(payload.get("opacity") if payload.get("opacity") is not None else 0.95),
+                blend_shading=bool(payload.get("blend_shading", True)),
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+        tex_bytes = res["texture_bytes"]
+        new_sha = hashlib.sha256(tex_bytes).hexdigest()
+        dst = object_path(cfg.media_objects_dir, new_sha)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.is_file():
+            dst.write_bytes(tex_bytes)
+
+        return {
+            "ok": True,
+            "source_sha256": src_sha,
+            "texture_sha256": new_sha,
+            "width": res["width"],
+            "height": res["height"],
+            "emblem_box": res["emblem_box"],
             "preview_png_b64": base64.b64encode(res["png_bytes"]).decode("ascii"),
         }
 

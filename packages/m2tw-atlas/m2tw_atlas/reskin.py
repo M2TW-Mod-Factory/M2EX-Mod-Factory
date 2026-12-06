@@ -432,3 +432,74 @@ def flood_recolor_texture_bytes(
         "png_bytes": png_buf.getvalue(),
         "texture_bytes": tex_bytes,
     }
+
+
+def stamp_emblem_on_texture_bytes(
+    raw_bytes: bytes,
+    emblem_bytes: bytes,
+    *,
+    x: int = 0,
+    y: int = 0,
+    width: int = 0,
+    height: int = 0,
+    opacity: float = 0.95,
+    blend_shading: bool = True,
+) -> dict[str, Any]:
+    """Composite a faction emblem/crest onto a `.texture`/image with optional shading blend."""
+    import io
+
+    Image = _require_pil()[0]
+    base_im, hdr48 = decode_texture_bytes(raw_bytes)
+    base_rgba = base_im.convert("RGBA")
+    bw, bh = base_rgba.size
+
+    emb = Image.open(io.BytesIO(emblem_bytes)).convert("RGBA")
+    tw = int(width) if int(width) > 0 else max(16, bw // 4)
+    th = int(height) if int(height) > 0 else max(16, int(round(emb.height * (tw / max(1, emb.width)))))
+    emb = emb.resize((tw, th), Image.Resampling.LANCZOS)
+
+    op = max(0.0, min(1.0, float(opacity)))
+    px_x = max(0, min(bw - 1, int(x)))
+    px_y = max(0, min(bh - 1, int(y)))
+
+    out_im = base_rgba.copy()
+    base_px = out_im.load()
+    emb_px = emb.load()
+    for ey in range(th):
+        dy = px_y + ey
+        if dy >= bh:
+            break
+        for ex in range(tw):
+            dx = px_x + ex
+            if dx >= bw:
+                break
+            er, eg, eb, ea = emb_px[ex, ey]
+            if ea == 0:
+                continue
+            br, bg, bb, ba = base_px[dx, dy]
+            if ba == 0:
+                continue
+            alpha = (ea / 255.0) * op
+            if blend_shading:
+                luma = (0.299 * br + 0.587 * bg + 0.114 * bb) / 255.0
+                shade = max(0.35, min(1.25, luma * 1.35))
+                er_s = min(255, int(er * shade))
+                eg_s = min(255, int(eg * shade))
+                eb_s = min(255, int(eb * shade))
+            else:
+                er_s, eg_s, eb_s = er, eg, eb
+            nr = max(0, min(255, int(br * (1.0 - alpha) + er_s * alpha)))
+            ng = max(0, min(255, int(bg * (1.0 - alpha) + eg_s * alpha)))
+            nb = max(0, min(255, int(bb * (1.0 - alpha) + eb_s * alpha)))
+            base_px[dx, dy] = (nr, ng, nb, ba)
+
+    png_buf = io.BytesIO()
+    out_im.save(png_buf, format="PNG")
+    tex_bytes = encode_image_to_m2tw_texture(out_im, header_48=hdr48)
+    return {
+        "width": bw,
+        "height": bh,
+        "emblem_box": [px_x, px_y, tw, th],
+        "png_bytes": png_buf.getvalue(),
+        "texture_bytes": tex_bytes,
+    }

@@ -382,14 +382,21 @@
             <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
               <div class="field"><label>配方代號 (Recipe Code)</label><select id="bindRecipeSel" onchange="onBindRecipeChange()"><option value="">(載入已儲存配方...)</option></select></div>
               <div class="field"><label>兵種代號 (Unit ID / Dict)</label><input id="bindUnitId" placeholder="例：hre_gothic_elite" /></div>
-              <div class="field"><label>歸屬勢力 (逗號分隔)</label><input id="bindFactions" placeholder="例：hre, teutons" /></div>
+              <div class="field"><label>歸屬勢力 (逗號分隔)</label><input id="bindFactions" placeholder="例：hre, teutons" oninput="renderFactionTexRows()" /></div>
               <div class="field"><label>遊戲內顯示名稱</label><input id="bindDisplayName" placeholder="例：神聖羅馬近衛哥德騎士" /></div>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1.6fr auto;gap:10px;align-items:end;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:10px;align-items:end;margin-bottom:8px;">
+              <div class="field"><label>貼圖策略</label>
+                <select id="bindTextureMode" onchange="renderFactionTexRows()">
+                  <option value="shared">共用同一張貼圖 (Shared)</option>
+                  <option value="per_faction">各勢力獨立貼圖 / 國徽 (Per-Faction)</option>
+                </select>
+              </div>
               <div class="field"><label>簡短說明 (descr_short)</label><input id="bindDescrShort" placeholder="重裝雙手劍精銳步兵" /></div>
               <div class="field"><label>詳細說明 (descr)</label><input id="bindDescr" placeholder="身披哥德全身板甲的帝國精銳..." /></div>
               <button class="btn btn-primary" onclick="bindRecipeToProject()">📌 綁定並加入專案</button>
             </div>
+            <div id="bindFactionTexBox" style="display:none;background:#0b0e14;border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:6px;"></div>
           </div>
           <div class="card">
             <h3>＋ 本專案追加的新兵種（<code>added_units</code>）</h3>
@@ -1189,22 +1196,79 @@ async function saveBaseUnitOverride() {
   loadBaseUnits(STATE.baseOffset);
 }
 
+STATE.savedRecipesCache = [];
+
 async function loadSavedRecipesForBind() {
   const sel = document.getElementById("bindRecipeSel");
   if (!sel) return;
   try {
     const d = await api("/api/composer/recipes");
     const list = d.recipes || [];
+    STATE.savedRecipesCache = list;
     sel.innerHTML = `<option value="">(選擇紙娃娃配方代號，共 ${list.length} 筆...)</option>` +
       list.map(r => `<option value="${r.recipe_code}">${r.recipe_code} — ${r.label}</option>`).join("");
   } catch (_) {}
 }
+
+function getSelectedRecipeBaseSha() {
+  const code = document.getElementById("bindRecipeSel")?.value || "";
+  const hit = (STATE.savedRecipesCache || []).find(r => r.recipe_code === code);
+  return hit?.recipe?.skin_texture_sha || "";
+}
+
+function renderFactionTexRows() {
+  const mode = document.getElementById("bindTextureMode")?.value || "shared";
+  const box = document.getElementById("bindFactionTexBox");
+  if (!box) return;
+  if (mode !== "per_faction") {
+    box.style.display = "none";
+    return;
+  }
+  const facs = (document.getElementById("bindFactions")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!facs.length) {
+    box.style.display = "block";
+    box.innerHTML = `<div style="font-size:12px;color:var(--muted);">請先在上方「歸屬勢力」輸入勢力（例如：<code>hre, teutons</code>），即可個別設定或開啟油漆桶/國徽編輯。</div>`;
+    return;
+  }
+  const baseSha = getSelectedRecipeBaseSha();
+  box.style.display = "block";
+  box.innerHTML = `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px;">🎨 各勢力獨立貼圖設定（留空＝沿用配方範本貼圖，或點右方按鈕改色／貼國徽後自動回填）</div>` +
+    facs.map(f => `
+      <div style="display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;margin-bottom:6px;">
+        <b style="font-size:12px;">${f}</b>
+        <input data-ftex="${f}" placeholder="沿用範本 (${baseSha ? baseSha.slice(0, 10) : '未指定'}) 或貼入修改後 SHA-256" style="font-family:monospace;font-size:11px;" />
+        <button class="btn" type="button" onclick="openFactionPainter('${f}')">🪣 改色/貼國徽</button>
+      </div>
+    `).join("");
+}
+
+function openFactionPainter(factionId) {
+  const curInput = document.querySelector(`[data-ftex="${factionId}"]`);
+  const sha = (curInput?.value || "").trim() || getSelectedRecipeBaseSha();
+  const url = sha
+    ? `/texture-painter?sha=${encodeURIComponent(sha)}&faction=${encodeURIComponent(factionId)}`
+    : `/texture-painter?faction=${encodeURIComponent(factionId)}`;
+  window.open(url, "_blank");
+}
+
+window.addEventListener("message", (ev) => {
+  const msg = ev.data;
+  if (!msg || msg.type !== "m2ex_texture_picked" || !msg.sha256) return;
+  if (msg.faction) {
+    const inp = document.querySelector(`[data-ftex="${msg.faction}"]`);
+    if (inp) {
+      inp.value = msg.sha256;
+      toast(`已為勢力 ${msg.faction} 連結新貼圖 (${msg.sha256.slice(0, 10)})`);
+    }
+  }
+});
 
 function onBindRecipeChange() {
   const code = document.getElementById("bindRecipeSel")?.value || "";
   if (code && !document.getElementById("bindUnitId").value) {
     document.getElementById("bindUnitId").value = code;
   }
+  renderFactionTexRows();
 }
 
 async function bindRecipeToProject() {
@@ -1215,11 +1279,20 @@ async function bindRecipeToProject() {
   const display_name = (document.getElementById("bindDisplayName")?.value || "").trim();
   const descr_short = (document.getElementById("bindDescrShort")?.value || "").trim();
   const descr = (document.getElementById("bindDescr")?.value || "").trim();
+  const texture_mode = document.getElementById("bindTextureMode")?.value || "shared";
+  const faction_textures = {};
+  if (texture_mode === "per_faction") {
+    document.querySelectorAll("[data-ftex]").forEach((el) => {
+      const f = el.getAttribute("data-ftex");
+      const v = (el.value || "").trim();
+      if (f && v) faction_textures[f] = v;
+    });
+  }
   if (!recipe_code && !unit_id) return toast("請先選擇配方代號或輸入兵種代號");
   await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/bind-recipe`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipe_code, unit_id, factions, display_name, descr_short, descr }),
+    body: JSON.stringify({ recipe_code, unit_id, factions, display_name, descr_short, descr, texture_mode, faction_textures }),
   });
   STATE.unitsSpec = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`);
   updateQueueBadge();

@@ -287,6 +287,86 @@ class TestPaperdollRecipeBinding(unittest.TestCase):
                 r_get2 = client.get("/api/composer/recipes/rcp_future_knight")
                 self.assertEqual(r_get2.json()["recipe"]["body_mesh_sha"], "c" * 64)
 
+    def test_emblem_stamp_and_per_faction_texture_mode(self) -> None:
+        import base64
+        import hashlib
+        import io
+        from PIL import Image
+        from m2tw_atlas.reskin import decode_texture_bytes, encode_image_to_m2tw_texture
+        from m2tw_core.cas import object_path
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cfg_file = root / "factory.config.local.json"
+            cfg_file.write_text(
+                json.dumps(
+                    {
+                        "schema": "m2ex-factory-config/v1",
+                        "paths": {
+                            "data_vault": "./data-vault",
+                            "media_vault": "./media-vault",
+                            "inbox": "./inbox",
+                            "projects": "./projects",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            cfg = FactoryConfig.load(str(cfg_file))
+            cfg.ensure_dirs()
+            (cfg.projects_dir / "emb_proj").mkdir(parents=True, exist_ok=True)
+
+            base_tex = encode_image_to_m2tw_texture(Image.new("RGBA", (32, 32), (140, 140, 140, 255)))
+            base_sha = hashlib.sha256(base_tex).hexdigest()
+            bp = object_path(cfg.media_objects_dir, base_sha)
+            bp.parent.mkdir(parents=True, exist_ok=True)
+            bp.write_bytes(base_tex)
+
+            emb_buf = io.BytesIO()
+            Image.new("RGBA", (8, 8), (30, 80, 220, 255)).save(emb_buf, format="PNG")
+            emb_b64 = base64.b64encode(emb_buf.getvalue()).decode("ascii")
+
+            app = create_app(str(cfg_file))
+            with TestClient(app) as client:
+                r_stamp = client.post(
+                    "/api/texture/stamp-emblem",
+                    json={
+                        "source_sha256": base_sha,
+                        "emblem_b64": f"data:image/png;base64,{emb_b64}",
+                        "x": 8,
+                        "y": 8,
+                        "width": 12,
+                        "height": 12,
+                        "opacity": 1.0,
+                        "blend_shading": False,
+                    },
+                )
+                self.assertEqual(r_stamp.status_code, 200, r_stamp.text)
+                new_sha = r_stamp.json()["texture_sha256"]
+                out_im, _ = decode_texture_bytes(object_path(cfg.media_objects_dir, new_sha).read_bytes())
+                self.assertEqual(out_im.getpixel((0, 0))[:3], (140, 140, 140))
+                r, g, b = out_im.getpixel((12, 12))[:3]
+                self.assertGreater(b, r)
+
+                r_bind = client.post(
+                    "/api/projects/emb_proj/bind-recipe",
+                    json={
+                        "recipe_code": "rcp_emb_unit",
+                        "unit_id": "emb_unit",
+                        "factions": "hre, england",
+                        "display_name": "徽章騎士",
+                        "texture_mode": "per_faction",
+                        "faction_textures": {"hre": base_sha, "england": new_sha},
+                    },
+                )
+                self.assertEqual(r_bind.status_code, 200)
+                spec = json.loads((cfg.projects_dir / "emb_proj" / "layers" / "02_custom_units" / "units_spec.json").read_text(encoding="utf-8"))
+                au = spec["added_units"][0]
+                self.assertEqual(au["texture_mode"], "per_faction")
+                by_fac = {f["faction_id"]: f["texture_sha256"] for f in au["factions"]}
+                self.assertEqual(by_fac["hre"], base_sha)
+                self.assertEqual(by_fac["england"], new_sha)
+
 
 if __name__ == "__main__":
     unittest.main()

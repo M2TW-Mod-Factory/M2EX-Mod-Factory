@@ -91,9 +91,33 @@
       <div class="swatch-grid" id="swatchGrid"></div>
 
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <h3 style="margin-bottom:8px;">🛡 貼上國徽 / 徽章（Emblem）</h3>
+        <div class="row" style="margin-bottom:8px;">
+          <button class="btn btn-primary" id="btnModePaint" type="button" onclick="setToolMode('paint')">🪣 油漆桶模式</button>
+          <button class="btn" id="btnModeEmblem" type="button" onclick="setToolMode('emblem')">🛡 國徽定位模式</button>
+        </div>
+        <input type="file" id="emblemFile" accept="image/*" style="width:100%;margin-bottom:8px;" />
+        <div class="row" style="margin-bottom:8px;">
+          <label style="font-size:11px;">X <input id="embX" type="number" value="64" style="width:64px;" oninput="redrawWithEmblemOverlay()" /></label>
+          <label style="font-size:11px;">Y <input id="embY" type="number" value="64" style="width:64px;" oninput="redrawWithEmblemOverlay()" /></label>
+          <label style="font-size:11px;">寬 <input id="embW" type="number" value="128" style="width:68px;" oninput="redrawWithEmblemOverlay()" /></label>
+          <label style="font-size:11px;">透明度 <input id="embOp" type="number" step="0.05" min="0.1" max="1" value="0.95" style="width:64px;" /></label>
+        </div>
+        <div class="row" style="margin-bottom:8px;">
+          <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="chkEmbShade" checked /> 融合衣甲陰影明暗
+          </label>
+          <button class="btn btn-primary" id="btnStampEmblem" type="button" onclick="applyEmblemStamp()" disabled>🛡 套用國徽到此貼圖</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
         <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">目前產出 `.texture` SHA-256：</div>
         <input id="outSha" readonly placeholder="尚未填色" style="width:100%;font-family:monospace;font-size:11px;margin-bottom:8px;" />
-        <button class="btn" style="width:100%;" onclick="copyOutSha()">📋 複製新貼圖 SHA-256</button>
+        <div class="row">
+          <button class="btn" style="flex:1;" onclick="copyOutSha()">📋 複製 SHA-256</button>
+          <button class="btn btn-primary" id="btnSendBack" style="flex:1;display:none;" onclick="sendBackToFaction()">🔗 回填給勢力</button>
+        </div>
       </div>
     </aside>
   </div>
@@ -111,7 +135,106 @@ const STATE = {
   img: null,
   history: [],
   busy: false,
+  toolMode: "paint",
+  emblemImg: null,
+  emblemB64: "",
+  targetFaction: "",
 };
+
+function setToolMode(mode) {
+  STATE.toolMode = mode === "emblem" ? "emblem" : "paint";
+  document.getElementById("btnModePaint").classList.toggle("btn-primary", STATE.toolMode === "paint");
+  document.getElementById("btnModeEmblem").classList.toggle("btn-primary", STATE.toolMode === "emblem");
+  redrawWithEmblemOverlay();
+}
+
+function redrawWithEmblemOverlay() {
+  if (!STATE.img) return;
+  drawImageOnCanvas(STATE.img);
+  if (STATE.toolMode === "emblem" && STATE.emblemImg) {
+    const cvs = document.getElementById("paintCanvas");
+    const ctx = cvs.getContext("2d");
+    const x = parseInt(document.getElementById("embX").value || "0", 10);
+    const y = parseInt(document.getElementById("embY").value || "0", 10);
+    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
+    const h = Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth))));
+    ctx.save();
+    ctx.globalAlpha = parseFloat(document.getElementById("embOp").value || "0.95");
+    ctx.drawImage(STATE.emblemImg, x, y, w, h);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#d4a44a";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+}
+
+document.getElementById("emblemFile").addEventListener("change", (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    STATE.emblemB64 = String(rd.result || "");
+    const eimg = new Image();
+    eimg.onload = () => {
+      STATE.emblemImg = eimg;
+      document.getElementById("btnStampEmblem").disabled = !STATE.currentSha;
+      setToolMode("emblem");
+      document.getElementById("paintStatus").textContent = "🛡 已載入國徽，可在貼圖上點擊調整位置，再按「套用國徽到此貼圖」。";
+    };
+    eimg.src = STATE.emblemB64;
+  };
+  rd.readAsDataURL(f);
+});
+
+async function applyEmblemStamp() {
+  if (!STATE.currentSha || !STATE.emblemB64 || STATE.busy) return;
+  STATE.busy = true;
+  try {
+    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
+    const h = STATE.emblemImg ? Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth)))) : w;
+    const res = await fetch("/api/texture/stamp-emblem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_sha256: STATE.currentSha,
+        emblem_b64: STATE.emblemB64,
+        x: parseInt(document.getElementById("embX").value || "0", 10),
+        y: parseInt(document.getElementById("embY").value || "0", 10),
+        width: w,
+        height: h,
+        opacity: parseFloat(document.getElementById("embOp").value || "0.95"),
+        blend_shading: document.getElementById("chkEmbShade").checked,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    STATE.history.push({ sha: STATE.currentSha, src: STATE.img.src });
+    document.getElementById("btnUndo").disabled = false;
+    STATE.currentSha = data.texture_sha256;
+    document.getElementById("outSha").value = data.texture_sha256;
+    const nextImg = new Image();
+    nextImg.onload = () => {
+      STATE.img = nextImg;
+      setToolMode("paint");
+      drawImageOnCanvas(nextImg);
+    };
+    nextImg.src = `data:image/png;base64,${data.preview_png_b64}`;
+    document.getElementById("paintStatus").textContent = `✅ 已套用國徽 · 新 SHA256: ${data.texture_sha256.slice(0, 12)}`;
+  } catch (e) {
+    document.getElementById("paintStatus").textContent = `❌ 套用國徽失敗：${e.message}`;
+  } finally {
+    STATE.busy = false;
+  }
+}
+
+function sendBackToFaction() {
+  if (!STATE.currentSha) return;
+  if (window.opener) {
+    window.opener.postMessage({ type: "m2ex_texture_picked", sha256: STATE.currentSha, faction: STATE.targetFaction }, "*");
+    document.getElementById("paintStatus").textContent = `🔗 已將 ${STATE.currentSha.slice(0, 12)} 回填給勢力「${STATE.targetFaction || "共用"}」`;
+  }
+}
 
 document.getElementById("colorPicker").addEventListener("input", (e) => {
   document.getElementById("hexInput").value = e.target.value;
@@ -167,6 +290,15 @@ document.getElementById("paintCanvas").addEventListener("pointerdown", async (ev
   const rect = cvs.getBoundingClientRect();
   const sx = Math.max(0, Math.min(cvs.width - 1, Math.floor((ev.clientX - rect.left) * (cvs.width / rect.width))));
   const sy = Math.max(0, Math.min(cvs.height - 1, Math.floor((ev.clientY - rect.top) * (cvs.height / rect.height))));
+
+  if (STATE.toolMode === "emblem") {
+    const w = Math.max(8, parseInt(document.getElementById("embW").value || "128", 10));
+    const h = STATE.emblemImg ? Math.max(8, Math.round(STATE.emblemImg.naturalHeight * (w / Math.max(1, STATE.emblemImg.naturalWidth)))) : w;
+    document.getElementById("embX").value = Math.max(0, Math.round(sx - w / 2));
+    document.getElementById("embY").value = Math.max(0, Math.round(sy - h / 2));
+    redrawWithEmblemOverlay();
+    return;
+  }
 
   STATE.busy = true;
   document.getElementById("paintStatus").textContent = `🪣 正在對 (${sx}, ${sy}) 執行油漆桶換色...`;
@@ -231,6 +363,14 @@ function copyOutSha() {
 if (window.M2EXLayout) window.M2EXLayout.initToggle("painterHeaderActions");
 renderSwatches();
 const qs = new URLSearchParams(location.search);
+if (qs.get("faction")) {
+  STATE.targetFaction = qs.get("faction");
+  const btnBack = document.getElementById("btnSendBack");
+  if (btnBack && window.opener) {
+    btnBack.style.display = "inline-block";
+    btnBack.textContent = `🔗 回填給 ${STATE.targetFaction}`;
+  }
+}
 if (qs.get("sha")) loadTextureFromSha(qs.get("sha"));
 </script>
 <script src="/static/i18n.js"></script>

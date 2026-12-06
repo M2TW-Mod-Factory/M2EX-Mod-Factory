@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-12-06T05:23:58.360513+00:00",
+  "timestamp": "2026-12-06T05:31:16.881128+00:00",
   "os": "Linux 7.3.5-arch1-1 (x86_64)",
   "python": "3.14.10",
-  "total": 34,
-  "passed": 34,
+  "total": 35,
+  "passed": 35,
   "skipped": 0,
   "failed": 0,
   "errors": 0,
-  "elapsed_sec": 1.41,
+  "elapsed_sec": 1.459,
   "ok": true,
   "cases": [
     {
@@ -92,6 +92,11 @@
     },
     {
       "test": "tests.unit.test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_studio_tga_unit_card_and_eligibility",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_emblem_stamp_and_per_faction_texture_mode",
       "status": "PASS",
       "detail": ""
     },
