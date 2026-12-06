@@ -261,8 +261,9 @@
             <div class="row" style="margin-top:6px;gap:8px;align-items:center;">
               <img id="skinSwatchPreview" alt="" style="width:36px;height:36px;border-radius:5px;border:1px solid var(--border);background:#080a0f;object-fit:cover;display:none;" />
               <select id="skinTexSel" onchange="applyBodySkin()" style="flex:1;"><option value="">(尚未載入主貼圖)</option></select>
-              <button class="btn" type="button" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="openTexturePainter()">🪣 油漆桶換色</button>
+              <button class="btn" type="button" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="openTexturePainter()">🪣 改色/貼國徽</button>
             </div>
+            <div id="skinTexThumbs" class="row" style="margin-top:8px;gap:6px;"></div>
           </div>
           <details class="tag-accordion">
             <summary>🏷 自訂素體篩選標籤（寫入本機庫） <span id="meshTagTargetSha" style="color:var(--muted);font-weight:400;margin-left:6px;">尚未選擇素體</span></summary>
@@ -650,6 +651,7 @@ async function sendToDoll(uid) {
     sel.innerHTML = diffs.map(t => `<option value="${t.sha256}">${t.rel_path.split("/").pop()}</option>`).join("");
   }
   if (m3.default_texture_sha256) sel.value = m3.default_texture_sha256;
+  renderSkinTexThumbs();
 
   // Match body mesh_sha from /api/composer/parts
   const mname = (m3.mesh_rel_path || "").split("/").pop().replace("_lod0.mesh", "");
@@ -2204,11 +2206,55 @@ async function captureUnitCards() {
   }
 }
 
+function renderSkinTexThumbs() {
+  const box = document.getElementById("skinTexThumbs");
+  const sel = document.getElementById("skinTexSel");
+  if (!box || !sel) return;
+  const opts = Array.from(sel.options).filter(o => o.value);
+  box.innerHTML = opts.map(o => `
+    <button type="button" class="btn ${o.value === sel.value ? 'btn-primary' : ''}" style="padding:3px 7px;font-size:10.5px;display:inline-flex;align-items:center;gap:5px;" onclick="document.getElementById('skinTexSel').value='${o.value}';applyBodySkin();renderSkinTexThumbs();">
+      <img src="/api/texture/${o.value}.png?tier=orig&max_px=96&keep_alpha=true" style="width:20px;height:20px;border-radius:3px;object-fit:cover;background:#080a0f;" />
+      <span>${o.textContent}</span>
+    </button>
+  `).join("");
+}
+
 function openTexturePainter() {
   const sha = document.getElementById("skinTexSel")?.value || "";
+  const modal = document.getElementById("painterModal");
+  const frame = document.getElementById("painterFrame");
+  if (modal && frame) {
+    frame.src = sha ? `/texture-painter?sha=${encodeURIComponent(sha)}&slot=body` : "/texture-painter?slot=body";
+    modal.style.display = "flex";
+    return;
+  }
   const url = sha ? `/texture-painter?sha=${encodeURIComponent(sha)}` : "/texture-painter";
   window.open(url, "_blank");
 }
+
+function closeTexturePainter() {
+  const modal = document.getElementById("painterModal");
+  if (modal) modal.style.display = "none";
+}
+
+window.addEventListener("message", (ev) => {
+  const msg = ev.data;
+  if (!msg || msg.type !== "m2ex_texture_picked" || !msg.sha256) return;
+  const sel = document.getElementById("skinTexSel");
+  if (sel) {
+    if (!Array.from(sel.options).some(o => o.value === msg.sha256)) {
+      const opt = document.createElement("option");
+      opt.value = msg.sha256;
+      opt.textContent = `自訂塗裝 (${msg.sha256.slice(0, 8)})`;
+      sel.appendChild(opt);
+    }
+    sel.value = msg.sha256;
+    applyBodySkin();
+    renderSkinTexThumbs();
+  }
+  closeTexturePainter();
+  document.getElementById("composeLog").textContent = `🎨 已將自訂貼圖 (${msg.sha256.slice(0, 12)}) 直接套用到 3D 紙娃娃！`;
+});
 
 function buildCurrentRecipeObj() {
   const infTrack = {
@@ -2486,6 +2532,15 @@ window.selectUnit = sendToDoll;
   render();
 })();
 </script>
+<div id="painterModal" style="display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.78);align-items:center;justify-content:center;padding:16px;">
+  <div style="width:min(1180px,96vw);height:min(820px,92vh);background:var(--panel);border:1px solid var(--accent);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--border);">
+      <strong style="font-size:13px;color:var(--accent);">🪣 紙娃娃附屬貼圖編輯（改色／貼國徽後按「套用到 3D 紙娃娃」即同步）</strong>
+      <button class="btn" type="button" onclick="closeTexturePainter()">✕ 關閉</button>
+    </div>
+    <iframe id="painterFrame" style="flex:1;width:100%;border:0;background:#0f1115;"></iframe>
+  </div>
+</div>
 <script src="/static/i18n.js"></script>
 <script>
   if (window.M2EXLayout) window.M2EXLayout.initToggle("composerNav");

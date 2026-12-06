@@ -53,11 +53,15 @@
 <main>
   <div class="layout">
     <section class="card">
-      <div class="row" style="margin-bottom:10px;">
-        <input id="shaInput" placeholder="輸入來源貼圖 .texture SHA-256..." style="flex:1;" />
-        <button class="btn btn-primary" onclick="loadTextureFromSha()">載入貼圖</button>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="painterUnitSel" onchange="onPainterUnitChange()" style="flex:1;min-width:180px;">
+          <option value="">🧩 從紙娃娃兵種自動帶出貼圖（免記檔名）...</option>
+        </select>
+        <input id="shaInput" placeholder="或直接貼上 SHA-256..." style="width:180px;" />
+        <button class="btn btn-primary" onclick="loadTextureFromSha()">載入</button>
         <button class="btn" id="btnUndo" onclick="undoPaint()" disabled>↩ 上一步</button>
       </div>
+      <div id="painterUnitTexThumbs" class="row" style="margin-bottom:8px;display:none;"></div>
       <div class="canvas-stage">
         <canvas id="paintCanvas" width="512" height="512"></canvas>
       </div>
@@ -139,6 +143,7 @@ const STATE = {
   emblemImg: null,
   emblemB64: "",
   targetFaction: "",
+  targetSlot: "body",
 };
 
 function setToolMode(mode) {
@@ -230,10 +235,52 @@ async function applyEmblemStamp() {
 
 function sendBackToFaction() {
   if (!STATE.currentSha) return;
-  if (window.opener) {
-    window.opener.postMessage({ type: "m2ex_texture_picked", sha256: STATE.currentSha, faction: STATE.targetFaction }, "*");
+  const msg = { type: "m2ex_texture_picked", sha256: STATE.currentSha, faction: STATE.targetFaction, slot: STATE.targetSlot };
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage(msg, "*");
+    document.getElementById("paintStatus").textContent = `✅ 已套用到 3D 紙娃娃 (${STATE.currentSha.slice(0, 12)})`;
+  } else if (window.opener) {
+    window.opener.postMessage(msg, "*");
     document.getElementById("paintStatus").textContent = `🔗 已將 ${STATE.currentSha.slice(0, 12)} 回填給勢力「${STATE.targetFaction || "共用"}」`;
   }
+}
+
+async function initPainterUnitPicker() {
+  const sel = document.getElementById("painterUnitSel");
+  if (!sel) return;
+  try {
+    const res = await fetch("/api/catalog/units?has_3d=true&limit=200");
+    const d = await res.json();
+    const items = d.items || [];
+    sel.innerHTML = `<option value="">🧩 從紙娃娃兵種自動帶出貼圖（共 ${items.length} 隻）...</option>` +
+      items.map(u => `<option value="${u.id}">${u.orig_name || u.original_type || u.id} (${u.source_mod})</option>`).join("");
+  } catch (_) {}
+}
+
+async function onPainterUnitChange() {
+  const uid = document.getElementById("painterUnitSel")?.value || "";
+  const box = document.getElementById("painterUnitTexThumbs");
+  if (!uid || !box) {
+    if (box) box.style.display = "none";
+    return;
+  }
+  try {
+    const res = await fetch(`/api/unit/${encodeURIComponent(uid)}/textures`);
+    const d = await res.json();
+    const diffs = (d.textures || []).filter(t => t.kind === "diffuse");
+    if (!diffs.length) {
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "flex";
+    box.innerHTML = diffs.map(t => `
+      <div class="swatch" style="display:flex;align-items:center;gap:6px;padding:4px 8px;" onclick="loadTextureFromSha('${t.sha256}')">
+        <img src="/api/texture/${t.sha256}.png?tier=orig&max_px=128&keep_alpha=true" style="width:28px;height:28px;border-radius:4px;object-fit:cover;background:#080a0f;" />
+        <span style="font-size:11px;">${t.rel_path.split("/").pop()}</span>
+      </div>
+    `).join("");
+    loadTextureFromSha(diffs[0].sha256);
+  } catch (_) {}
 }
 
 document.getElementById("colorPicker").addEventListener("input", (e) => {
@@ -363,14 +410,19 @@ function copyOutSha() {
 if (window.M2EXLayout) window.M2EXLayout.initToggle("painterHeaderActions");
 renderSwatches();
 const qs = new URLSearchParams(location.search);
-if (qs.get("faction")) {
-  STATE.targetFaction = qs.get("faction");
-  const btnBack = document.getElementById("btnSendBack");
-  if (btnBack && window.opener) {
+if (qs.get("slot")) STATE.targetSlot = qs.get("slot");
+if (qs.get("faction")) STATE.targetFaction = qs.get("faction");
+const btnBack = document.getElementById("btnSendBack");
+if (btnBack) {
+  if (window.parent && window.parent !== window) {
+    btnBack.style.display = "inline-block";
+    btnBack.textContent = "✅ 套用到 3D 紙娃娃";
+  } else if (STATE.targetFaction && window.opener) {
     btnBack.style.display = "inline-block";
     btnBack.textContent = `🔗 回填給 ${STATE.targetFaction}`;
   }
 }
+initPainterUnitPicker();
 if (qs.get("sha")) loadTextureFromSha(qs.get("sha"));
 </script>
 <script src="/static/i18n.js"></script>
