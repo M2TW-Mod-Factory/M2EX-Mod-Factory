@@ -304,9 +304,16 @@
               <select id="infSkelCatSel" onchange="onTrackCatChange('infantry')" style="flex:1;"><option value="">全部分類</option></select>
               <select id="infSkelSel" onchange="onTrackSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
             </div>
-            <div class="row" style="gap:6px;">
-              <select id="infAnimSlotSel" onchange="TRACKS.infantry.animSlot=this.value; playTrackAnim('infantry')" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
-              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('infantry')">▶ 預覽動作</button>
+            <div class="row" style="gap:6px;margin-bottom:8px;">
+              <span style="font-size:10.5px;color:var(--accent);min-width:44px;">⚔ 主動作</span>
+              <select id="infAnimSlotSel" onchange="TRACKS.infantry.animSlot=this.value; playTrackAnim('infantry', {role:'primary'})" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('infantry', {role:'primary'})">▶</button>
+            </div>
+            <div class="row" style="gap:6px;padding-top:6px;border-top:1px dashed var(--border);">
+              <span style="font-size:10.5px;color:var(--info);min-width:44px;">🗡 副動作</span>
+              <select id="infSecSkelSel" onchange="onTrackSecSkeletonChange('infantry')" style="flex:1;"><option value="mtw2_swordsman">劍盾 (mtw2_swordsman)</option></select>
+              <select id="infSecAnimSlotSel" onchange="TRACKS.infantry.secAnimSlot=this.value; playTrackAnim('infantry', {role:'secondary'})" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('infantry', {role:'secondary'})">▶</button>
             </div>
             <input type="checkbox" id="chkTrackInfantryPane" checked style="display:none;" onchange="document.getElementById('chkTrackInfantry').checked=this.checked; onTrackToggle('infantry')" />
           </div>
@@ -339,9 +346,16 @@
               <select id="cavSkelCatSel" onchange="onTrackCatChange('cavalry')" style="flex:1;"><option value="">全部騎兵分類</option></select>
               <select id="cavSkelSel" onchange="onTrackSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_lance">騎槍騎兵 (mtw2_hr_lance)</option></select>
             </div>
-            <div class="row" style="gap:6px;">
-              <select id="cavAnimSlotSel" onchange="TRACKS.cavalry.animSlot=this.value; playTrackAnim('cavalry')" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
-              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('cavalry')">▶ 預覽動作</button>
+            <div class="row" style="gap:6px;margin-bottom:8px;">
+              <span style="font-size:10.5px;color:var(--accent);min-width:44px;">⚔ 主動作</span>
+              <select id="cavAnimSlotSel" onchange="TRACKS.cavalry.animSlot=this.value; playTrackAnim('cavalry', {role:'primary'})" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('cavalry', {role:'primary'})">▶</button>
+            </div>
+            <div class="row" style="gap:6px;padding-top:6px;border-top:1px dashed var(--border);">
+              <span style="font-size:10.5px;color:var(--info);min-width:44px;">🗡 副動作</span>
+              <select id="cavSecSkelSel" onchange="onTrackSecSkeletonChange('cavalry')" style="flex:1;"><option value="mtw2_hr_sword">騎兵刀劍 (mtw2_hr_sword)</option></select>
+              <select id="cavSecAnimSlotSel" onchange="TRACKS.cavalry.secAnimSlot=this.value; playTrackAnim('cavalry', {role:'secondary'})" style="flex:1;"><option value="stand_a_idle">待機 (stand_a_idle)</option></select>
+              <button class="btn" style="padding:5px 10px;font-size:11px;" onclick="playTrackAnim('cavalry', {role:'secondary'})">▶</button>
             </div>
           </div>
           <div class="slot-card">
@@ -474,8 +488,8 @@
 <script>
 const STATE = { offset: 0, limit: 48, total: 0, units: [], unitId: "", bodySha: "", rigFamily: "", rigAutoFilter: true, baseAttSha: "", baseAttNormSha: "", baseNormSha: "", factionSkins: [], mountNormSha: "", extraParts: [], mountSha: "" };
 const TRACKS = {
-  infantry: { enabled: true, skelCat: "", skeleton: "mtw2_swordsman", animSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["sword", "shield"], keepBase: false, allSkeletons: [] },
-  cavalry: { enabled: false, skelCat: "", skeleton: "mtw2_hr_lance", animSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["spear", "shield"], keepBase: false, allSkeletons: [] },
+  infantry: { enabled: true, skelCat: "", skeleton: "mtw2_swordsman", animSlot: "stand_a_idle", secSkeleton: "mtw2_swordsman", secAnimSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["sword", "shield"], keepBase: false, allSkeletons: [] },
+  cavalry: { enabled: false, skelCat: "", skeleton: "mtw2_hr_lance", animSlot: "stand_a_idle", secSkeleton: "mtw2_hr_sword", secAnimSlot: "stand_a_idle", weaponType: "", extraParts: [], partOffset: 0, partTotal: 0, compatTypes: ["spear", "shield"], keepBase: false, allSkeletons: [] },
 };
 const WEAPON_PILLS = [
   { key: "", label: "全部相容" },
@@ -489,8 +503,8 @@ const WEAPON_PILLS = [
   { key: "quiver", label: "🪶 箭袋" },
 ];
 const TRACK_DOM = {
-  infantry: { chk: "chkTrackInfantry", chkPane: "chkTrackInfantryPane", catSel: "infSkelCatSel", skelSel: "infSkelSel", slotSel: "infAnimSlotSel", slotCatSel: "infSlotCatSel", hint: "infCompatHint", pills: "infWeaponPills", q: "infPartQ", wall: "infPartWall", pageInfo: "infPartPageInfo", mixInfo: "infMixInfo", keepBase: "chkKeepBaseInf" },
-  cavalry: { chk: "chkTrackCavalry", chkPane: "chkTrackCavalryPane", catSel: "cavSkelCatSel", skelSel: "cavSkelSel", slotSel: "cavAnimSlotSel", slotCatSel: "cavSlotCatSel", hint: "cavCompatHint", pills: "cavWeaponPills", q: "cavPartQ", wall: "cavPartWall", pageInfo: "cavPartPageInfo", mixInfo: "cavMixInfo", keepBase: "chkKeepBaseCav" },
+  infantry: { chk: "chkTrackInfantry", chkPane: "chkTrackInfantryPane", catSel: "infSkelCatSel", skelSel: "infSkelSel", slotSel: "infAnimSlotSel", secSkelSel: "infSecSkelSel", secSlotSel: "infSecAnimSlotSel", slotCatSel: "infSlotCatSel", hint: "infCompatHint", pills: "infWeaponPills", q: "infPartQ", wall: "infPartWall", pageInfo: "infPartPageInfo", mixInfo: "infMixInfo", keepBase: "chkKeepBaseInf" },
+  cavalry: { chk: "chkTrackCavalry", chkPane: "chkTrackCavalryPane", catSel: "cavSkelCatSel", skelSel: "cavSkelSel", slotSel: "cavAnimSlotSel", secSkelSel: "cavSecSkelSel", secSlotSel: "cavSecAnimSlotSel", slotCatSel: "cavSlotCatSel", hint: "cavCompatHint", pills: "cavWeaponPills", q: "cavPartQ", wall: "cavPartWall", pageInfo: "cavPartPageInfo", mixInfo: "cavMixInfo", keepBase: "chkKeepBaseCav" },
 };
 const M3D = { gl: null, prog: null, geom: null, cavGeom: null, mountGeom: null, showMount: true, weaponDisplayMode: "all", studioMode: "vanilla", studioEnhanced: false, rotY: 0.35, rotX: 0.12, zoom: 1.55, infCam: { rotY: 0.35, rotX: 0.12, zoom: 1.55 }, cavCam: { rotY: 0.45, rotX: 0.10, zoom: 1.55 }, dragTarget: "single", autoSpin: false, flipY: false, dragging: false, lastX: 0, lastY: 0, variantChoice: {}, hiddenGroups: {}, groupRoles: {}, cavGroupRoles: {}, tex: null, texAtt: null, texCavAtt: null, texMount: null, texNorm: null, texAttNorm: null, texMountNorm: null, texEnv: null, hasTex: 0, hasTexAtt: 0, hasTexCavAtt: 0, hasTexMount: 0, hasTexNorm: 0, hasTexAttNorm: 0, hasTexMountNorm: 0, hasTexEnv: 0, bodyUvScale: [1, 1], bodyUvOffset: [0, 0], attUvScale: [1, 1], attUvOffset: [0, 0], cavAttUvScale: [1, 1], cavAttUvOffset: [0, 0], bodyCount: 0, attCount: 0, cavBodyCount: 0, cavAttCount: 0, mountCount: 0 };
 const THUMB_CACHE = new Map();
@@ -1218,14 +1232,24 @@ async function playTrackAnim(track, opts = {}) {
   const tr = TRACKS[track];
   const dom = TRACK_DOM[track];
   const silent = !!opts.silent;
+  const role = opts.role || (M3D.weaponDisplayMode === "secondary" ? "secondary" : "primary");
   if (!tr.enabled && typeof setTrackEnabled === "function") {
     setTrackEnabled(track, true);
     if (STATE.bodySha) await runComposePreview();
   }
-  const skel = document.getElementById(dom.skelSel)?.value || tr.skeleton;
-  const slot = document.getElementById(dom.slotSel)?.value || tr.animSlot || "stand_a_idle";
-  tr.skeleton = skel;
-  tr.animSlot = slot;
+  const skel = role === "secondary"
+    ? (document.getElementById(dom.secSkelSel)?.value || tr.secSkeleton || tr.skeleton)
+    : (document.getElementById(dom.skelSel)?.value || tr.skeleton);
+  const slot = role === "secondary"
+    ? (document.getElementById(dom.secSlotSel)?.value || tr.secAnimSlot || "stand_a_idle")
+    : (document.getElementById(dom.slotSel)?.value || tr.animSlot || "stand_a_idle");
+  if (role === "secondary") {
+    tr.secSkeleton = skel;
+    tr.secAnimSlot = slot;
+  } else {
+    tr.skeleton = skel;
+    tr.animSlot = slot;
+  }
   const isCav = track === "cavalry";
   const targetGeom = (isCav && TRACKS.infantry.enabled && M3D.cavGeom) ? M3D.cavGeom : M3D.geom;
   if (!targetGeom || !targetGeom.has_skin) {
@@ -1519,6 +1543,13 @@ function setWeaponDisplayMode(mode) {
   if (M3D.geom) renderPartsBar();
   uploadIndices();
   if (M3D.cavGeom) uploadCavIndices();
+  if (M3D.weaponDisplayMode === "primary" || M3D.weaponDisplayMode === "secondary") {
+    const role = M3D.weaponDisplayMode;
+    if (TRACKS.infantry.enabled && M3D.geom?.has_skin) playTrackAnim("infantry", { role, silent: true });
+    if (TRACKS.cavalry.enabled && ((TRACKS.infantry.enabled && M3D.cavGeom?.has_skin) || (!TRACKS.infantry.enabled && M3D.geom?.has_skin))) {
+      playTrackAnim("cavalry", { role, silent: true });
+    }
+  }
 }
 
 function toggleWeaponsVisible() {
@@ -1738,17 +1769,52 @@ function setTrackWeaponType(track, wt) {
 function _populateTrackSkeletonOptions(track) {
   const tr = TRACKS[track];
   const dom = TRACK_DOM[track];
-  const skelSel = document.getElementById(dom.skelSel);
-  if (!skelSel) return;
-  const filtered = (tr.allSkeletons || []).filter(s => !tr.skelCat || s.category === tr.skelCat);
-  const prev = skelSel.value || tr.skeleton;
-  skelSel.innerHTML = filtered.map(s => {
+  const allSkels = tr.allSkeletons || [];
+  const filtered = allSkels.filter(s => !tr.skelCat || s.category === tr.skelCat);
+  const mkOpts = (list) => list.map(s => {
     const k = (s.name || "").toLowerCase();
     const lbl = SKEL_LABELS[k] ? `${SKEL_LABELS[k]} (${s.name})` : s.name;
     return `<option value="${s.name}">${lbl} [${s.category}]</option>`;
-  }).join("") || `<option value="${tr.skeleton}">${tr.skeleton}</option>`;
-  if (prev && Array.from(skelSel.options).some(o => o.value === prev)) skelSel.value = prev;
-  tr.skeleton = skelSel.value;
+  }).join("");
+
+  const skelSel = document.getElementById(dom.skelSel);
+  if (skelSel) {
+    const prev = skelSel.value || tr.skeleton;
+    skelSel.innerHTML = mkOpts(filtered) || `<option value="${tr.skeleton}">${tr.skeleton}</option>`;
+    if (prev && Array.from(skelSel.options).some(o => o.value === prev)) skelSel.value = prev;
+    tr.skeleton = skelSel.value;
+  }
+
+  const secSkelSel = document.getElementById(dom.secSkelSel);
+  if (secSkelSel) {
+    const prevSec = secSkelSel.value || tr.secSkeleton;
+    secSkelSel.innerHTML = mkOpts(allSkels) || `<option value="${tr.secSkeleton}">${tr.secSkeleton}</option>`;
+    const want = Array.from(secSkelSel.options).find(o => o.value.toLowerCase() === (prevSec || "").toLowerCase())
+      || Array.from(secSkelSel.options).find(o => o.value.toLowerCase().includes("sword"));
+    if (want) secSkelSel.value = want.value;
+    tr.secSkeleton = secSkelSel.value;
+  }
+}
+
+async function onTrackSecSkeletonChange(track) {
+  const tr = TRACKS[track];
+  const dom = TRACK_DOM[track];
+  const skel = document.getElementById(dom.secSkelSel)?.value || tr.secSkeleton;
+  tr.secSkeleton = skel;
+  try {
+    const d = await api(`/api/composer/anim_slots?skeleton=${encodeURIComponent(skel)}`);
+    const slotSel = document.getElementById(dom.secSlotSel);
+    if (slotSel) {
+      slotSel.innerHTML = (d.slots || []).map(it => `<option value="${it.slot}">${it.slot}</option>`).join("") || `<option value="stand_a_idle">stand_a_idle</option>`;
+      const idleOpt = Array.from(slotSel.options).find(o => o.value.toLowerCase() === "stand_a_idle");
+      if (idleOpt) slotSel.value = idleOpt.value;
+      tr.secAnimSlot = slotSel.value;
+    }
+  } catch {}
+  const targetGeom = (track === "cavalry" && TRACKS.infantry.enabled && M3D.cavGeom) ? M3D.cavGeom : M3D.geom;
+  if (tr.enabled && targetGeom?.has_skin && M3D.weaponDisplayMode === "secondary") {
+    await playTrackAnim(track, { role: "secondary", silent: true });
+  }
 }
 
 async function loadTrackSkeletons(track) {
@@ -1765,6 +1831,7 @@ async function loadTrackSkeletons(track) {
     }
     _populateTrackSkeletonOptions(track);
     await onTrackSkeletonChange(track, true);
+    await onTrackSecSkeletonChange(track);
   } catch {}
 }
 
