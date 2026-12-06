@@ -230,12 +230,12 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             self.assertEqual(rep["export_mode"], "m2ex_squirrel")
             self.assertFalse((tmp_path / "out" / "data" / "export_descr_unit.txt").exists())
 
-            manifest_txt = (tmp_path / "out" / "data" / "script" / "manifest.nut").read_text(encoding="utf-8")
+            manifest_txt = (tmp_path / "out" / "script" / "manifest.nut").read_text(encoding="utf-8")
             self.assertIn('name = "squirrel_test_mod"', manifest_txt)
             self.assertIn('entry = "main"', manifest_txt)
             self.assertIn("apiVersion = 1", manifest_txt)
 
-            main_txt = (tmp_path / "out" / "data" / "script" / "main.nut").read_text(encoding="utf-8")
+            main_txt = (tmp_path / "out" / "script" / "main.nut").read_text(encoding="utf-8")
             self.assertIn('::events.on("unitDbParsed"', main_txt)
             self.assertIn("::units.createFromFile(relPath, 10000 + idx)", main_txt)
             self.assertIn("data/custom_units/01_Squirrel_Guard.txt", main_txt)
@@ -255,8 +255,8 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 szf = zipfile.ZipFile(io.BytesIO(r_sq.content), "r")
                 names = szf.namelist()
                 self.assertNotIn("data/export_descr_unit.txt", names)
-                self.assertIn("data/script/manifest.nut", names)
-                self.assertIn("data/script/main.nut", names)
+                self.assertIn("script/manifest.nut", names)
+                self.assertIn("script/main.nut", names)
                 self.assertTrue(any(n.startswith("data/custom_units/") and n.endswith(".txt") for n in names))
 
 

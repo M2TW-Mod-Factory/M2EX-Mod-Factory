@@ -722,6 +722,19 @@ if (Test-Path $dataRoot -PathType Container) {
     }
 }
 
+$scriptRoot = Join-Path $bundle 'script'
+if (Test-Path $scriptRoot -PathType Container) {
+    Get-ChildItem -Path $scriptRoot -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($scriptRoot.Length).TrimStart('\')
+        $dest = Join-Path (Join-Path $modDir 'script') $rel
+        if ([System.IO.Path]::GetFullPath($_.FullName) -ne [System.IO.Path]::GetFullPath($dest)) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+            Copy-Item -Force $_.FullName $dest
+        }
+        $copiedData++
+    }
+}
+
 if ([System.IO.Path]::GetFullPath($bundle).TrimEnd('\') -eq [System.IO.Path]::GetFullPath($modDir).TrimEnd('\')) {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'art_pack')
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $bundle 'build_mod.py'), (Join-Path $bundle 'recipe.json')
@@ -732,7 +745,7 @@ if ((-not $recipe.mesh_syntheses -or @($recipe.mesh_syntheses).Count -eq 0) -and
     Remove-Item -Force -ErrorAction SilentlyContinue $staleMdb
 }
 $staleEdu = Join-Path $modDir 'data\export_descr_unit.txt'
-if ((-not (Test-Path (Join-Path $bundle 'data\export_descr_unit.txt'))) -and (Test-Path (Join-Path $bundle 'data\script\manifest.nut')) -and (Test-Path $staleEdu)) {
+if ((-not (Test-Path (Join-Path $bundle 'data\export_descr_unit.txt'))) -and (Test-Path (Join-Path $bundle 'script\manifest.nut')) -and (Test-Path $staleEdu)) {
     Remove-Item -Force -ErrorAction SilentlyContinue $staleEdu
 }
 

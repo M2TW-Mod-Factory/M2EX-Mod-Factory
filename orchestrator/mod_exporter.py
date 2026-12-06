@@ -585,10 +585,10 @@ def compile_squirrel_unit_bootstrap(
     key_base: int = 10000,
     generate_sprites: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Emit M2EX Squirrel incremental unit files (`manifest.nut`, `main.nut`, `custom_units/*.txt`)."""
+    """Emit M2EX Squirrel incremental unit files (`script/manifest.nut`, `script/main.nut`, `data/custom_units/*.txt`)."""
     out_path = Path(out_dir)
     data_dir = out_path / "data"
-    script_dir = data_dir / "script"
+    script_dir = out_path / "script"
     custom_dir = data_dir / "custom_units"
     script_dir.mkdir(parents=True, exist_ok=True)
     custom_dir.mkdir(parents=True, exist_ok=True)
