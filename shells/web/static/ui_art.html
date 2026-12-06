@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX UI 美術與 Loading Screen 裁切工坊</title>
+<script src="/static/layout_mode.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+    --ok: #3fb950; --warn: #d29922; --bad: #f85149; --info: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  main { padding:14px; max-width:1520px; margin:0 auto; }
+  .layout { display:grid; grid-template-columns:390px minmax(0, 1fr); gap:14px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .card h3 { margin:0 0 10px; font-size:14px; color:var(--accent); }
+  input, select { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  .btn-danger { background:rgba(248,81,73,0.14); color:var(--bad); border-color:rgba(248,81,73,0.45); }
+  .btn:disabled { opacity:0.45; cursor:not-allowed; }
+  .art-list { display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 260px); overflow-y:auto; padding-right:4px; }
+  .art-item { display:grid; grid-template-columns:64px minmax(0, 1fr); gap:10px; align-items:center; padding:8px; border-radius:8px; background:#10131a; border:1px solid var(--border); cursor:pointer; }
+  .art-item:hover { border-color:var(--accent); }
+  .art-item.active { border-color:var(--accent); background:var(--accent-soft); }
+  .art-item img { width:64px; height:48px; object-fit:contain; background:#080a0f; border-radius:5px; }
+  .badge { display:inline-block; padding:1px 6px; border-radius:4px; font-size:10px; font-weight:700; background:rgba(88,166,255,0.16); color:var(--info); }
+  .badge-over { background:rgba(63,185,80,0.2); color:var(--ok); }
+  .compare-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+  .preview-box { background:#090b10; border:1px solid var(--border); border-radius:8px; padding:10px; text-align:center; }
+  .preview-box img { max-width:100%; max-height:220px; object-fit:contain; border-radius:4px; background:#05070a; }
+  .crop-stage { background:#080a0f; border:1px solid var(--border); border-radius:8px; padding:10px; display:flex; justify-content:center; align-items:center; min-height:280px; }
+  #cropCanvas { max-width:100%; max-height:420px; border:1px solid #2c3340; border-radius:6px; touch-action:none; cursor:crosshair; }
+  .status-line { font-size:12px; color:var(--muted); margin-top:8px; }
+  html[data-layout="mobile"] main { padding:10px; }
+  html[data-layout="mobile"] .layout { grid-template-columns:1fr; }
+  html[data-layout="mobile"] .art-list { max-height:360px; }
+  html[data-layout="mobile"] .compare-grid { grid-template-columns:1fr; }
+  html[data-layout="mobile"] .btn,
+  html[data-layout="mobile"] input,
+  html[data-layout="mobile"] select { min-height:36px; font-size:13px; }
+  @media (max-width: 1020px) {
+    html:not([data-layout="pc"]) .layout { grid-template-columns:1fr; }
+    html:not([data-layout="pc"]) .art-list { max-height:360px; }
+    html:not([data-layout="pc"]) .compare-grid { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🎨 UI 美術與 Loading Screen 裁切工坊</span>
+    <a href="/" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 返回 Mod 產生器主頁</a>
+  </div>
+  <div class="row" id="uiArtHeaderActions">
+    <span id="summaryPill" class="badge">載入中...</span>
+  </div>
+</header>
+
+<main>
+  <div class="layout">
+    <section class="card">
+      <h3>1. 目標 UI 美術清單（SHA-256 註冊表）</h3>
+      <div class="row" style="margin-bottom:8px;">
+        <select id="catSel" onchange="loadList(0)" style="flex:1;">
+          <option value="">全部分類</option>
+          <option value="loading_screen" selected>loading_screen (過場/Logo)</option>
+          <option value="menu">menu (選單介面)</option>
+          <option value="ui_icon">ui_icon (建築/派系/介面圖示)</option>
+          <option value="ui_hd">ui_hd (M2EX HD PNG)</option>
+        </select>
+        <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;">
+          <input type="checkbox" id="overOnly" onchange="loadList(0)" /> 僅看已替換
+        </label>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="qInput" placeholder="搜尋 rel_path 或 sha256..." oninput="loadList(0)" style="flex:1;" />
+      </div>
+      <div id="artList" class="art-list"></div>
+      <div class="row" style="justify-content:center;margin-top:10px;">
+        <button class="btn" onclick="prevPage()">◀ 上一頁</button>
+        <span id="pageInfo" style="font-size:12px;color:var(--muted);"></span>
+        <button class="btn" onclick="nextPage()">下一頁 ▶</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>2. 規格檢視與裁切轉檔（自動對齊 32-bit RGBA TGA / PNG）</h3>
+      <div id="selectedMeta" style="font-size:12px;color:var(--muted);margin-bottom:10px;">請從左側選擇一張目標 UI 美術圖。</div>
+      <div class="compare-grid">
+        <div class="preview-box">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">原版目標（Source）</div>
+          <img id="origPreview" alt="source preview" />
+        </div>
+        <div class="preview-box">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">目前生效 / 替換圖（Active）</div>
+          <img id="activePreview" alt="active preview" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <input type="file" id="uploadFile" accept="image/*" style="flex:1;" />
+        <label style="font-size:12px;">目標寬 <input id="targetW" type="number" min="1" style="width:76px;" /></label>
+        <label style="font-size:12px;">高 <input id="targetH" type="number" min="1" style="width:76px;" /></label>
+        <button class="btn" type="button" onclick="resetCropBox()">🎯 置中鎖定比例</button>
+      </div>
+
+      <div class="crop-stage">
+        <canvas id="cropCanvas" width="760" height="420"></canvas>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:space-between;">
+        <div id="cropStatus" class="status-line">上傳任意圖片（PNG / JPG / WebP）後，可拖曳金色裁切框（鎖定目標比例）並一鍵轉檔塞入替換。</div>
+        <div class="row">
+          <button class="btn btn-danger" id="btnRestore" onclick="restoreOriginal()" disabled>↩ 還原原版</button>
+          <button class="btn btn-primary" id="btnApplyCrop" onclick="applyCropOverride()" disabled>✂️ 裁切轉檔並套用替換</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const STATE = {
+  offset: 0,
+  limit: 40,
+  total: 0,
+  items: [],
+  selected: null,
+  srcImg: null,
+  srcDataUrl: "",
+  drawRect: { x: 0, y: 0, w: 0, h: 0, scale: 1 },
+  crop: { x: 0, y: 0, w: 0, h: 0 },
+  dragMode: null,
+  dragStart: null,
+};
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+  return data;
+}
+
+async function loadList(newOffset) {
+  if (typeof newOffset === "number") STATE.offset = Math.max(0, newOffset);
+  const cat = encodeURIComponent(document.getElementById("catSel").value);
+  const q = encodeURIComponent(document.getElementById("qInput").value.trim());
+  const over = document.getElementById("overOnly").checked ? "true" : "false";
+  try {
+    const d = await api(`/api/ui-art?category=${cat}&q=${q}&overridden_only=${over}&offset=${STATE.offset}&limit=${STATE.limit}`);
+    STATE.total = d.total || 0;
+    STATE.items = d.items || [];
+    const s = d.summary || {};
+    document.getElementById("summaryPill").textContent = `總計 ${s.total || 0} 筆 · 已替換 ${s.overridden || 0}`;
+    renderList();
+  } catch (e) {
+    document.getElementById("artList").innerHTML = `<div style="color:var(--bad);font-size:12px;">載入失敗：${e.message}</div>`;
+  }
+}
+
+function renderList() {
+  const box = document.getElementById("artList");
+  const pEnd = Math.min(STATE.total, STATE.offset + STATE.items.length);
+  document.getElementById("pageInfo").textContent = STATE.total ? `${STATE.offset + 1}-${pEnd} / ${STATE.total}` : "0 / 0";
+  box.innerHTML = "";
+  for (const item of STATE.items) {
+    const div = document.createElement("div");
+    div.className = "art-item" + (STATE.selected && STATE.selected.rel_path === item.rel_path ? " active" : "");
+    const sha = item.effective_sha256 || item.source_sha256;
+    const badge = item.overridden ? `<span class="badge badge-over">已替換</span>` : `<span class="badge">${item.category}</span>`;
+    div.innerHTML = `
+      <img src="/api/ui-art/preview/${sha}.png" loading="lazy" alt="" />
+      <div style="min-width:0;">
+        <div style="font-size:12px;font-weight:600;word-break:break-all;">${item.rel_path}</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px;">${badge} · ${(sha || "").slice(0, 12)}</div>
+      </div>
+    `;
+    div.onclick = () => selectItem(item);
+    box.appendChild(div);
+  }
+  if (!STATE.selected && STATE.items.length > 0) selectItem(STATE.items[0]);
+}
+
+function prevPage() { if (STATE.offset > 0) loadList(Math.max(0, STATE.offset - STATE.limit)); }
+function nextPage() { if (STATE.offset + STATE.limit < STATE.total) loadList(STATE.offset + STATE.limit); }
+
+async function selectItem(item) {
+  STATE.selected = item;
+  renderListSelectionHighlight();
+  const srcSha = item.source_sha256 || "";
+  const actSha = item.effective_sha256 || srcSha;
+  document.getElementById("origPreview").src = srcSha ? `/api/ui-art/preview/${srcSha}.png` : "";
+  document.getElementById("activePreview").src = actSha ? `/api/ui-art/preview/${actSha}.png` : "";
+  document.getElementById("btnRestore").disabled = !item.overridden;
+  document.getElementById("btnApplyCrop").disabled = !STATE.srcImg;
+
+  let specText = "規格偵測中...";
+  document.getElementById("selectedMeta").innerHTML = `<b>${item.rel_path}</b> · 分類：<code>${item.category}</code> · 原版 SHA：<code>${srcSha.slice(0, 12)}</code>`;
+  if (srcSha) {
+    try {
+      const sp = await api(`/api/ui-art/spec/${srcSha}`);
+      document.getElementById("targetW").value = sp.width;
+      document.getElementById("targetH").value = sp.height;
+      specText = `目標標準規格：<b>${sp.width} × ${sp.height}</b> · ${sp.format} (${sp.mode})`;
+      document.getElementById("selectedMeta").innerHTML = `<b>${item.rel_path}</b> · ${specText} · 原版 SHA：<code>${srcSha.slice(0, 12)}</code>`;
+      resetCropBox();
+    } catch (_) {}
+  }
+}
+
+function renderListSelectionHighlight() {
+  document.querySelectorAll(".art-item").forEach((el, idx) => {
+    const it = STATE.items[idx];
+    el.classList.toggle("active", !!(it && STATE.selected && it.rel_path === STATE.selected.rel_path));
+  });
+}
+
+function getTargetAspect() {
+  const tw = Math.max(1, parseInt(document.getElementById("targetW").value || "1024", 10));
+  const th = Math.max(1, parseInt(document.getElementById("targetH").value || "768", 10));
+  return tw / th;
+}
+
+function resetCropBox() {
+  if (!STATE.srcImg) { drawCropCanvas(); return; }
+  const iw = STATE.srcImg.naturalWidth, ih = STATE.srcImg.naturalHeight;
+  const ratio = getTargetAspect();
+  let cw = iw, ch = Math.round(iw / ratio);
+  if (ch > ih) { ch = ih; cw = Math.round(ih * ratio); }
+  STATE.crop = { x: Math.round((iw - cw) / 2), y: Math.round((ih - ch) / 2), w: cw, h: ch };
+  drawCropCanvas();
+}
+
+function drawCropCanvas() {
+  const cvs = document.getElementById("cropCanvas");
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  ctx.fillStyle = "#080a0f";
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+  if (!STATE.srcImg) {
+    ctx.fillStyle = "#6c7689";
+    ctx.font = "13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("請先選擇左側目標圖檔，並於上方上傳欲替換的美術圖", cvs.width / 2, cvs.height / 2);
+    return;
+  }
+  const iw = STATE.srcImg.naturalWidth, ih = STATE.srcImg.naturalHeight;
+  const scale = Math.min((cvs.width - 20) / iw, (cvs.height - 20) / ih);
+  const dw = iw * scale, dh = ih * scale;
+  const dx = (cvs.width - dw) / 2, dy = (cvs.height - dh) / 2;
+  STATE.drawRect = { x: dx, y: dy, w: dw, h: dh, scale };
+  ctx.drawImage(STATE.srcImg, dx, dy, dw, dh);
+
+  // Darken outside crop box
+  const cx = dx + STATE.crop.x * scale;
+  const cy = dy + STATE.crop.y * scale;
+  const cw = STATE.crop.w * scale;
+  const ch = STATE.crop.h * scale;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.fillRect(dx, dy, dw, cy - dy);
+  ctx.fillRect(dx, cy + ch, dw, dy + dh - (cy + ch));
+  ctx.fillRect(dx, cy, cx - dx, ch);
+  ctx.fillRect(cx + cw, cy, dx + dw - (cx + cw), ch);
+
+  ctx.strokeStyle = "#d4a44a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx, cy, cw, ch);
+  ctx.fillStyle = "#d4a44a";
+  ctx.fillRect(cx + cw - 8, cy + ch - 8, 12, 12);
+}
+
+document.getElementById("uploadFile").addEventListener("change", (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    STATE.srcDataUrl = String(rd.result || "");
+    const img = new Image();
+    img.onload = () => {
+      STATE.srcImg = img;
+      resetCropBox();
+      document.getElementById("btnApplyCrop").disabled = !STATE.selected;
+      document.getElementById("cropStatus").textContent = `已載入來源圖：${img.naturalWidth} × ${img.naturalHeight}，可拖曳框選或右下角縮放裁切區域。`;
+    };
+    img.src = STATE.srcDataUrl;
+  };
+  rd.readAsDataURL(f);
+});
+
+(function bindCropDrag() {
+  const cvs = document.getElementById("cropCanvas");
+  const toImgCoords = (ev) => {
+    const r = cvs.getBoundingClientRect();
+    const px = (ev.clientX - r.left) * (cvs.width / r.width);
+    const py = (ev.clientY - r.top) * (cvs.height / r.height);
+    const s = STATE.drawRect.scale || 1;
+    return { ix: (px - STATE.drawRect.x) / s, iy: (py - STATE.drawRect.y) / s };
+  };
+  cvs.addEventListener("pointerdown", (ev) => {
+    if (!STATE.srcImg) return;
+    const { ix, iy } = toImgCoords(ev);
+    const c = STATE.crop;
+    const nearCorner = Math.abs(ix - (c.x + c.w)) < 28 && Math.abs(iy - (c.y + c.h)) < 28;
+    const inside = ix >= c.x && ix <= c.x + c.w && iy >= c.y && iy <= c.y + c.h;
+    if (!nearCorner && !inside) return;
+    STATE.dragMode = nearCorner ? "resize" : "move";
+    STATE.dragStart = { ix, iy, orig: { ...c } };
+    cvs.setPointerCapture(ev.pointerId);
+  });
+  cvs.addEventListener("pointermove", (ev) => {
+    if (!STATE.dragMode || !STATE.srcImg) return;
+    const { ix, iy } = toImgCoords(ev);
+    const dx = ix - STATE.dragStart.ix;
+    const dy = iy - STATE.dragStart.iy;
+    const o = STATE.dragStart.orig;
+    const iw = STATE.srcImg.naturalWidth, ih = STATE.srcImg.naturalHeight;
+    if (STATE.dragMode === "move") {
+      STATE.crop.x = Math.max(0, Math.min(iw - o.w, Math.round(o.x + dx)));
+      STATE.crop.y = Math.max(0, Math.min(ih - o.h, Math.round(o.y + dy)));
+    } else {
+      const ratio = getTargetAspect();
+      let nw = Math.max(32, Math.min(iw - o.x, Math.round(o.w + dx)));
+      let nh = Math.round(nw / ratio);
+      if (o.y + nh > ih) { nh = ih - o.y; nw = Math.round(nh * ratio); }
+      STATE.crop.w = Math.max(16, nw);
+      STATE.crop.h = Math.max(16, nh);
+    }
+    drawCropCanvas();
+  });
+  cvs.addEventListener("pointerup", () => { STATE.dragMode = null; });
+})();
+
+async function applyCropOverride() {
+  if (!STATE.selected || !STATE.srcDataUrl) return;
+  const btn = document.getElementById("btnApplyCrop");
+  btn.disabled = true;
+  try {
+    const res = await api("/api/ui-art/crop-override", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rel_path: STATE.selected.rel_path,
+        image_b64: STATE.srcDataUrl,
+        crop: STATE.crop,
+        target_width: parseInt(document.getElementById("targetW").value || "0", 10),
+        target_height: parseInt(document.getElementById("targetH").value || "0", 10),
+      }),
+    });
+    document.getElementById("cropStatus").textContent = `✅ 已轉檔並寫入 CAS (${res.width}×${res.height} ${res.format}) · SHA256: ${res.replacement_sha256.slice(0, 12)}`;
+    await loadList(STATE.offset);
+    const updated = STATE.items.find(x => x.rel_path === res.rel_path);
+    if (updated) await selectItem(updated);
+  } catch (e) {
+    document.getElementById("cropStatus").textContent = `❌ 失敗：${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function restoreOriginal() {
+  if (!STATE.selected) return;
+  try {
+    await api(`/api/ui-art/override?rel_path=${encodeURIComponent(STATE.selected.rel_path)}`, { method: "DELETE" });
+    document.getElementById("cropStatus").textContent = "↩ 已還原為原版素材。";
+    await loadList(STATE.offset);
+  } catch (e) {
+    document.getElementById("cropStatus").textContent = `❌ 還原失敗：${e.message}`;
+  }
+}
+
+if (window.M2EXLayout) window.M2EXLayout.initToggle("uiArtHeaderActions");
+drawCropCanvas();
+loadList(0);
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

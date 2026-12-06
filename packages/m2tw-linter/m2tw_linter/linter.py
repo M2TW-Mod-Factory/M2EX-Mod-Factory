@@ -555,7 +555,26 @@ def lint_mod_dir(
     export_units_rel = "data/text/export_units.txt"
     export_units_path = resolve_case_insensitive(root, export_units_rel)
     if export_units_path and export_units_path.is_file():
-        issues.extend(lint_utf16le_crlf(export_units_path.read_bytes(), export_units_rel))
+        raw_eu = export_units_path.read_bytes()
+        issues.extend(lint_utf16le_crlf(raw_eu, export_units_rel))
+        issues.extend(_lint_export_units_semantics(root, export_units_path, raw_eu, export_units_rel))
+
+    # Check stale .strings.bin shadowing export_units.txt
+    text_dir = resolve_case_insensitive(root, "data/text")
+    if text_dir and text_dir.is_dir():
+        for sb in sorted(text_dir.rglob("export_units.txt.strings.bin")):
+            if sb.is_file():
+                rel_sb = sb.relative_to(root).as_posix()
+                issues.append(
+                    DiagnosticIssue(
+                        rule_id="text.strings_bin_shadowing",
+                        severity="error",
+                        source_file=rel_sb,
+                        line_number=None,
+                        message=f"'{rel_sb}' shadows 'export_units.txt'; M2TW will ignore edited .txt descriptions while .strings.bin exists.",
+                        suggested_fix=f"Delete '{rel_sb}' and ensure '[io] file_first = 1' is set in configuration.cfg.",
+                    )
+                )
 
     if standalone:
         issues.extend(lint_standalone_mod_baseline(root))
@@ -568,3 +587,73 @@ def lint_mod_dir(
 
     has_error = any(i.severity == "error" for i in issues)
     return DiagnosticReport(target_path=str(root), is_valid=not has_error, issues=issues)
+
+
+def _lint_export_units_semantics(
+    root: Path,
+    export_units_path: Path,
+    raw_eu: bytes,
+    source_file: str,
+) -> list[DiagnosticIssue]:
+    """Validate `{key}value` formatting and EDU `dictionary` <-> `export_units.txt` 3-key coverage."""
+    issues: list[DiagnosticIssue] = []
+    if raw_eu.startswith(b"\xff\xfe"):
+        text = raw_eu[2:].decode("utf-16-le", errors="ignore")
+    else:
+        text = raw_eu.decode("utf-8", errors="ignore")
+
+    kv: dict[str, str] = {}
+    for lno, ln in enumerate(text.splitlines(), start=1):
+        s = ln.strip()
+        if not s or s.startswith("¬") or s.startswith(";"):
+            continue
+        if not s.startswith("{") or "}" not in s:
+            issues.append(
+                DiagnosticIssue(
+                    rule_id="text.malformed_entry",
+                    severity="error" if s.startswith("{") else "warning",
+                    source_file=source_file,
+                    line_number=lno,
+                    message=f"Line {lno} in '{source_file}' is not a valid '{{key}}value' entry (multi-line text must use '\\n' literal).",
+                    suggested_fix="Ensure each entry stays on one line formatted as `{dict_key}Text` and replace literal newlines with `\\n`.",
+                )
+            )
+            continue
+        close_idx = s.find("}")
+        k = s[1:close_idx].strip()
+        v = s[close_idx + 1 :]
+        if k:
+            kv[k.lower()] = v
+
+    edu_path = resolve_case_insensitive(root, "data/export_descr_unit.txt")
+    if edu_path and edu_path.is_file() and kv:
+        edu_text = edu_path.read_text(encoding="latin-1", errors="ignore")
+        cur_type = ""
+        for idx, raw_line in enumerate(edu_text.splitlines(), start=1):
+            line = raw_line.split(";", 1)[0].strip()
+            if not line:
+                continue
+            low = line.lower()
+            if low.startswith("type "):
+                cur_type = line[4:].strip()
+            elif low.startswith("dictionary "):
+                dkey = line[10:].strip().split()[0] if line[10:].strip() else ""
+                if dkey:
+                    dk_low = dkey.lower()
+                    missing = [
+                        suffix
+                        for suffix in ("", "_descr", "_descr_short")
+                        if f"{dk_low}{suffix}" not in kv
+                    ]
+                    if missing:
+                        issues.append(
+                            DiagnosticIssue(
+                                rule_id="text.missing_unit_strings",
+                                severity="warning",
+                                source_file=source_file,
+                                line_number=idx,
+                                message=f"Unit '{cur_type or dkey}' (dictionary '{dkey}') is missing export_units.txt key(s): {', '.join(dkey + s for s in missing)}.",
+                                suggested_fix=f"Add {{{dkey}}}, {{{dkey}_descr}}, and {{{dkey}_descr_short}} to data/text/export_units.txt.",
+                            )
+                        )
+    return issues

@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>M2EX Campaign &amp; Mod Assembly Studio — ⚔ 戰役與一鍵組裝</title>
+<script src="/static/layout_mode.js"></script>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
@@ -188,6 +189,14 @@
         <h3 style="margin:0 0 8px 0;font-size:14px;color:var(--accent);">🔥 Low-Code 增量抽換事件（國家轉生）</h3>
         <div id="wsDeltaEditor" style="font-size:12px;"></div>
         <div id="wsBlockMergeBox" style="display:none;margin-top:12px;padding:10px;background:#0b0e14;border:1px solid rgba(212,164,74,0.45);border-radius:8px;font-size:12px;"></div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:12px 0;" />
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;font-size:14px;color:var(--accent);">🤝 協作積木合併歷史（審核 / 回滾）</h3>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="loadBlockHistory()">🔄 重新整理</button>
+          </div>
+        </div>
+        <div id="wsBlockHistoryList" style="margin-top:8px;font-size:12px;color:var(--muted);max-height:220px;overflow:auto;">尚未載入合併歷史</div>
       </section>
     </div>
   </div>
@@ -649,7 +658,10 @@ async function importBlockForDiff(input) {
     box.innerHTML = `
       <div><b>🔀 積木 Diff 結果</b> · 新增：${d.added_count} · 衝突：${d.conflict_count} · 未變：${d.unchanged_count}</div>
       ${confHtml || '<div style="margin-top:6px;color:var(--ok);">無衝突，可直接安全合併！</div>'}
-      <button class="btn btn-primary" style="margin-top:8px;" onclick='applyBlockMerge(${JSON.stringify((d.conflicts || []).map(c => c.conflict_id))})'>✅ 套用 Merge</button>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn btn-primary" onclick='applyBlockMerge(${JSON.stringify((d.conflicts || []).map(c => c.conflict_id))})'>✅ 套用 Merge</button>
+        <button class="btn" onclick='submitBlockToHistory(${JSON.stringify((d.conflicts || []).map(c => c.conflict_id))})'>📤 提交待審歷史</button>
+      </div>`;
   } catch (e) {
     alert('匯入積木失敗：' + e.message);
   } finally {
@@ -674,6 +686,92 @@ async function applyBlockMerge(conflictIds) {
   drawWorldMap();
   renderRegionForm();
   renderDeltaEditor();
+}
+
+function _collectConflictResolutions(conflictIds) {
+  const resolutions = {};
+  (conflictIds || []).forEach((cid, idx) => {
+    const sel = document.querySelector(`input[name="ws_conf_${idx}"]:checked`);
+    resolutions[cid] = sel ? sel.value : 'current';
+  });
+  return resolutions;
+}
+
+async function submitBlockToHistory(conflictIds) {
+  if (!WS || !WS_INCOMING_BLOCK) return;
+  const resolutions = _collectConflictResolutions(conflictIds);
+  const res = await fetch('/api/campaign/workspace/history', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      project_id: WS.base_mod_id || 'default',
+      snapshot_id: 'snapshot_0',
+      block_id: WS_INCOMING_BLOCK.block_id || 'custom_block',
+      current: WS,
+      incoming: WS_INCOMING_BLOCK,
+      resolutions,
+      status: 'pending',
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail || '提交失敗'); return; }
+  await loadBlockHistory();
+}
+
+async function loadBlockHistory() {
+  const box = document.getElementById('wsBlockHistoryList');
+  if (!box) return;
+  const projectId = (WS && WS.base_mod_id) ? encodeURIComponent(WS.base_mod_id) : '';
+  const res = await fetch(`/api/campaign/workspace/history?limit=20${projectId ? '&project_id=' + projectId : ''}`);
+  if (!res.ok) { box.textContent = '載入歷史失敗'; return; }
+  const data = await res.json();
+  const items = data.items || [];
+  if (!items.length) { box.textContent = '尚無積木合併歷史紀錄'; return; }
+  box.innerHTML = items.map(it => {
+    const shaShort = (it.block_sha256 || '').slice(0, 10);
+    const ts = it.created_at ? new Date(it.created_at * 1000).toLocaleString() : '';
+    const actions = [
+      it.status === 'pending' ? `<button class="btn" style="padding:2px 6px;font-size:11px;" onclick="approveBlockHistory(${it.id})">✅ 核准</button>` : '',
+      it.status !== 'rolled_back' ? `<button class="btn" style="padding:2px 6px;font-size:11px;" onclick="rollbackBlockHistory(${it.id})">↩️ 回滾</button>` : '',
+    ].filter(Boolean).join(' ');
+    return `<div style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;margin-bottom:6px;background:#0d1017;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span><b>#${it.id}</b> <code>${esc(it.block_id)}</code> <span style="color:var(--muted);">(${esc(shaShort)})</span></span>
+        <span style="font-size:11px;color:var(--accent);">${esc(it.status)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px;">作者：${esc(it.author || '-')} · 操作者：${esc(it.actor || '-')} · ${esc(ts)}</div>
+      ${actions ? `<div style="margin-top:4px;display:flex;gap:6px;">${actions}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function approveBlockHistory(historyId) {
+  const res = await fetch(`/api/campaign/workspace/history/${historyId}/approve`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({}),
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail || '核准失敗'); return; }
+  if (data.entry && data.entry.merged_snapshot && Object.keys(data.entry.merged_snapshot).length) {
+    WS = data.entry.merged_snapshot;
+    drawWorldMap();
+    renderRegionForm();
+    renderDeltaEditor();
+  }
+  await loadBlockHistory();
+}
+
+async function rollbackBlockHistory(historyId) {
+  const res = await fetch(`/api/campaign/workspace/history/${historyId}/rollback`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({}),
+  });
+  const data = await res.json();
+  if (!res.ok) { alert(data.detail || '回滾失敗'); return; }
+  if (data.restored_snapshot && Object.keys(data.restored_snapshot).length) {
+    WS = data.restored_snapshot;
+    drawWorldMap();
+    renderRegionForm();
+    renderDeltaEditor();
+  }
+  await loadBlockHistory();
 }
 </script>
 <script src="/static/i18n.js"></script>

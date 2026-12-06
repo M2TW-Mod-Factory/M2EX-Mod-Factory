@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from m2tw_core.config import FactoryConfig
+from m2tw_core.runtime_db import VALID_BLOCK_HISTORY_STATUSES, role_satisfies
 from m2tw_studio.campaign_service import (
     apply_campaign_block_merge,
     audit_and_assemble_mod,
@@ -53,6 +54,42 @@ class ModAssembleReq(BaseModel):
 def _get_cfg(request: Request) -> FactoryConfig:
     cfg_path = getattr(request.app.state, "config_path", None) or os.environ.get("M2EX_CONFIG") or None
     return FactoryConfig.load(cfg_path)
+
+
+def _resolve_app_mode() -> str:
+    raw = (os.environ.get("M2EX_APP_MODE") or "").strip().lower()
+    if raw in {"single_user", "single"}:
+        return "single_user"
+    if raw in {"multi_user", "multi", "team"}:
+        return "multi_user"
+    if raw in {"demo", "showcase"} or os.environ.get("M2EX_SHOWCASE_READONLY") == "1":
+        return "demo"
+    return "single_user"
+
+
+def _require_campaign_mutation_access(
+    request: Request,
+    *,
+    min_role: str = "editor",
+) -> tuple[str, dict[str, Any] | None]:
+    from .auth import get_current_user
+
+    mode = _resolve_app_mode()
+    if mode == "demo":
+        raise HTTPException(
+            status_code=403,
+            detail="Demo mode is read-only; campaign block history persistence is disabled.",
+        )
+    user = get_current_user(request)
+    if mode == "multi_user":
+        if not user:
+            raise HTTPException(status_code=401, detail="Multi-user mode requires login.")
+        if not role_satisfies(str(user.get("role") or ""), min_role):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Insufficient permissions: requires '{min_role}' role",
+            )
+    return mode, user
 
 
 @router.get("/ui", response_class=HTMLResponse)
@@ -414,3 +451,141 @@ def api_campaign_export_recipe_zip(payload: dict[str, Any]) -> Response:
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{safe_name}_asset_free.zip"'},
     )
+
+
+class BlockHistorySubmitReq(BaseModel):
+    project_id: str = "default"
+    snapshot_id: str = "snapshot_0"
+    block_id: str = ""
+    block_sha256: str = ""
+    current: dict[str, Any] = Field(default_factory=dict)
+    incoming: dict[str, Any] = Field(default_factory=dict)
+    block_payload: dict[str, Any] = Field(default_factory=dict)
+    resolutions: dict[str, str] = Field(default_factory=dict)
+    prev_snapshot: dict[str, Any] = Field(default_factory=dict)
+    merged_snapshot: dict[str, Any] = Field(default_factory=dict)
+    author: str = ""
+    status: str = "pending"
+    note: str = ""
+
+
+class BlockHistoryActionReq(BaseModel):
+    actor: str = ""
+    note: str = ""
+
+
+@router.get("/workspace/history")
+def api_campaign_list_block_history(
+    request: Request,
+    project_id: str = Query(""),
+    snapshot_id: str = Query(""),
+    status: str = Query(""),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    """List campaign block merge history entries persisted in `runtime.db`."""
+    from .auth import get_runtime_db
+
+    if status and status not in VALID_BLOCK_HISTORY_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Invalid status '{status}'")
+    db = get_runtime_db(request)
+    items = db.list_campaign_block_history(
+        project_id=project_id or None,
+        snapshot_id=snapshot_id or None,
+        status=status or None,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "items": items,
+        "count": len(items),
+        "app_mode": _resolve_app_mode(),
+    }
+
+
+@router.post("/workspace/history")
+def api_campaign_submit_block_history(
+    request: Request,
+    req: BlockHistorySubmitReq,
+) -> dict[str, Any]:
+    """Record a pending (or pre-approved) campaign block merge in `runtime.db` with rollback snapshot."""
+    from .auth import get_runtime_db
+
+    mode, user = _require_campaign_mutation_access(request, min_role="editor")
+    if req.status not in {"pending", "approved"}:
+        raise HTTPException(status_code=400, detail="Initial status must be 'pending' or 'approved'")
+
+    prev_snap = req.prev_snapshot or req.current
+    blk_payload = req.block_payload or req.incoming
+    merged_snap = req.merged_snapshot
+    if not merged_snap and prev_snap and blk_payload:
+        merge_out = apply_campaign_block_merge(prev_snap, blk_payload, req.resolutions)
+        merged_snap = merge_out.get("merged_workspace") or {}
+
+    author = str((user or {}).get("username") or req.author or "local").strip()
+    actor = author if req.status == "approved" else ""
+    db = get_runtime_db(request)
+    entry = db.record_campaign_block_history(
+        project_id=req.project_id,
+        snapshot_id=req.snapshot_id,
+        block_id=req.block_id,
+        block_sha256=req.block_sha256,
+        block_payload=blk_payload,
+        resolutions=req.resolutions,
+        prev_snapshot=prev_snap,
+        merged_snapshot=merged_snap,
+        author=author,
+        actor=actor,
+        status=req.status,
+        note=req.note,
+    )
+    return {"ok": True, "entry": entry, "app_mode": mode}
+
+
+@router.post("/workspace/history/{history_id}/approve")
+def api_campaign_approve_block_history(
+    request: Request,
+    history_id: int,
+    req: BlockHistoryActionReq | None = None,
+) -> dict[str, Any]:
+    """Approve a pending campaign block merge entry in `runtime.db`."""
+    from .auth import get_runtime_db
+
+    mode, user = _require_campaign_mutation_access(request, min_role="editor")
+    actor = str((user or {}).get("username") or (req.actor if req else "") or "local").strip()
+    note = req.note if req else ""
+    db = get_runtime_db(request)
+    try:
+        entry = db.approve_campaign_block_history(history_id, actor=actor, note=note)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not entry:
+        raise HTTPException(status_code=404, detail=f"History entry #{history_id} not found")
+    return {"ok": True, "entry": entry, "app_mode": mode}
+
+
+@router.post("/workspace/history/{history_id}/rollback")
+def api_campaign_rollback_block_history(
+    request: Request,
+    history_id: int,
+    req: BlockHistoryActionReq | None = None,
+) -> dict[str, Any]:
+    """Roll back a campaign block merge entry and return its previous snapshot state."""
+    from .auth import get_runtime_db
+
+    mode, user = _require_campaign_mutation_access(request, min_role="editor")
+    actor = str((user or {}).get("username") or (req.actor if req else "") or "local").strip()
+    note = req.note if req else ""
+    db = get_runtime_db(request)
+    try:
+        entry = db.rollback_campaign_block_history(history_id, actor=actor, note=note)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not entry:
+        raise HTTPException(status_code=404, detail=f"History entry #{history_id} not found")
+    return {
+        "ok": True,
+        "entry": entry,
+        "restored_snapshot": entry["prev_snapshot"],
+        "app_mode": mode,
+    }

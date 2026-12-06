@@ -30,6 +30,7 @@ ROLE_LEVELS: dict[str, int] = {
     "admin": 3,
 }
 VALID_JOB_STATUSES: tuple[str, ...] = ("queued", "running", "succeeded", "failed", "cancelled")
+VALID_BLOCK_HISTORY_STATUSES: tuple[str, ...] = ("pending", "approved", "rolled_back")
 
 PBKDF2_ALGORITHM = "sha256"
 PBKDF2_ITERATIONS = 200_000
@@ -101,6 +102,28 @@ def _public_user_dict(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+def _campaign_block_history_dict(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "project_id": str(row["project_id"] or ""),
+        "snapshot_id": str(row["snapshot_id"] or ""),
+        "block_id": str(row["block_id"] or ""),
+        "block_sha256": str(row["block_sha256"] or ""),
+        "block_payload": json.loads(row["block_payload_json"] or "{}"),
+        "resolutions": json.loads(row["resolutions_json"] or "{}"),
+        "prev_snapshot": json.loads(row["prev_snapshot_json"] or "{}"),
+        "merged_snapshot": json.loads(row["merged_snapshot_json"] or "{}"),
+        "author": str(row["author"] or ""),
+        "actor": str(row["actor"] or ""),
+        "status": str(row["status"]),
+        "note": str(row["note"] or ""),
+        "created_at": float(row["created_at"]),
+        "updated_at": float(row["updated_at"]),
+        "approved_at": float(row["approved_at"]) if row["approved_at"] is not None else None,
+        "rolled_back_at": float(row["rolled_back_at"]) if row["rolled_back_at"] is not None else None,
+    }
+
+
 def _job_dict(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "job_id": str(row["job_id"]),
@@ -112,6 +135,28 @@ def _job_dict(row: sqlite3.Row) -> dict[str, Any]:
         "error_text": str(row["error_text"] or ""),
         "created_at": float(row["created_at"]),
         "updated_at": float(row["updated_at"]),
+    }
+
+
+def _campaign_block_history_dict(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": int(row["id"]),
+        "project_id": str(row["project_id"] or ""),
+        "snapshot_id": str(row["snapshot_id"] or ""),
+        "block_id": str(row["block_id"] or ""),
+        "block_sha256": str(row["block_sha256"] or ""),
+        "block_payload": json.loads(row["block_payload_json"] or "{}"),
+        "resolutions": json.loads(row["resolutions_json"] or "{}"),
+        "prev_snapshot": json.loads(row["prev_snapshot_json"] or "{}"),
+        "merged_snapshot": json.loads(row["merged_snapshot_json"] or "{}"),
+        "author": str(row["author"] or ""),
+        "actor": str(row["actor"] or ""),
+        "status": str(row["status"]),
+        "note": str(row["note"] or ""),
+        "created_at": float(row["created_at"]),
+        "updated_at": float(row["updated_at"]),
+        "approved_at": float(row["approved_at"]) if row["approved_at"] is not None else None,
+        "rolled_back_at": float(row["rolled_back_at"]) if row["rolled_back_at"] is not None else None,
     }
 
 
@@ -191,6 +236,42 @@ class RuntimeDB:
                     note TEXT NOT NULL DEFAULT '',
                     updated_at REAL NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS campaign_block_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    project_id TEXT NOT NULL DEFAULT 'default',
+                    snapshot_id TEXT NOT NULL DEFAULT 'snapshot_0',
+                    block_id TEXT NOT NULL DEFAULT '',
+                    block_sha256 TEXT NOT NULL DEFAULT '',
+                    block_payload_json TEXT NOT NULL DEFAULT '{}',
+                    resolutions_json TEXT NOT NULL DEFAULT '{}',
+                    prev_snapshot_json TEXT NOT NULL DEFAULT '{}',
+                    merged_snapshot_json TEXT NOT NULL DEFAULT '{}',
+                    author TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rolled_back')),
+                    note TEXT NOT NULL DEFAULT '',
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL,
+                    approved_at REAL,
+                    rolled_back_at REAL
+                );
+                CREATE INDEX IF NOT EXISTS idx_campaign_block_history_project
+                    ON campaign_block_history(project_id, created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_campaign_block_history_status
+                    ON campaign_block_history(status);
+
+                CREATE TABLE IF NOT EXISTS paperdoll_recipes (
+                    recipe_code TEXT PRIMARY KEY,
+                    label TEXT NOT NULL DEFAULT '',
+                    recipe_sha256 TEXT NOT NULL DEFAULT '',
+                    source_unit_id TEXT NOT NULL DEFAULT '',
+                    recipe_json TEXT NOT NULL DEFAULT '{}',
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_paperdoll_recipes_updated
+                    ON paperdoll_recipes(updated_at DESC);
                 """
             )
 
@@ -493,3 +574,298 @@ class RuntimeDB:
             "note": str(note or "").strip(),
             "updated_at": now,
         }
+
+    # ------------------------------------------------------------------
+    # Campaign Block Merge History, Approval & Rollback
+    # ------------------------------------------------------------------
+    def record_campaign_block_history(
+        self,
+        *,
+        project_id: str = "default",
+        snapshot_id: str = "snapshot_0",
+        block_id: str = "",
+        block_sha256: str = "",
+        block_payload: dict[str, Any] | None = None,
+        resolutions: dict[str, str] | None = None,
+        prev_snapshot: dict[str, Any] | None = None,
+        merged_snapshot: dict[str, Any] | None = None,
+        author: str = "",
+        actor: str = "",
+        status: str = "pending",
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Persist a campaign block merge proposal/application with previous snapshot for rollback."""
+        if status not in VALID_BLOCK_HISTORY_STATUSES:
+            raise ValueError(
+                f"Invalid block history status '{status}'. Must be one of {VALID_BLOCK_HISTORY_STATUSES}"
+            )
+        payload_obj = dict(block_payload or {})
+        clean_block_id = str(block_id or payload_obj.get("block_id") or "custom_block").strip()
+        clean_sha = str(block_sha256 or payload_obj.get("block_sha256") or "").strip().lower()
+        if not clean_sha:
+            raw = json.dumps(payload_obj, sort_keys=True, ensure_ascii=False)
+            clean_sha = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+        now = time.time()
+        approved_at = now if status == "approved" else None
+        rolled_back_at = now if status == "rolled_back" else None
+        clean_author = str(author or "").strip()
+        clean_actor = str(actor or (clean_author if status != "pending" else "")).strip()
+
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO campaign_block_history (
+                    project_id, snapshot_id, block_id, block_sha256,
+                    block_payload_json, resolutions_json, prev_snapshot_json, merged_snapshot_json,
+                    author, actor, status, note, created_at, updated_at, approved_at, rolled_back_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(project_id or "default").strip() or "default",
+                    str(snapshot_id or "snapshot_0").strip() or "snapshot_0",
+                    clean_block_id,
+                    clean_sha,
+                    json.dumps(payload_obj, ensure_ascii=False),
+                    json.dumps(resolutions or {}, ensure_ascii=False),
+                    json.dumps(prev_snapshot or {}, ensure_ascii=False),
+                    json.dumps(merged_snapshot or {}, ensure_ascii=False),
+                    clean_author,
+                    clean_actor,
+                    status,
+                    str(note or "").strip(),
+                    now,
+                    now,
+                    approved_at,
+                    rolled_back_at,
+                ),
+            )
+            row = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (cur.lastrowid,),
+            ).fetchone()
+            assert row is not None
+            return _campaign_block_history_dict(row)
+
+    def get_campaign_block_history(self, history_id: int) -> dict[str, Any] | None:
+        """Return a single campaign block history record by ID."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (int(history_id),),
+            ).fetchone()
+            return _campaign_block_history_dict(row) if row else None
+
+    def list_campaign_block_history(
+        self,
+        *,
+        project_id: str | None = None,
+        snapshot_id: str | None = None,
+        status: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """List campaign block merge history records, newest first."""
+        clauses: list[str] = []
+        params: list[Any] = []
+        if project_id:
+            clauses.append("project_id = ?")
+            params.append(str(project_id).strip())
+        if snapshot_id:
+            clauses.append("snapshot_id = ?")
+            params.append(str(snapshot_id).strip())
+        if status:
+            if status not in VALID_BLOCK_HISTORY_STATUSES:
+                raise ValueError(
+                    f"Invalid block history status '{status}'. Must be one of {VALID_BLOCK_HISTORY_STATUSES}"
+                )
+            clauses.append("status = ?")
+            params.append(status)
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        lim = max(1, min(int(limit), 500))
+        off = max(0, int(offset))
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM campaign_block_history
+                {where_sql}
+                ORDER BY created_at DESC, id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (*params, lim, off),
+            ).fetchall()
+            return [_campaign_block_history_dict(r) for r in rows]
+
+    def approve_campaign_block_history(
+        self,
+        history_id: int,
+        *,
+        actor: str = "",
+        note: str = "",
+    ) -> dict[str, Any] | None:
+        """Approve a pending campaign block merge entry."""
+        now = time.time()
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (int(history_id),),
+            ).fetchone()
+            if not existing:
+                return None
+            current_status = str(existing["status"])
+            if current_status != "pending":
+                raise ValueError(f"Cannot approve history #{history_id} from status '{current_status}'")
+            new_note = str(note).strip() if note else str(existing["note"] or "")
+            conn.execute(
+                """
+                UPDATE campaign_block_history
+                SET status = 'approved', actor = ?, note = ?, approved_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (str(actor or "").strip(), new_note, now, now, int(history_id)),
+            )
+            row = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (int(history_id),),
+            ).fetchone()
+            return _campaign_block_history_dict(row) if row else None
+
+    def rollback_campaign_block_history(
+        self,
+        history_id: int,
+        *,
+        actor: str = "",
+        note: str = "",
+    ) -> dict[str, Any] | None:
+        """Roll back a pending or approved campaign block merge entry, returning its `prev_snapshot`."""
+        now = time.time()
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (int(history_id),),
+            ).fetchone()
+            if not existing:
+                return None
+            current_status = str(existing["status"])
+            if current_status == "rolled_back":
+                raise ValueError(f"History #{history_id} is already rolled_back")
+            new_note = str(note).strip() if note else str(existing["note"] or "")
+            conn.execute(
+                """
+                UPDATE campaign_block_history
+                SET status = 'rolled_back', actor = ?, note = ?, rolled_back_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (str(actor or "").strip(), new_note, now, now, int(history_id)),
+            )
+            row = conn.execute(
+                "SELECT * FROM campaign_block_history WHERE id = ?",
+                (int(history_id),),
+            ).fetchone()
+            return _campaign_block_history_dict(row) if row else None
+
+    # ------------------------------------------------------------------
+    # Paperdoll Recipes (Decoupled Recipe Code Registry)
+    # ------------------------------------------------------------------
+
+    def save_paperdoll_recipe(
+        self,
+        recipe: dict[str, Any],
+        *,
+        recipe_code: str = "",
+        label: str = "",
+    ) -> dict[str, Any]:
+        """Store or update a paperdoll recipe with a stable `recipe_code` + SHA-256."""
+        import re
+
+        canonical = json.dumps(recipe or {}, ensure_ascii=False, sort_keys=True)
+        r_sha = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        src_uid = str((recipe or {}).get("unit_id") or "").strip()
+        raw_code = str(recipe_code or "").strip()
+        if not raw_code:
+            base = (src_uid.split("__")[-1] if src_uid else "custom_unit")
+            slug = re.sub(r"[^a-z0-9_]+", "_", base.lower()).strip("_") or "unit"
+            raw_code = f"rcp_{slug[:24]}_{r_sha[:8]}"
+        else:
+            raw_code = re.sub(r"[^a-zA-Z0-9_.-]+", "_", raw_code).strip("_") or f"rcp_{r_sha[:8]}"
+
+        now = time.time()
+        clean_label = str(label or "").strip() or src_uid.split("__")[-1] or raw_code
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT created_at FROM paperdoll_recipes WHERE recipe_code = ?",
+                (raw_code,),
+            ).fetchone()
+            created_at = float(existing["created_at"]) if existing else now
+            conn.execute(
+                """
+                INSERT INTO paperdoll_recipes (
+                    recipe_code, label, recipe_sha256, source_unit_id, recipe_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(recipe_code) DO UPDATE SET
+                    label = excluded.label,
+                    recipe_sha256 = excluded.recipe_sha256,
+                    source_unit_id = excluded.source_unit_id,
+                    recipe_json = excluded.recipe_json,
+                    updated_at = excluded.updated_at
+                """,
+                (raw_code, clean_label, r_sha, src_uid, canonical, created_at, now),
+            )
+        return {
+            "recipe_code": raw_code,
+            "label": clean_label,
+            "recipe_sha256": r_sha,
+            "source_unit_id": src_uid,
+            "recipe": json.loads(canonical),
+            "created_at": created_at,
+            "updated_at": now,
+        }
+
+    def get_paperdoll_recipe(self, recipe_code: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM paperdoll_recipes WHERE recipe_code = ?",
+                (str(recipe_code or "").strip(),),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "recipe_code": row["recipe_code"],
+            "label": row["label"],
+            "recipe_sha256": row["recipe_sha256"],
+            "source_unit_id": row["source_unit_id"],
+            "recipe": json.loads(row["recipe_json"] or "{}"),
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def list_paperdoll_recipes(self, *, limit: int = 200) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM paperdoll_recipes ORDER BY updated_at DESC LIMIT ?",
+                (max(1, int(limit)),),
+            ).fetchall()
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            out.append(
+                {
+                    "recipe_code": row["recipe_code"],
+                    "label": row["label"],
+                    "recipe_sha256": row["recipe_sha256"],
+                    "source_unit_id": row["source_unit_id"],
+                    "recipe": json.loads(row["recipe_json"] or "{}"),
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+            )
+        return out
+
+    def delete_paperdoll_recipe(self, recipe_code: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM paperdoll_recipes WHERE recipe_code = ?",
+                (str(recipe_code or "").strip(),),
+            )
+            return cur.rowcount > 0

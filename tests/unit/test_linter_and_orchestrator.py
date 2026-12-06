@@ -62,6 +62,31 @@ class TestLinterAndOrchestrator(unittest.TestCase):
         self.assertEqual(plan["refits"], ["a1"])
         self.assertEqual(len(plan["fort_targets"]), 1)
 
+    def test_linter_detects_strings_bin_shadowing_and_missing_unit_keys(self) -> None:
+        from m2tw_core.i18n import encode_m2tw_utf16le
+        from m2tw_linter.linter import lint_mod_dir
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "data" / "text").mkdir(parents=True)
+            (root / "data" / "unit_models").mkdir(parents=True)
+            (root / "data" / "descr_mount.txt").write_text("", encoding="latin-1")
+            (root / "data" / "unit_models" / "battle_models.modeldb").write_text("", encoding="latin-1")
+            (root / "data" / "export_descr_unit.txt").write_text(
+                "type             Test Knight\ndictionary       Test_Knight\n",
+                encoding="latin-1",
+            )
+            # Only provide title, missing _descr and _descr_short, plus stale .strings.bin
+            (root / "data" / "text" / "export_units.txt").write_bytes(
+                encode_m2tw_utf16le("¬ M2TW strings\n{Test_Knight}Test Knight")
+            )
+            (root / "data" / "text" / "export_units.txt.strings.bin").write_bytes(b"stale")
+            rep = lint_mod_dir(root)
+            rule_ids = {i.rule_id for i in rep.issues}
+            self.assertIn("text.strings_bin_shadowing", rule_ids)
+            self.assertIn("text.missing_unit_strings", rule_ids)
+            self.assertFalse(rep.is_valid)
+
 
 if __name__ == "__main__":
     unittest.main()

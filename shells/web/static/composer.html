@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>M2EX Asset Composer — 子專案 1 紙娃娃與資產工坊</title>
+<script src="/static/layout_mode.js"></script>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
@@ -57,10 +58,27 @@
   .toolbar-group .btn.btn-primary { background:var(--accent); color:#111; }
   details.tag-accordion { margin-bottom:10px; border:1px solid var(--border); border-radius:7px; background:#10131a; padding:6px 9px; }
   details.tag-accordion summary { cursor:pointer; font-size:11px; font-weight:600; color:var(--accent); user-select:none; }
+  #dollCanvas { touch-action: none; }
+  html[data-layout="mobile"] header { flex-wrap:wrap; gap:8px; padding:10px 12px; }
+  html[data-layout="mobile"] .brand { flex-wrap:wrap; font-size:14px; gap:6px; }
+  html[data-layout="mobile"] .nav { width:100%; overflow-x:auto; flex-wrap:wrap; gap:6px; padding-bottom:2px; }
+  html[data-layout="mobile"] .nav-btn { padding:6px 10px; font-size:12px; white-space:nowrap; }
+  html[data-layout="mobile"] main { padding:10px; }
+  html[data-layout="mobile"] .doll-stage,
+  html[data-layout="mobile"] .doll-stage.drawer-left { grid-template-columns:1fr; gap:10px; }
+  html[data-layout="mobile"] .doll-drawer { position:static; max-height:none; }
+  html[data-layout="mobile"] .doll-drawer.dock-left { order:0; }
+  html[data-layout="mobile"] .doll-canvas-wrap { height:clamp(320px, 50vh, 520px); }
+  html[data-layout="mobile"] .picker-flyout,
+  html[data-layout="mobile"] .picker-flyout.dock-left-flyout { left:10px; right:10px; top:auto; bottom:10px; width:auto; max-height:76vh; }
+  html[data-layout="mobile"] .btn,
+  html[data-layout="mobile"] select,
+  html[data-layout="mobile"] input { min-height:36px; font-size:13px; }
+  html[data-layout="mobile"] .toolbar-group { flex-wrap:wrap; }
   @media (max-width: 1080px) {
-    .doll-stage, .doll-stage.drawer-left { grid-template-columns:1fr; }
-    .doll-drawer { position:static; max-height:none; }
-    .doll-drawer.dock-left { order:0; }
+    html:not([data-layout="pc"]) .doll-stage, html:not([data-layout="pc"]) .doll-stage.drawer-left { grid-template-columns:1fr; }
+    html:not([data-layout="pc"]) .doll-drawer { position:static; max-height:none; }
+    html:not([data-layout="pc"]) .doll-drawer.dock-left { order:0; }
   }
 </style>
 </head>
@@ -70,7 +88,7 @@
     <span>🧊 M2EX Asset Composer（子專案 1：資產與紙娃娃工坊）</span>
     <a href="/" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 切換回 Mod 產生器主頁</a>
   </div>
-  <div class="nav">
+  <div class="nav" id="composerNav">
     <button class="nav-btn active" onclick="switchTab('doll', this)">🧩 1. 紙娃娃即時混搭工坊</button>
     <button class="nav-btn" onclick="switchTab('catalog', this)">🖼 2. 兵種圖卡總覽</button>
     <button class="nav-btn" onclick="switchTab('collector', this)">📥 3. 原版/DLC 素材採集</button>
@@ -187,8 +205,10 @@
               <input id="recipeFileInput" type="file" accept=".json" style="display:none;" onchange="importRecipeJson(this)" />
               <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="document.getElementById('recipeFileInput').click()">📂 匯入 JSON 配方</button>
               <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="exportRecipeJson()">💾 匯出配方 JSON</button>
+              <button class="btn btn-primary" style="padding:3px 8px;font-size:11px;" onclick="saveRecipeToVault()">📌 存為配方代號</button>
             </div>
           </div>
+          <div id="recipeCodeBadge" style="display:none;font-size:11px;color:var(--ok);margin-bottom:6px;"></div>
           <div class="row" style="gap:8px;margin-bottom:6px;">
             <select id="drawerUnitSel" onchange="if(this.value) sendToDoll(this.value)" style="flex:1;"><option value="">(選擇兵種載入 3D 紙娃娃...)</option></select>
           </div>
@@ -241,6 +261,7 @@
             <div class="row" style="margin-top:6px;gap:8px;align-items:center;">
               <img id="skinSwatchPreview" alt="" style="width:36px;height:36px;border-radius:5px;border:1px solid var(--border);background:#080a0f;object-fit:cover;display:none;" />
               <select id="skinTexSel" onchange="applyBodySkin()" style="flex:1;"><option value="">(尚未載入主貼圖)</option></select>
+              <button class="btn" type="button" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="openTexturePainter()">🪣 油漆桶換色</button>
             </div>
           </div>
           <details class="tag-accordion">
@@ -2183,7 +2204,13 @@ async function captureUnitCards() {
   }
 }
 
-function exportRecipeJson() {
+function openTexturePainter() {
+  const sha = document.getElementById("skinTexSel")?.value || "";
+  const url = sha ? `/texture-painter?sha=${encodeURIComponent(sha)}` : "/texture-painter";
+  window.open(url, "_blank");
+}
+
+function buildCurrentRecipeObj() {
   const infTrack = {
     enabled: !!TRACKS.infantry.enabled,
     skeleton: document.getElementById("infSkelSel")?.value || TRACKS.infantry.skeleton,
@@ -2199,7 +2226,7 @@ function exportRecipeJson() {
     keep_base_weapons: document.getElementById("chkKeepBaseCav")?.checked ?? true,
     extra_parts: TRACKS.cavalry.extraParts || [],
   };
-  const recipe = {
+  return {
     schema: "m2ex-unit-recipe/v2",
     unit_id: STATE.unitId || "",
     scope_mod: document.getElementById("scopeMod")?.value || "",
@@ -2212,12 +2239,44 @@ function exportRecipeJson() {
     extra_parts: infTrack.enabled ? infTrack.extra_parts : cavTrack.extra_parts,
     mount_mesh_sha: cavTrack.enabled ? cavTrack.mount_mesh_sha : "",
   };
+}
+
+function exportRecipeJson() {
+  const recipe = buildCurrentRecipeObj();
   const blob = new Blob([JSON.stringify(recipe, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `${(STATE.unitId || "custom_unit").split("__").pop()}.recipe.json`;
   a.click();
   document.getElementById("composeLog").textContent = "💾 已匯出雙軌紙娃娃配方 JSON (v2)。";
+}
+
+async function saveRecipeToVault() {
+  const recipe = buildCurrentRecipeObj();
+  const existingCode = STATE.activeRecipeCode || "";
+  const customLabel = prompt(
+    existingCode ? `更新配方代號「${existingCode}」的名稱：` : "請輸入此配方的好記名稱（可留空，系統會自動產生代號）：",
+    (STATE.unitId || existingCode || "custom_unit").split("__").pop()
+  );
+  if (customLabel === null) return;
+  try {
+    const res = await fetch("/api/composer/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recipe, recipe_code: existingCode, label: customLabel }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    STATE.activeRecipeCode = data.recipe_code;
+    const badge = document.getElementById("recipeCodeBadge");
+    if (badge) {
+      badge.style.display = "block";
+      badge.innerHTML = `✅ 已註冊配方代號：<code>${data.recipe_code}</code>（可在專案頁面直接綁定勢力、名稱與說明文字）`;
+    }
+    document.getElementById("composeLog").textContent = `📌 已儲存配方代號 ${data.recipe_code} (SHA256: ${data.recipe_sha256.slice(0, 12)})`;
+  } catch (e) {
+    document.getElementById("composeLog").textContent = `❌ 註冊配方失敗：${e.message}`;
+  }
 }
 
 async function importRecipeJson(input) {
@@ -2294,6 +2353,7 @@ window.selectUnit = sendToDoll;
   const qs = new URLSearchParams(location.search);
   const isEmbed = qs.get("embed") === "1";
   const unitParam = qs.get("unit");
+  const recipeCodeParam = qs.get("recipe_code");
   if (isEmbed) {
     const hdr = document.querySelector("header");
     if (hdr) hdr.style.display = "none";
@@ -2302,6 +2362,23 @@ window.selectUnit = sendToDoll;
     switchTab("doll", document.getElementById("embedBtnDoll"));
   }
   await initMeta();
+  if (recipeCodeParam) {
+    try {
+      const rcpData = await api(`/api/composer/recipes/${encodeURIComponent(recipeCodeParam)}`);
+      STATE.activeRecipeCode = rcpData.recipe_code;
+      const badge = document.getElementById("recipeCodeBadge");
+      if (badge) {
+        badge.style.display = "block";
+        badge.innerHTML = `📝 正在編輯配方代號：<code>${rcpData.recipe_code}</code>（完成後按「📌 存為配方代號」即可更新）`;
+      }
+      const r = rcpData.recipe || {};
+      if (r.unit_id && !r.stub) {
+        await sendToDoll(r.unit_id);
+      } else if (r.body_mesh_sha) {
+        STATE.bodySha = r.body_mesh_sha;
+      }
+    } catch (_) {}
+  }
   if (unitParam) {
     await sendToDoll(unitParam);
   }
@@ -2410,5 +2487,8 @@ window.selectUnit = sendToDoll;
 })();
 </script>
 <script src="/static/i18n.js"></script>
+<script>
+  if (window.M2EXLayout) window.M2EXLayout.initToggle("composerNav");
+</script>
 </body>
 </html>

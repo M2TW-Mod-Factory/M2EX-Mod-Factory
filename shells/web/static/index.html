@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>M2EX-Mod-Factory</title>
+<script src="/static/layout_mode.js"></script>
 <style>
   :root {
     --bg: #0e1117;
@@ -37,8 +38,12 @@
   .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
   .nav-btn {
     background: transparent; border: 1px solid transparent; color: var(--muted);
-    padding: 10px 12px; border-radius: 8px; text-align: left; cursor: pointer;
-    font-size: 14px; transition: 0.15s;
+    padding: 8px 12px; border-radius: 8px; text-align: left; cursor: pointer;
+    font-size: 13.5px; transition: 0.15s;
+  }
+  .nav-group {
+    font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.6px;
+    padding: 8px 10px 2px; text-transform: uppercase; opacity: 0.8;
   }
   .nav-btn:hover { background: var(--panel-2); color: var(--text); }
   .nav-btn.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(212,164,74,0.4); font-weight: 600; }
@@ -111,18 +116,36 @@
   .badge-C { background: rgba(248,81,73,0.2); color: var(--err); }
   .badge-reskin { background: rgba(88,166,255,0.2); color: var(--blue); }
 
-  /* Tablet / Narrow Screen Responsive */
+  /* Tablet / Mobile & Auto-Switch Responsive */
+  html[data-layout="mobile"] body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
+  html[data-layout="mobile"] .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; gap: 6px; }
+  html[data-layout="mobile"] .brand { width: 100%; border-bottom: none; padding: 4px 10px; margin: 0; }
+  html[data-layout="mobile"] .nav-group { width: 100%; padding: 6px 4px 2px; }
+  html[data-layout="mobile"] .nav-btn { padding: 8px 10px; font-size: 13px; }
+  html[data-layout="mobile"] .proj-box { margin-top: 0; margin-left: auto; min-width: 200px; }
+  html[data-layout="mobile"] .main { overflow: visible; }
+  html[data-layout="mobile"] .topbar { height: auto; min-height: 52px; padding: 8px 12px; flex-wrap: wrap; }
+  html[data-layout="mobile"] .content { overflow: visible; padding: 12px; }
+  html[data-layout="mobile"] .studio-wrap { grid-template-columns: 1fr; height: auto; }
+  html[data-layout="mobile"] .studio-left { max-height: 62vh; }
+  html[data-layout="mobile"] .filters { grid-template-columns: 1fr 1fr !important; }
+  html[data-layout="mobile"] .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  html[data-layout="mobile"] .card [style*="grid-template-columns"] { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important; }
+  html[data-layout="mobile"] .btn,
+  html[data-layout="mobile"] select,
+  html[data-layout="mobile"] input { min-height: 36px; }
   @media (max-width: 1080px) {
-    body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
-    .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
-    .brand { border-bottom: none; padding: 4px 10px; margin: 0; }
-    .proj-box { margin-top: 0; margin-left: auto; min-width: 200px; }
-    .main { overflow: visible; }
-    .content { overflow: visible; }
-    .studio-wrap { grid-template-columns: 1fr; height: auto; }
-    .studio-left { max-height: 62vh; }
-    .filters { grid-template-columns: 1fr 1fr; }
-    .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    html:not([data-layout="pc"]) body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
+    html:not([data-layout="pc"]) .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+    html:not([data-layout="pc"]) .brand { border-bottom: none; padding: 4px 10px; margin: 0; }
+    html:not([data-layout="pc"]) .proj-box { margin-top: 0; margin-left: auto; min-width: 200px; }
+    html:not([data-layout="pc"]) .main { overflow: visible; }
+    html:not([data-layout="pc"]) .topbar { height: auto; min-height: 52px; padding: 8px 12px; flex-wrap: wrap; }
+    html:not([data-layout="pc"]) .content { overflow: visible; }
+    html:not([data-layout="pc"]) .studio-wrap { grid-template-columns: 1fr; height: auto; }
+    html:not([data-layout="pc"]) .studio-left { max-height: 62vh; }
+    html:not([data-layout="pc"]) .filters { grid-template-columns: 1fr 1fr !important; }
+    html:not([data-layout="pc"]) .grid-4 { grid-template-columns: repeat(2, 1fr); }
   }
 
   /* Right Editor Drawer */
@@ -164,14 +187,23 @@
 <body>
   <aside class="sidebar">
     <div class="brand">⚔ M2EX Mod Factory<small>v0.6 3D & M2EX Converter</small></div>
-    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 總覽與專案精靈</button>
-    <button class="nav-btn" onclick="switchTab('layers', this)">📑 圖層與語系 (Layers)</button>
-    <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
-    <button class="nav-btn" onclick="switchTab('buildings', this)">🏛 建築工坊 (Buildings)</button>
-    <button class="nav-btn" onclick="switchTab('campaign', this)">🗺 戰役地圖 (Campaign)</button>
-    <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
+    <div class="nav-group">0. 總覽與底座</div>
+    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 總覽 / 魔改與專案精靈</button>
     <button class="nav-btn" onclick="switchTab('inbox', this)">📦 Inbox 消化與轉 M2EX</button>
+    <button class="nav-btn" onclick="switchTab('layers', this)">📑 圖層與語系 (Layers)</button>
     <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與雲端備份</button>
+
+    <div class="nav-group">1. 戰略層（骨架）</div>
+    <button class="nav-btn" onclick="switchTab('campaign', this)">🗺 戰役地圖 (Campaign)</button>
+    <button class="nav-btn" onclick="switchTab('buildings', this)">🏛 建築工坊 (Buildings)</button>
+
+    <div class="nav-group">2. 戰術層（血肉）</div>
+    <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
+    <a class="nav-btn" href="/texture-painter" style="text-decoration:none;display:block;">🪣 貼圖油漆桶換色</a>
+
+    <div class="nav-group">3. 表現層（包裝）</div>
+    <a class="nav-btn" href="/ui-art" style="text-decoration:none;display:block;">🎨 UI 美術與 Loading Screen</a>
+    <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
 
     <div class="proj-box">
       <label>目前編輯專案 (Active Project)</label>
@@ -183,7 +215,7 @@
   <main class="main">
     <header class="topbar">
       <div class="topbar-title" id="topbarTitle">總覽與專案精靈</div>
-      <div class="row">
+      <div class="row" id="topbarActions">
         <select id="uiLangSel" onchange="setUiLang(this.value)" style="width:auto;padding:5px 8px;font-size:12px;" title="UI Language (zh-TW / English / 日本語)">
           <option value="zh-TW">🌐 繁體中文</option>
           <option value="en">🌐 English</option>
@@ -209,6 +241,16 @@
           <div class="stat-card"><div class="k">素材庫兵種總數</div><div class="v" id="st-units">-</div></div>
           <div class="stat-card"><div class="k">3D 高精細素體 (Mesh S+A)</div><div class="v" id="st-meshSA">-</div></div>
           <div class="stat-card"><div class="k">💎 優質換皮素體 / 專案數</div><div class="v" id="st-reskin">-</div></div>
+        </div>
+
+        <div class="card" style="border-color:rgba(212,164,74,0.35);">
+          <h3>🔧 魔改既有 Mod 模式（Remix Mode：直接載入想改的 Mod，改完即可匯出）</h3>
+          <div style="display:grid;grid-template-columns:1.5fr 1.2fr auto;gap:10px;align-items:end;">
+            <div class="field"><label>選擇欲魔改的已索引 Mod（先於 Inbox 掃描或選取原版/DLC）</label><select id="remixModSel"></select></div>
+            <div class="field"><label>魔改輸出專案名稱（留空自動命名）</label><input id="remixProjName" placeholder="例：remix_tsardoms" /></div>
+            <button class="btn btn-primary" onclick="startModRemix()">📥 載入此 Mod 進入魔改</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px;">載入後只需在「戰役 / 建築 / 紙娃娃 / 貼圖換色 / UI 美術」修改想調整的項目，再點右上角「🔨 建置並防呆校驗」即可直接匯出補丁 Mod。</div>
         </div>
 
         <div class="card">
@@ -336,9 +378,23 @@
         <!-- SUB 2C: PROJECT SPEC QUEUE -->
         <div id="studioModeQueue" style="display:none;">
           <div class="card">
+            <h3>🔗 從紙娃娃配方代號綁定勢力、名稱與說明文字</h3>
+            <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
+              <div class="field"><label>配方代號 (Recipe Code)</label><select id="bindRecipeSel" onchange="onBindRecipeChange()"><option value="">(載入已儲存配方...)</option></select></div>
+              <div class="field"><label>兵種代號 (Unit ID / Dict)</label><input id="bindUnitId" placeholder="例：hre_gothic_elite" /></div>
+              <div class="field"><label>歸屬勢力 (逗號分隔)</label><input id="bindFactions" placeholder="例：hre, teutons" /></div>
+              <div class="field"><label>遊戲內顯示名稱</label><input id="bindDisplayName" placeholder="例：神聖羅馬近衛哥德騎士" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1.6fr auto;gap:10px;align-items:end;">
+              <div class="field"><label>簡短說明 (descr_short)</label><input id="bindDescrShort" placeholder="重裝雙手劍精銳步兵" /></div>
+              <div class="field"><label>詳細說明 (descr)</label><input id="bindDescr" placeholder="身披哥德全身板甲的帝國精銳..." /></div>
+              <button class="btn btn-primary" onclick="bindRecipeToProject()">📌 綁定並加入專案</button>
+            </div>
+          </div>
+          <div class="card">
             <h3>＋ 本專案追加的新兵種（<code>added_units</code>）</h3>
             <table>
-              <thead><tr><th>自訂 ID</th><th>來源素材</th><th>命名模式</th><th>歸屬勢力</th><th>操作</th></tr></thead>
+              <thead><tr><th>自訂 ID / 配方代號</th><th>顯示名稱 & 說明</th><th>歸屬勢力</th><th>操作</th></tr></thead>
               <tbody id="queueAddedBody"></tbody>
             </table>
           </div>
@@ -651,10 +707,12 @@ async function refreshAll() {
   // Fill indexes table & selectors
   const tbody = document.getElementById("indexesTableBody");
   const baseSel = document.getElementById("newProjBase");
+  const remixSel = document.getElementById("remixModSel");
   const patchSel = document.getElementById("ingPatchOf");
   const fetchPatchSel = document.getElementById("fetchPatchOf");
   tbody.innerHTML = "";
   baseSel.innerHTML = "";
+  if (remixSel) remixSel.innerHTML = "";
   patchSel.innerHTML = '<option value="">(獨立完整 Mod)</option>';
   if (fetchPatchSel) fetchPatchSel.innerHTML = '<option value="">(獨立完整 Mod)</option>';
 
@@ -676,6 +734,7 @@ async function refreshAll() {
     </tr>`;
     if (!idx.index_only) {
       baseSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id} (${idx.stats.total_files} 檔)</option>`;
+      if (remixSel) remixSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id} (${idx.stats.total_files} 檔)</option>`;
       patchSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id}</option>`;
       if (fetchPatchSel) fetchPatchSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id}</option>`;
     }
@@ -728,6 +787,34 @@ async function onSelectProject() {
   }
   updateQueueBadge();
   renderQueueTables();
+}
+
+async function startModRemix() {
+  const base_index = document.getElementById("remixModSel")?.value || "";
+  if (!base_index) return toast("請先選擇欲魔改的 Mod");
+  const slug = base_index.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+  const name = (document.getElementById("remixProjName")?.value || "").trim() || `remix_${slug}`;
+  const existing = (STATE.projects || []).find(p => p.name === name);
+  if (!existing) {
+    await api("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, base_index, ui_lang: "zh-TW", title_mode: "native" }),
+    });
+  }
+  await refreshAll();
+  const sel = document.getElementById("activeProjectSelect");
+  if (sel) {
+    sel.value = name;
+    await onSelectProject();
+  }
+  const uSrc = document.getElementById("uSource");
+  if (uSrc && Array.from(uSrc.options).some(o => o.value === base_index)) {
+    uSrc.value = base_index;
+  }
+  const reskinBtn = Array.from(document.querySelectorAll(".nav-btn")).find(b => b.textContent.includes("紙娃娃"));
+  switchTab("reskin", reskinBtn || document.querySelector(".nav-btn"));
+  toast(`已載入 ${base_index} 進入魔改專案「${name}」`);
 }
 
 async function createProject() {
@@ -1102,21 +1189,94 @@ async function saveBaseUnitOverride() {
   loadBaseUnits(STATE.baseOffset);
 }
 
+async function loadSavedRecipesForBind() {
+  const sel = document.getElementById("bindRecipeSel");
+  if (!sel) return;
+  try {
+    const d = await api("/api/composer/recipes");
+    const list = d.recipes || [];
+    sel.innerHTML = `<option value="">(選擇紙娃娃配方代號，共 ${list.length} 筆...)</option>` +
+      list.map(r => `<option value="${r.recipe_code}">${r.recipe_code} — ${r.label}</option>`).join("");
+  } catch (_) {}
+}
+
+function onBindRecipeChange() {
+  const code = document.getElementById("bindRecipeSel")?.value || "";
+  if (code && !document.getElementById("bindUnitId").value) {
+    document.getElementById("bindUnitId").value = code;
+  }
+}
+
+async function bindRecipeToProject() {
+  if (!STATE.activeProject) return toast("請先選擇專案");
+  const recipe_code = document.getElementById("bindRecipeSel")?.value || "";
+  const unit_id = (document.getElementById("bindUnitId")?.value || "").trim();
+  const factions = (document.getElementById("bindFactions")?.value || "").trim();
+  const display_name = (document.getElementById("bindDisplayName")?.value || "").trim();
+  const descr_short = (document.getElementById("bindDescrShort")?.value || "").trim();
+  const descr = (document.getElementById("bindDescr")?.value || "").trim();
+  if (!recipe_code && !unit_id) return toast("請先選擇配方代號或輸入兵種代號");
+  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/bind-recipe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ recipe_code, unit_id, factions, display_name, descr_short, descr }),
+  });
+  STATE.unitsSpec = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`);
+  updateQueueBadge();
+  renderQueueTables();
+  toast("已將配方綁定勢力、名稱與說明並寫入專案");
+}
+
+function editAddedUnitMeta(idx) {
+  const a = (STATE.unitsSpec?.added_units || [])[idx];
+  if (!a) return;
+  const curFacs = (a.factions || []).map(f => f.faction_id).join(", ");
+  const curName = a.shared?.native_name || a.id || "";
+  const i18nMap = a.shared?.i18n || {};
+  const firstLang = Object.keys(i18nMap)[0] || "zh-TW";
+  const curShort = i18nMap[firstLang]?.desc_short || "";
+  const curDesc = i18nMap[firstLang]?.desc || "";
+  const newFacs = prompt("歸屬勢力（逗號分隔，如 hre, teutons）：", curFacs);
+  if (newFacs === null) return;
+  const newName = prompt("遊戲內顯示名稱：", curName);
+  if (newName === null) return;
+  const newShort = prompt("簡短說明 (descr_short)：", curShort);
+  if (newShort === null) return;
+  const newDesc = prompt("詳細說明 (descr)：", curDesc);
+  if (newDesc === null) return;
+
+  a.factions = newFacs.split(",").map(s => s.trim()).filter(Boolean).map(faction_id => ({ faction_id }));
+  a.shared = a.shared || {};
+  a.shared.native_name = newName.trim() || a.id;
+  a.shared.i18n = a.shared.i18n || {};
+  a.shared.i18n[firstLang] = { name: a.shared.native_name, desc_short: newShort.trim(), desc: newDesc.trim() };
+  api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(STATE.unitsSpec),
+  }).then(() => { renderQueueTables(); toast("已更新兵種勢力、名稱與說明文字"); });
+}
+
 function renderQueueTables() {
+  loadSavedRecipesForBind();
   const ab = document.getElementById("queueAddedBody");
   const ob = document.getElementById("queueOverrideBody");
   if (!ab || !ob) return;
   const added = STATE.unitsSpec?.added_units || [];
   const ovs = STATE.unitsSpec?.base_overrides || [];
   ab.innerHTML = added.length
-    ? added.map((a, idx) => `<tr>
-        <td><b>${a.id}</b></td>
-        <td>${a.source_asset_id}</td>
-        <td>${a.naming_mode || "shared"}</td>
-        <td>${(a.factions || []).map(f => f.faction_id).join(", ")}</td>
-        <td><button class="btn btn-danger" onclick="removeAddedUnit(${idx})">刪除</button></td>
-      </tr>`).join("")
-    : `<tr><td colspan="5" style="color:var(--muted);">尚未追加新兵種</td></tr>`;
+    ? added.map((a, idx) => {
+        const i18nMap = a.shared?.i18n || {};
+        const firstLang = Object.keys(i18nMap)[0] || "zh-TW";
+        const dispName = a.shared?.native_name || i18nMap[firstLang]?.name || a.id;
+        const shortDesc = i18nMap[firstLang]?.desc_short || "";
+        const rcpCode = a.recipe_code ? `<br><span style="font-size:11px;color:var(--accent);">代號: <code>${a.recipe_code}</code></span>` : "";
+        return `<tr>
+          <td><b>${a.id}</b>${rcpCode}</td>
+          <td><b>${dispName}</b><div style="font-size:11px;color:var(--muted);">${shortDesc || "(未填寫簡短說明)"}</div></td>
+          <td>${(a.factions || []).map(f => f.faction_id).join(", ") || "(未指定)"}</td>
+          <td><a class="btn" href="/composer?recipe_code=${encodeURIComponent(a.recipe_code || a.id)}" target="_blank" style="text-decoration:none;">🧊 去捏 3D</a> <button class="btn" onclick="editAddedUnitMeta(${idx})">✏️ 編輯</button> <button class="btn btn-danger" onclick="removeAddedUnit(${idx})">刪除</button></td>
+        </tr>`;
+      }).join("")
+    : `<tr><td colspan="4" style="color:var(--muted);">尚未追加新兵種</td></tr>`;
 
   ob.innerHTML = ovs.length
     ? ovs.map((o, idx) => `<tr>
@@ -1875,5 +2035,8 @@ function closeManualModal() {
 }
 </script>
 <script src="/static/i18n.js"></script>
+<script>
+  if (window.M2EXLayout) window.M2EXLayout.initToggle("topbarActions");
+</script>
 </body>
 </html>

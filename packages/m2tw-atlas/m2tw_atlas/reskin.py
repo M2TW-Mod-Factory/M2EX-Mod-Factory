@@ -339,3 +339,96 @@ def list_unit_textures_from_cas(unit_id: str, config: FactoryConfig) -> dict[str
 
     tex_list.sort(key=lambda x: (0 if x["kind"] == "diffuse" else 1, 1 if ("_att" in x["rel_path"].lower() or "attach" in x["rel_path"].lower()) else 0, x["rel_path"].lower()))
     return {"unit_id": unit_id, "source_mod": u["source_mod"], "textures": tex_list}
+
+
+def flood_recolor_texture_bytes(
+    raw_bytes: bytes,
+    *,
+    seed_x: int,
+    seed_y: int,
+    target_color: str | tuple[int, int, int],
+    tolerance: int = 28,
+    contiguous: bool = True,
+    preserve_shading: bool = True,
+) -> dict[str, Any]:
+    """MS-Paint-style flood-fill (or global) color replacement on a `.texture`/image with shading & alpha preserved."""
+    from collections import deque
+    import io
+
+    Image = _require_pil()[0]
+    rgb = parse_hex_color(target_color) if isinstance(target_color, str) else tuple(int(c) for c in target_color[:3])
+    if rgb is None:
+        raise ValueError(f"Invalid target_color: {target_color!r}")
+    tr, tg, tb = rgb
+
+    im, hdr48 = decode_texture_bytes(raw_bytes)
+    rgba = im.convert("RGBA")
+    w, h = rgba.size
+    sx = max(0, min(w - 1, int(seed_x)))
+    sy = max(0, min(h - 1, int(seed_y)))
+
+    px = list(rgba.get_flattened_data() if hasattr(rgba, "get_flattened_data") else rgba.getdata())
+    sr, sg, sb, _ = px[sy * w + sx]
+    tol = max(0, min(255, int(tolerance)))
+    # Scale tolerance across 3 channels (Euclidean RGB distance)
+    tol_sq = (tol * tol) * 3
+
+    def _matches(idx: int) -> bool:
+        r, g, b, a = px[idx]
+        if a == 0:
+            return False
+        dr, dg, db = r - sr, g - sg, b - sb
+        return (dr * dr + dg * dg + db * db) <= tol_sq
+
+    matched_indices: list[int] = []
+    if contiguous:
+        visited = bytearray(w * h)
+        q: deque[tuple[int, int]] = deque([(sx, sy)])
+        visited[sy * w + sx] = 1
+        while q:
+            cx, cy = q.popleft()
+            idx = cy * w + cx
+            if not _matches(idx):
+                continue
+            matched_indices.append(idx)
+            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                if 0 <= nx < w and 0 <= ny < h:
+                    nidx = ny * w + nx
+                    if not visited[nidx]:
+                        visited[nidx] = 1
+                        q.append((nx, ny))
+    else:
+        for idx in range(w * h):
+            if _matches(idx):
+                matched_indices.append(idx)
+
+    if matched_indices:
+        if preserve_shading:
+            lums = [0.299 * px[i][0] + 0.587 * px[i][1] + 0.114 * px[i][2] for i in matched_indices]
+            mean_lum = max(12.0, sum(lums) / len(lums))
+            for idx, lum in zip(matched_indices, lums):
+                scale = max(0.25, min(1.85, lum / mean_lum))
+                _, _, _, a = px[idx]
+                px[idx] = (
+                    max(0, min(255, int(tr * scale))),
+                    max(0, min(255, int(tg * scale))),
+                    max(0, min(255, int(tb * scale))),
+                    a,
+                )
+        else:
+            for idx in matched_indices:
+                _, _, _, a = px[idx]
+                px[idx] = (tr, tg, tb, a)
+
+    out_im = Image.new("RGBA", (w, h))
+    out_im.putdata(px)
+    png_buf = io.BytesIO()
+    out_im.save(png_buf, format="PNG")
+    tex_bytes = encode_image_to_m2tw_texture(out_im, header_48=hdr48)
+    return {
+        "width": w,
+        "height": h,
+        "pixels_changed": len(matched_indices),
+        "png_bytes": png_buf.getvalue(),
+        "texture_bytes": tex_bytes,
+    }

@@ -663,6 +663,136 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "override_count": len(spec.get("base_overrides", [])),
         }
 
+    @app.get("/api/composer/recipes")
+    def api_list_composer_recipes() -> dict[str, Any]:
+        from m2tw_core.runtime_db import RuntimeDB
+
+        cfg = _cfg()
+        rdb = RuntimeDB(config=cfg)
+        items = rdb.list_paperdoll_recipes()
+        return {"ok": True, "count": len(items), "recipes": items}
+
+    @app.post("/api/composer/recipes")
+    def api_save_composer_recipe(payload: dict[str, Any]) -> dict[str, Any]:
+        from m2tw_core.runtime_db import RuntimeDB
+
+        cfg = _cfg()
+        recipe = payload.get("recipe")
+        if not isinstance(recipe, dict):
+            raise HTTPException(status_code=400, detail="recipe object is required")
+        rdb = RuntimeDB(config=cfg)
+        saved = rdb.save_paperdoll_recipe(
+            recipe,
+            recipe_code=str(payload.get("recipe_code") or ""),
+            label=str(payload.get("label") or ""),
+        )
+        return {"ok": True, **saved}
+
+    @app.get("/api/composer/recipes/{recipe_code}")
+    def api_get_composer_recipe(recipe_code: str) -> dict[str, Any]:
+        from m2tw_core.runtime_db import RuntimeDB
+
+        cfg = _cfg()
+        rdb = RuntimeDB(config=cfg)
+        item = rdb.get_paperdoll_recipe(recipe_code)
+        if not item:
+            raise HTTPException(status_code=404, detail=f"Recipe '{recipe_code}' not found")
+        return {"ok": True, **item}
+
+    @app.delete("/api/composer/recipes/{recipe_code}")
+    def api_delete_composer_recipe(recipe_code: str) -> dict[str, Any]:
+        from m2tw_core.runtime_db import RuntimeDB
+
+        cfg = _cfg()
+        rdb = RuntimeDB(config=cfg)
+        deleted = rdb.delete_paperdoll_recipe(recipe_code)
+        if not deleted:
+            raise HTTPException(status_code=404, detail=f"Recipe '{recipe_code}' not found")
+        return {"ok": True, "recipe_code": recipe_code}
+
+    @app.post("/api/projects/{project_name}/bind-recipe")
+    def api_bind_recipe_to_project(project_name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        from m2tw_core.runtime_db import RuntimeDB
+
+        cfg = _cfg()
+        recipe_code = str(payload.get("recipe_code") or "").strip()
+        recipe_obj = payload.get("recipe")
+        if recipe_code and not isinstance(recipe_obj, dict):
+            rdb = RuntimeDB(config=cfg)
+            found = rdb.get_paperdoll_recipe(recipe_code)
+            if found:
+                recipe_obj = found["recipe"]
+                recipe_sha = found["recipe_sha256"]
+            else:
+                # Allow defining a stub recipe_code first and sculpting it in 3D later
+                stub = {"schema": "m2ex-unit-recipe/v2", "unit_id": str(payload.get("unit_id") or recipe_code), "stub": True}
+                saved_stub = rdb.save_paperdoll_recipe(stub, recipe_code=recipe_code, label=str(payload.get("display_name") or recipe_code))
+                recipe_obj = saved_stub["recipe"]
+                recipe_sha = saved_stub["recipe_sha256"]
+        elif isinstance(recipe_obj, dict):
+            import hashlib as _hl
+            canonical = json.dumps(recipe_obj, ensure_ascii=False, sort_keys=True)
+            recipe_sha = _hl.sha256(canonical.encode("utf-8")).hexdigest()
+        else:
+            raise HTTPException(status_code=400, detail="recipe_code or recipe is required")
+
+        factions_raw = payload.get("factions") or []
+        if isinstance(factions_raw, str):
+            factions_list = [x.strip() for x in factions_raw.split(",") if x.strip()]
+        else:
+            factions_list = [str(x).strip() for x in factions_raw if str(x).strip()]
+
+        display_name = str(payload.get("display_name") or "").strip()
+        descr_short = str(payload.get("descr_short") or "").strip()
+        descr = str(payload.get("descr") or "").strip()
+        lang = str(payload.get("lang") or "zh-TW").strip() or "zh-TW"
+        source_asset_id = str(payload.get("source_asset_id") or recipe_obj.get("unit_id") or "").strip()
+        unit_id = str(payload.get("unit_id") or recipe_code or f"custom_{recipe_sha[:8]}").strip()
+        skin_sha = str(recipe_obj.get("skin_texture_sha") or "").strip().lower()
+
+        spec_path = cfg.projects_dir / project_name / "layers" / "02_custom_units" / "units_spec.json"
+        if spec_path.is_file():
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+        else:
+            spec = {"schema": "m2ex-unit-layer/v1", "base_overrides": [], "added_units": []}
+        added = list(spec.get("added_units") or [])
+
+        entry = {
+            "id": unit_id,
+            "recipe_code": recipe_code,
+            "recipe_sha256": recipe_sha,
+            "source_asset_id": source_asset_id,
+            "naming_mode": "shared",
+            "factions": [{"faction_id": fid, "texture_sha256": skin_sha} for fid in factions_list],
+            "shared": {
+                "edu_type": unit_id.replace("_", " "),
+                "native_name": display_name or unit_id,
+                "i18n": {
+                    lang: {
+                        "name": display_name or unit_id,
+                        "desc_short": descr_short,
+                        "desc": descr,
+                    }
+                },
+            },
+            "recipe": recipe_obj,
+        }
+        replaced_idx = next((i for i, x in enumerate(added) if x.get("id") == unit_id), None)
+        if replaced_idx is not None:
+            added[replaced_idx] = entry
+        else:
+            added.append(entry)
+        spec["added_units"] = added
+        spec_path.parent.mkdir(parents=True, exist_ok=True)
+        spec_path.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return {
+            "ok": True,
+            "unit_id": unit_id,
+            "recipe_code": recipe_code,
+            "factions": factions_list,
+            "added_count": len(added),
+        }
+
     @app.post("/api/projects/{project_name}/build")
     def api_build_project(project_name: str, req: BuildProjectReq) -> dict[str, Any]:
         cfg = _cfg()
@@ -988,6 +1118,398 @@ def create_app(config_path: str | None = None) -> FastAPI:
             return {"path": str(log_path), "lines": []}
         all_lines = log_path.read_text(encoding="latin-1", errors="ignore").splitlines()
         return {"path": str(log_path), "lines": all_lines[-lines:]}
+
+    @app.get("/api/ui-art")
+    def api_list_ui_art(
+        mod_id: str = Query("vanilla@m2tw"),
+        category: str = Query(""),
+        only_overridden: bool = Query(False),
+    ) -> dict[str, Any]:
+        from orchestrator.ui_art_registry import (
+            UI_ART_CATEGORIES,
+            apply_ui_art_overrides,
+            build_ui_art_registry_from_index,
+            load_ui_art_overrides,
+            summarize_ui_art_registry,
+        )
+
+        cfg = _cfg()
+        cat_filter = category.strip().lower()
+        if cat_filter and cat_filter not in UI_ART_CATEGORIES:
+            raise HTTPException(status_code=400, detail=f"Invalid category: {category!r}")
+        try:
+            registry = build_ui_art_registry_from_index(cfg, mod_id=mod_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        saved_overrides = load_ui_art_overrides(cfg, mod_id=mod_id)
+        if saved_overrides:
+            registry = apply_ui_art_overrides(registry, saved_overrides)
+
+        entries = list(registry.values())
+        if cat_filter:
+            entries = [e for e in entries if e.get("category") == cat_filter]
+        if only_overridden:
+            entries = [e for e in entries if e.get("is_overridden")]
+
+        return {
+            "mod_id": mod_id,
+            "summary": summarize_ui_art_registry(registry),
+            "filtered_count": len(entries),
+            "entries": entries,
+        }
+
+    @app.post("/api/ui-art/override")
+    def api_override_ui_art(payload: dict[str, Any]) -> dict[str, Any]:
+        from orchestrator.ui_art_registry import (
+            apply_ui_art_overrides,
+            build_ui_art_registry_from_index,
+            is_valid_sha256,
+            load_ui_art_overrides,
+            normalize_ui_rel_path,
+            save_ui_art_overrides,
+            summarize_ui_art_registry,
+        )
+
+        cfg = _cfg()
+        mod_id = str(payload.get("mod_id") or "vanilla@m2tw").strip() or "vanilla@m2tw"
+        verify_cas = bool(payload.get("verify_cas", False))
+
+        raw_items = payload.get("overrides")
+        if raw_items is None:
+            raw_items = [
+                {
+                    "rel_path": payload.get("rel_path"),
+                    "replacement_sha256": payload.get("replacement_sha256"),
+                    "source_sha256": payload.get("source_sha256"),
+                    "category": payload.get("category"),
+                    "replacement_vault": payload.get("replacement_vault"),
+                    "notes": payload.get("notes"),
+                }
+            ]
+
+        try:
+            registry = build_ui_art_registry_from_index(cfg, mod_id=mod_id)
+        except FileNotFoundError:
+            registry = {}
+
+        saved_overrides = load_ui_art_overrides(cfg, mod_id=mod_id)
+        if saved_overrides:
+            registry = apply_ui_art_overrides(registry, saved_overrides)
+
+        try:
+            updated_registry = apply_ui_art_overrides(registry, raw_items)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        cas_missing: list[str] = []
+        new_overrides = dict(saved_overrides)
+        items_list = raw_items if isinstance(raw_items, list) else [
+            {"rel_path": k, **(v if isinstance(v, dict) else {"replacement_sha256": v})}
+            for k, v in raw_items.items()
+        ]
+        touched_paths: list[str] = []
+        for item in items_list:
+            rel_norm = normalize_ui_rel_path(str(item.get("rel_path") or ""))
+            if not rel_norm:
+                continue
+            touched_paths.append(rel_norm)
+            entry = updated_registry.get(rel_norm)
+            rep_sha = str((entry or {}).get("replacement_sha256") or "").strip().lower()
+            if rep_sha:
+                vault = str((entry or {}).get("replacement_vault") or "media")
+                in_cas = (
+                    object_path(cfg.objects_dir_for_vault(vault), rep_sha).is_file()
+                    or object_path(cfg.media_objects_dir, rep_sha).is_file()
+                    or object_path(cfg.data_objects_dir, rep_sha).is_file()
+                )
+                if not in_cas:
+                    cas_missing.append(f"{rel_norm}:{rep_sha}")
+                new_overrides[rel_norm] = {
+                    "rel_path": rel_norm,
+                    "replacement_sha256": rep_sha,
+                    "category": (entry or {}).get("category"),
+                    "replacement_vault": vault,
+                    "notes": (entry or {}).get("notes") or "",
+                }
+                if (entry or {}).get("source_sha256"):
+                    new_overrides[rel_norm]["source_sha256"] = entry["source_sha256"]
+            else:
+                new_overrides.pop(rel_norm, None)
+
+        if verify_cas and cas_missing:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Replacement SHA-256 object(s) not found in CAS: {', '.join(cas_missing)}",
+            )
+
+        overrides_path = save_ui_art_overrides(cfg, new_overrides, mod_id=mod_id)
+        return {
+            "ok": True,
+            "mod_id": mod_id,
+            "overrides_path": str(overrides_path),
+            "touched_paths": touched_paths,
+            "cas_missing": cas_missing,
+            "summary": summarize_ui_art_registry(updated_registry),
+            "entries": [updated_registry[p] for p in touched_paths if p in updated_registry],
+        }
+
+    @app.delete("/api/ui-art/override")
+    def api_delete_ui_art_override(
+        mod_id: str = Query("vanilla@m2tw"),
+        rel_path: str = Query(""),
+        clear_all: bool = Query(False),
+    ) -> dict[str, Any]:
+        from orchestrator.ui_art_registry import (
+            load_ui_art_overrides,
+            normalize_ui_rel_path,
+            save_ui_art_overrides,
+        )
+
+        cfg = _cfg()
+        saved_overrides = load_ui_art_overrides(cfg, mod_id=mod_id)
+        if clear_all:
+            removed = len(saved_overrides)
+            save_ui_art_overrides(cfg, {}, mod_id=mod_id)
+            return {"ok": True, "mod_id": mod_id, "removed": removed}
+
+        if not rel_path.strip():
+            raise HTTPException(status_code=400, detail="rel_path is required unless clear_all=true")
+        norm = normalize_ui_rel_path(rel_path)
+        by_low = {k.lower(): k for k in saved_overrides}
+        key = by_low.get(norm.lower())
+        if key is None:
+            raise HTTPException(status_code=404, detail=f"Override not found for {norm}")
+        saved_overrides.pop(key)
+        save_ui_art_overrides(cfg, saved_overrides, mod_id=mod_id)
+        return {"ok": True, "mod_id": mod_id, "removed": 1, "rel_path": key}
+
+    @app.get("/api/ui-art/preview/{sha256}.png")
+    def api_ui_art_preview_png(sha256: str) -> Response:
+        from orchestrator.ui_art_registry import is_valid_sha256
+
+        cfg = _cfg()
+        if not is_valid_sha256(sha256):
+            raise HTTPException(status_code=400, detail="Invalid sha256")
+        p = object_path(cfg.media_objects_dir, sha256.lower())
+        if not p.is_file():
+            p = object_path(cfg.data_objects_dir, sha256.lower())
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail="UI art object not found")
+        raw = p.read_bytes()
+        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            return Response(content=raw, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+        png_bytes = _render_tga_to_png(str(p)) or _render_texture_preview_png(str(p), "orig", "", 0, max_px=1024, keep_alpha=True)
+        if not png_bytes:
+            raise HTTPException(status_code=422, detail="Could not decode UI art image")
+        return Response(content=png_bytes, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/ui-art", response_class=HTMLResponse)
+    @app.get("/api/ui-art/ui", response_class=HTMLResponse)
+    def ui_art_page() -> HTMLResponse:
+        html_file = STATIC_DIR / "ui_art.html"
+        return HTMLResponse(html_file.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+    @app.get("/texture-painter", response_class=HTMLResponse)
+    def texture_painter_page() -> HTMLResponse:
+        html_file = STATIC_DIR / "texture_painter.html"
+        return HTMLResponse(html_file.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/texture/flood-recolor")
+    def api_texture_flood_recolor(payload: dict[str, Any]) -> dict[str, Any]:
+        import base64
+        import hashlib
+        from m2tw_atlas.reskin import flood_recolor_texture_bytes
+        from orchestrator.ui_art_registry import is_valid_sha256
+
+        cfg = _cfg()
+        src_sha = str(payload.get("source_sha256") or "").strip().lower()
+        if not is_valid_sha256(src_sha):
+            raise HTTPException(status_code=400, detail="Valid source_sha256 is required")
+        p = object_path(cfg.media_objects_dir, src_sha)
+        if not p.is_file():
+            p = object_path(cfg.data_objects_dir, src_sha)
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail="Source texture not found in CAS")
+
+        try:
+            res = flood_recolor_texture_bytes(
+                p.read_bytes(),
+                seed_x=int(payload.get("seed_x") or 0),
+                seed_y=int(payload.get("seed_y") or 0),
+                target_color=str(payload.get("target_color") or "#b92222"),
+                tolerance=int(payload.get("tolerance") if payload.get("tolerance") is not None else 28),
+                contiguous=bool(payload.get("contiguous", True)),
+                preserve_shading=bool(payload.get("preserve_shading", True)),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+        tex_bytes = res["texture_bytes"]
+        new_sha = hashlib.sha256(tex_bytes).hexdigest()
+        dst = object_path(cfg.media_objects_dir, new_sha)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.is_file():
+            dst.write_bytes(tex_bytes)
+
+        return {
+            "ok": True,
+            "source_sha256": src_sha,
+            "texture_sha256": new_sha,
+            "width": res["width"],
+            "height": res["height"],
+            "pixels_changed": res["pixels_changed"],
+            "preview_png_b64": base64.b64encode(res["png_bytes"]).decode("ascii"),
+        }
+
+    @app.get("/api/ui-art/spec/{sha256}")
+    def api_ui_art_spec(sha256: str) -> dict[str, Any]:
+        from PIL import Image
+        from orchestrator.ui_art_registry import is_valid_sha256
+
+        cfg = _cfg()
+        if not is_valid_sha256(sha256):
+            raise HTTPException(status_code=400, detail="Invalid sha256")
+        p = object_path(cfg.media_objects_dir, sha256.lower())
+        if not p.is_file():
+            p = object_path(cfg.data_objects_dir, sha256.lower())
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail="UI art object not found")
+        with Image.open(p) as im:
+            return {
+                "ok": True,
+                "sha256": sha256.lower(),
+                "width": int(im.width),
+                "height": int(im.height),
+                "format": str(im.format or "TGA"),
+                "mode": str(im.mode),
+            }
+
+    @app.post("/api/ui-art/crop-override")
+    def api_crop_override_ui_art(payload: dict[str, Any]) -> dict[str, Any]:
+        import base64
+        import hashlib
+        import io
+        from PIL import Image
+        from orchestrator.ui_art_registry import (
+            apply_ui_art_overrides,
+            build_ui_art_registry_from_index,
+            classify_ui_art_category,
+            load_ui_art_overrides,
+            normalize_ui_rel_path,
+            save_ui_art_overrides,
+            summarize_ui_art_registry,
+        )
+
+        cfg = _cfg()
+        mod_id = str(payload.get("mod_id") or "vanilla@m2tw").strip() or "vanilla@m2tw"
+        rel_path = normalize_ui_rel_path(str(payload.get("rel_path") or ""))
+        if not rel_path:
+            raise HTTPException(status_code=400, detail="rel_path is required")
+        raw_b64 = str(payload.get("image_b64") or "").strip()
+        if not raw_b64:
+            raise HTTPException(status_code=400, detail="image_b64 is required")
+        if "," in raw_b64 and raw_b64.startswith("data:"):
+            raw_b64 = raw_b64.split(",", 1)[1]
+        try:
+            src_bytes = base64.b64decode(raw_b64, validate=False)
+            src_im = Image.open(io.BytesIO(src_bytes)).convert("RGBA")
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid image data: {exc}")
+
+        try:
+            registry = build_ui_art_registry_from_index(cfg, mod_id=mod_id)
+        except FileNotFoundError:
+            registry = {}
+        saved_overrides = load_ui_art_overrides(cfg, mod_id=mod_id)
+        if saved_overrides:
+            registry = apply_ui_art_overrides(registry, saved_overrides)
+        existing = registry.get(rel_path)
+
+        target_w = int(payload.get("target_width") or 0)
+        target_h = int(payload.get("target_height") or 0)
+        if (target_w <= 0 or target_h <= 0) and existing and existing.get("source_sha256"):
+            sp = object_path(cfg.media_objects_dir, str(existing.get("source_sha256")))
+            if not sp.is_file():
+                sp = object_path(cfg.data_objects_dir, existing.source_sha256)
+            if sp.is_file():
+                try:
+                    with Image.open(sp) as sim:
+                        target_w, target_h = int(sim.width), int(sim.height)
+                except Exception:
+                    pass
+        if target_w <= 0 or target_h <= 0:
+            low = rel_path.lower()
+            if "loading_logo" in low:
+                target_w, target_h = 256, 256
+            elif "loading_screen" in low:
+                target_w, target_h = 1024, 768
+            else:
+                target_w, target_h = src_im.width, src_im.height
+
+        crop = payload.get("crop")
+        if isinstance(crop, dict) and float(crop.get("w") or 0) > 0 and float(crop.get("h") or 0) > 0:
+            cx = max(0, int(round(float(crop.get("x") or 0))))
+            cy = max(0, int(round(float(crop.get("y") or 0))))
+            cw = max(1, int(round(float(crop.get("w")))))
+            ch = max(1, int(round(float(crop.get("h")))))
+            cx2 = min(src_im.width, cx + cw)
+            cy2 = min(src_im.height, cy + ch)
+            if cx2 > cx and cy2 > cy:
+                src_im = src_im.crop((cx, cy, cx2, cy2))
+        else:
+            # Center-crop to match target aspect ratio
+            target_ratio = target_w / max(1, target_h)
+            src_ratio = src_im.width / max(1, src_im.height)
+            if src_ratio > target_ratio * 1.01:
+                new_w = max(1, int(round(src_im.height * target_ratio)))
+                x0 = max(0, (src_im.width - new_w) // 2)
+                src_im = src_im.crop((x0, 0, x0 + new_w, src_im.height))
+            elif src_ratio < target_ratio * 0.99:
+                new_h = max(1, int(round(src_im.width / target_ratio)))
+                y0 = max(0, (src_im.height - new_h) // 2)
+                src_im = src_im.crop((0, y0, src_im.width, y0 + new_h))
+
+        out_im = src_im.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        out_buf = io.BytesIO()
+        out_fmt = "PNG" if rel_path.lower().endswith(".png") else "TGA"
+        if out_fmt == "PNG":
+            out_im.save(out_buf, format="PNG")
+        else:
+            out_im.save(out_buf, format="TGA", compression=None)
+        out_bytes = out_buf.getvalue()
+        rep_sha = hashlib.sha256(out_bytes).hexdigest()
+
+        obj_dst = object_path(cfg.media_objects_dir, rep_sha)
+        obj_dst.parent.mkdir(parents=True, exist_ok=True)
+        if not obj_dst.is_file():
+            obj_dst.write_bytes(out_bytes)
+
+        category = str(payload.get("category") or (existing.get("category") if existing else "") or classify_ui_art_category(rel_path) or "ui_icon")
+        source_sha = str(payload.get("source_sha256") or (existing.get("source_sha256") if existing else "") or "").strip().lower()
+        new_item = {
+            "rel_path": rel_path,
+            "replacement_sha256": rep_sha,
+            "source_sha256": source_sha,
+            "category": category,
+            "replacement_vault": "media",
+            "notes": str(payload.get("notes") or f"Cropped & converted ({target_w}x{target_h} {out_fmt})"),
+        }
+        updated_registry = apply_ui_art_overrides(registry, [new_item])
+        new_overrides: dict[str, dict[str, Any]] = dict(saved_overrides)
+        new_overrides[rel_path] = new_item
+        overrides_path = save_ui_art_overrides(cfg, new_overrides, mod_id=mod_id)
+        return {
+            "ok": True,
+            "mod_id": mod_id,
+            "rel_path": rel_path,
+            "replacement_sha256": rep_sha,
+            "width": target_w,
+            "height": target_h,
+            "format": out_fmt,
+            "overrides_path": str(overrides_path),
+            "summary": summarize_ui_art_registry(updated_registry),
+        }
 
     from .buildings_api import router as buildings_router
     from .campaign_api import router as campaign_router

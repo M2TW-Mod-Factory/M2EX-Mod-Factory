@@ -40,6 +40,12 @@ from m2tw_indexer.parsers.factions import parse_descr_sm_factions_text
 from m2tw_indexer.parsers.script_parser import compile_m2tw_script, parse_m2tw_script
 from m2tw_indexer.parsers.units_text import parse_export_units_text
 from m2tw_linter.limits_audit import audit_mod_limits
+from orchestrator.ui_art_registry import (
+    apply_ui_art_overrides,
+    build_ui_art_registry_from_file_rows,
+    classify_ui_art_category,
+    reconstruct_ui_art_from_registry,
+)
 
 
 def _read_vault_bytes(cfg: FactoryConfig, sha256: str, vault: str) -> bytes | None:
@@ -468,6 +474,9 @@ def _collect_spec_copyright_manifest(cfg: FactoryConfig, spec: dict[str, Any], o
         rel = str(sc.get("rel_path") or "")
         _add(sc.get("source_sha256"), rel)
         _add(sc.get("template_sha256"), rel)
+    for rel, ui_entry in (spec.get("ui_art") or {}).items():
+        if isinstance(ui_entry, dict):
+            _add(ui_entry.get("replacement_sha256") or ui_entry.get("source_sha256"), str(rel))
 
     return CopyrightManifest(
         mod_name=mod_id,
@@ -827,6 +836,7 @@ def export_full_mod_spec(
 
     campaign_file_paths: dict[str, str] = {}
     media_assets: dict[str, dict[str, str]] = {}
+    ui_art_rows: list[dict[str, Any]] = []
     regions: dict[str, Any] = {}
     resources: dict[str, Any] = {}
     climates: dict[str, Any] = {}
@@ -867,6 +877,10 @@ def export_full_mod_spec(
                 }
                 continue
 
+            if classify_ui_art_category(rel_path) is not None:
+                ui_art_rows.append({"rel_path": rel_path, "sha256": sha, "vault": vault})
+                continue
+
             sec_key = _CAMPAIGN_BASENAME_MAP.get(basename)
             if not sec_key:
                 continue
@@ -901,6 +915,8 @@ def export_full_mod_spec(
     finally:
         conn.close()
 
+    ui_art = build_ui_art_registry_from_file_rows(ui_art_rows, mod_id=mod_id)
+
     spec: dict[str, Any] = {
         "schema_version": "m2ex.mod_spec.v2",
         "revision": int(revision),
@@ -921,6 +937,7 @@ def export_full_mod_spec(
         "unit_texts": unit_texts,
         "campaign_file_paths": campaign_file_paths,
         "media_assets": media_assets,
+        "ui_art": ui_art,
     }
     spec["etag"] = canonical_sha256(spec, exclude_keys=("etag", "revision", "mod_id"))
     return spec
@@ -1038,6 +1055,12 @@ def compile_full_mod_spec(
     out_path = Path(out_dir)
     work_spec = copy.deepcopy(spec)
 
+    if work_spec.get("ui_art_overrides"):
+        work_spec["ui_art"] = apply_ui_art_overrides(
+            dict(work_spec.get("ui_art") or {}),
+            work_spec["ui_art_overrides"],
+        )
+
     short_hashes, media_files_written = _rewrite_modeldb_for_short_hashes(
         cfg,
         work_spec,
@@ -1101,12 +1124,25 @@ def compile_full_mod_spec(
         target.write_bytes(serialize_export_units_bytes(unit_texts))
         files_written.append(str(target))
         campaign_files_written.append(str(target))
+        text_dir = out_path / "data" / "text"
+        if text_dir.is_dir():
+            for stale_bin in text_dir.rglob("export_units.txt.strings.bin"):
+                if stale_bin.is_file():
+                    stale_bin.unlink()
 
     from orchestrator.m2ex_modules import compile_m2ex_modules
 
     m2ex_mod_res = compile_m2ex_modules(work_spec, out_path)
     files_written.extend(m2ex_mod_res.get("files_written") or [])
     result["m2ex_modules_written"] = m2ex_mod_res.get("modules_written") or []
+
+    ui_art = dict(work_spec.get("ui_art") or {})
+    if ui_art:
+        ui_art_report = reconstruct_ui_art_from_registry(cfg, ui_art, out_path)
+        for wf in ui_art_report.get("files_written") or []:
+            if wf not in files_written:
+                files_written.append(wf)
+        result["ui_art_report"] = ui_art_report
 
     sourcemap = {
         "schema_version": "m2ex.build_sourcemap.v1",

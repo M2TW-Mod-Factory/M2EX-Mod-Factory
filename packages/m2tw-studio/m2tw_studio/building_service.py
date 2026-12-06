@@ -217,6 +217,23 @@ def _pick_preview_icon(
     return default_icon
 
 
+def classify_building_category(building_name: str, bdoc: dict[str, Any]) -> str:
+    """Classify an EDB building chain into a high-level functional category."""
+    low = building_name.strip().lower()
+    cls = str(bdoc.get("classification") or "").strip().lower()
+    if bdoc.get("religion") or any(k in low for k in ("temple", "church", "abbey", "cathedral", "mosque", "chapel", "shrine", "pagan", "islam", "catholic", "orthodox", "heretic")):
+        return "religion"
+    if any(k in low for k in ("guild", "hansa", "order", "templar", "hospitaller", "teutonic", "assassins", "alchemist", "explorer", "masons", "theologians")):
+        return "guild"
+    if any(k in low for k in ("wall", "castle", "fort", "keep", "citadel", "tower", "gate", "moat", "port", "dock", "harbour", "sea_port")) or cls == "defence":
+        return "defense"
+    if any(k in low for k in ("barrack", "stable", "archery", "range", "siege", "foundry", "cannon", "gunpowder", "smith", "armour", "muster", "military", "arena", "tournament")) or cls == "military":
+        return "military"
+    if any(k in low for k in ("market", "farm", "mine", "road", "highway", "merchant", "trade", "caravan", "bank", "warehouse", "grain", "olive", "vineyard", "salt", "timber")):
+        return "economy"
+    return "civic"
+
+
 def list_buildings(
     cfg: FactoryConfig,
     *,
@@ -224,6 +241,7 @@ def list_buildings(
     mod_id: str = "",
     culture: str = "",
     religion: str = "",
+    category: str = "",
     has_m2ex: bool = False,
     limit: int = 50,
     offset: int = 0,
@@ -258,6 +276,9 @@ def list_buildings(
             b_religion = str(bdoc.get("religion") or "")
             m2ex_info = _extract_m2ex_fields(bdoc)
             b_cultures = sorted(icon_cultures_by_bsha.get(bsha, set()))
+            b_cat = classify_building_category(bname, bdoc)
+            if category and b_cat != category.strip().lower():
+                continue
 
             if not _matches_building_filters(
                 bname, b_religion, bdoc, levels_order, m2ex_info, b_cultures,
@@ -271,6 +292,7 @@ def list_buildings(
                 "record_sha256": bsha,
                 "record_key": row["record_key"],
                 "building": bname,
+                "category": b_cat,
                 "mod_id": row["mod_id"],
                 "mod_name": row["mod_name"],
                 "religion": b_religion,

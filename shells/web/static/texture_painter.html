@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX 貼圖油漆桶換色工坊</title>
+<script src="/static/layout_mode.js"></script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
+    --text: #e6e9ef; --muted: #9aa3b2; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.14);
+    --ok: #3fb950; --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; flex-wrap:wrap; }
+  .brand { font-weight:700; font-size:15px; color:var(--accent); display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  main { padding:14px; max-width:1420px; margin:0 auto; }
+  .layout { display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:14px; align-items:start; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; }
+  .card h3 { margin:0 0 10px; font-size:14px; color:var(--accent); }
+  input, select { background:#0c0e12; border:1px solid var(--border); color:var(--text); border-radius:6px; padding:7px 9px; font-size:12px; }
+  .btn { background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:7px 12px; cursor:pointer; font-size:12px; font-weight:600; }
+  .btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-primary { background:var(--accent); color:#111; border-color:var(--accent); }
+  .btn:disabled { opacity:0.45; cursor:not-allowed; }
+  .canvas-stage { background:#07090e; border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; justify-content:center; align-items:center; min-height:460px; overflow:auto; }
+  #paintCanvas { max-width:100%; max-height:72vh; border:1px solid #2c3340; border-radius:6px; cursor:crosshair; touch-action:none; image-rendering:pixelated; }
+  .swatch-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:6px; }
+  .swatch { border:1px solid var(--border); border-radius:6px; padding:6px 4px; font-size:10px; text-align:center; cursor:pointer; background:#10131a; }
+  .swatch:hover { border-color:var(--accent); }
+  .swatch-dot { width:16px; height:16px; border-radius:50%; display:inline-block; vertical-align:middle; margin-bottom:2px; border:1px solid rgba(255,255,255,0.25); }
+  html[data-layout="mobile"] main { padding:10px; }
+  html[data-layout="mobile"] .layout { grid-template-columns:1fr; }
+  html[data-layout="mobile"] .canvas-stage { min-height:300px; }
+  html[data-layout="mobile"] .btn,
+  html[data-layout="mobile"] input { min-height:36px; font-size:13px; }
+  @media (max-width: 980px) {
+    html:not([data-layout="pc"]) .layout { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span>🪣 貼圖油漆桶換色工坊（小畫家區塊填色 + 陰影保留）</span>
+    <a href="/composer" style="font-size:12px;color:var(--muted);text-decoration:none;border:1px solid var(--border);padding:3px 8px;border-radius:5px;">← 返回 3D 紙娃娃</a>
+  </div>
+  <div class="row" id="painterHeaderActions"></div>
+</header>
+
+<main>
+  <div class="layout">
+    <section class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <input id="shaInput" placeholder="輸入來源貼圖 .texture SHA-256..." style="flex:1;" />
+        <button class="btn btn-primary" onclick="loadTextureFromSha()">載入貼圖</button>
+        <button class="btn" id="btnUndo" onclick="undoPaint()" disabled>↩ 上一步</button>
+      </div>
+      <div class="canvas-stage">
+        <canvas id="paintCanvas" width="512" height="512"></canvas>
+      </div>
+      <div id="paintStatus" style="font-size:12px;color:var(--muted);margin-top:8px;">點擊貼圖上任意衣服／甲冑／盾牌區塊即可自動油漆桶填色（保留布料皺摺與陰影）。</div>
+    </section>
+
+    <aside class="card">
+      <h3>🎨 油漆桶參數與國家色票</h3>
+      <div class="row" style="margin-bottom:10px;">
+        <label style="font-size:12px;display:flex;align-items:center;gap:8px;">
+          目標顏色 <input type="color" id="colorPicker" value="#b92222" style="width:54px;height:34px;padding:2px;" />
+        </label>
+        <input id="hexInput" value="#b92222" style="width:90px;" onchange="document.getElementById('colorPicker').value=this.value" />
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label style="font-size:12px;display:block;margin-bottom:4px;">容許誤差（Tolerance）：<b id="tolVal">28</b></label>
+        <input id="tolRange" type="range" min="4" max="80" value="28" style="width:100%;" oninput="document.getElementById('tolVal').textContent=this.value" />
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="chkContiguous" checked /> 僅填色相連區塊（Flood Fill）
+        </label>
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="chkShading" checked /> 保留陰影與皺摺明暗
+        </label>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">常用 M2TW 國家主色票：</div>
+      <div class="swatch-grid" id="swatchGrid"></div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">目前產出 `.texture` SHA-256：</div>
+        <input id="outSha" readonly placeholder="尚未填色" style="width:100%;font-family:monospace;font-size:11px;margin-bottom:8px;" />
+        <button class="btn" style="width:100%;" onclick="copyOutSha()">📋 複製新貼圖 SHA-256</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+const SWATCHES = [
+  ["英格蘭紅", "#b92222"], ["法蘭西藍", "#244ea8"], ["神羅金", "#d4af37"], ["條頓白", "#e1e1e6"],
+  ["米蘭綠", "#2e8a44"], ["拜占庭紫", "#802476"], ["蘇格蘭藍", "#2a60b2"], ["威尼斯赤", "#af2a2a"],
+  ["丹麥紅", "#a5222a"], ["摩爾橘", "#c68020"], ["鄂圖曼綠", "#268048"], ["暗鋼黑", "#383c44"],
+];
+
+const STATE = {
+  currentSha: "",
+  img: null,
+  history: [],
+  busy: false,
+};
+
+document.getElementById("colorPicker").addEventListener("input", (e) => {
+  document.getElementById("hexInput").value = e.target.value;
+});
+
+function renderSwatches() {
+  const g = document.getElementById("swatchGrid");
+  g.innerHTML = SWATCHES.map(([name, hex]) => `
+    <div class="swatch" onclick="pickColor('${hex}')">
+      <div class="swatch-dot" style="background:${hex};"></div>
+      <div>${name}</div>
+    </div>
+  `).join("");
+}
+
+function pickColor(hex) {
+  document.getElementById("colorPicker").value = hex;
+  document.getElementById("hexInput").value = hex;
+}
+
+function drawImageOnCanvas(img) {
+  const cvs = document.getElementById("paintCanvas");
+  cvs.width = img.naturalWidth || img.width;
+  cvs.height = img.naturalHeight || img.height;
+  const ctx = cvs.getContext("2d");
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+  ctx.drawImage(img, 0, 0);
+}
+
+function loadTextureFromSha(shaOverride) {
+  const sha = (shaOverride || document.getElementById("shaInput").value || "").trim().toLowerCase();
+  if (!sha) return;
+  document.getElementById("shaInput").value = sha;
+  const img = new Image();
+  img.onload = () => {
+    STATE.currentSha = sha;
+    STATE.img = img;
+    STATE.history = [];
+    document.getElementById("btnUndo").disabled = true;
+    document.getElementById("outSha").value = sha;
+    drawImageOnCanvas(img);
+    document.getElementById("paintStatus").textContent = `已載入貼圖 (${img.naturalWidth}×${img.naturalHeight})，點擊任一區塊即可換色。`;
+  };
+  img.onerror = () => {
+    document.getElementById("paintStatus").textContent = `❌ 無法載入貼圖 SHA-256: ${sha}`;
+  };
+  img.src = `/api/texture/${sha}.png?tier=orig&max_px=1024&keep_alpha=true`;
+}
+
+document.getElementById("paintCanvas").addEventListener("pointerdown", async (ev) => {
+  if (!STATE.currentSha || !STATE.img || STATE.busy) return;
+  const cvs = document.getElementById("paintCanvas");
+  const rect = cvs.getBoundingClientRect();
+  const sx = Math.max(0, Math.min(cvs.width - 1, Math.floor((ev.clientX - rect.left) * (cvs.width / rect.width))));
+  const sy = Math.max(0, Math.min(cvs.height - 1, Math.floor((ev.clientY - rect.top) * (cvs.height / rect.height))));
+
+  STATE.busy = true;
+  document.getElementById("paintStatus").textContent = `🪣 正在對 (${sx}, ${sy}) 執行油漆桶換色...`;
+  try {
+    const res = await fetch("/api/texture/flood-recolor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source_sha256: STATE.currentSha,
+        seed_x: sx,
+        seed_y: sy,
+        target_color: document.getElementById("colorPicker").value,
+        tolerance: parseInt(document.getElementById("tolRange").value || "28", 10),
+        contiguous: document.getElementById("chkContiguous").checked,
+        preserve_shading: document.getElementById("chkShading").checked,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+    STATE.history.push({ sha: STATE.currentSha, src: STATE.img.src });
+    document.getElementById("btnUndo").disabled = false;
+    STATE.currentSha = data.texture_sha256;
+    document.getElementById("outSha").value = data.texture_sha256;
+
+    const nextImg = new Image();
+    nextImg.onload = () => {
+      STATE.img = nextImg;
+      drawImageOnCanvas(nextImg);
+    };
+    nextImg.src = `data:image/png;base64,${data.preview_png_b64}`;
+    document.getElementById("paintStatus").textContent = `✅ 已換色 ${data.pixels_changed} 像素 · 新 SHA256: ${data.texture_sha256.slice(0, 12)}`;
+  } catch (e) {
+    document.getElementById("paintStatus").textContent = `❌ 換色失敗：${e.message}`;
+  } finally {
+    STATE.busy = false;
+  }
+});
+
+function undoPaint() {
+  if (!STATE.history.length) return;
+  const prev = STATE.history.pop();
+  STATE.currentSha = prev.sha;
+  document.getElementById("outSha").value = prev.sha;
+  document.getElementById("btnUndo").disabled = STATE.history.length === 0;
+  const img = new Image();
+  img.onload = () => {
+    STATE.img = img;
+    drawImageOnCanvas(img);
+  };
+  img.src = prev.src;
+  document.getElementById("paintStatus").textContent = "↩ 已復原上一步。";
+}
+
+function copyOutSha() {
+  const v = document.getElementById("outSha").value;
+  if (!v) return;
+  navigator.clipboard?.writeText(v);
+  document.getElementById("paintStatus").textContent = `📋 已複製 SHA256: ${v}`;
+}
+
+if (window.M2EXLayout) window.M2EXLayout.initToggle("painterHeaderActions");
+renderSwatches();
+const qs = new URLSearchParams(location.search);
+if (qs.get("sha")) loadTextureFromSha(qs.get("sha"));
+</script>
+<script src="/static/i18n.js"></script>
+</body>
+</html>

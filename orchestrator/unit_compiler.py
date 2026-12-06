@@ -543,6 +543,17 @@ def compile_unit_specs(
     rep.modeldb_entries_added = _append_modeldb_entries(mdb_path, new_mdb_blocks)
     rep.edb_pools_added = _inject_edb_recruit_pools(edb_path, edb_entries)
     rep.text_keys_written = patch_m2tw_text_file(txt_path, text_updates)
+    if rep.text_keys_written > 0:
+        # Remove stale .strings.bin so M2TW/M2EX reads the newly patched export_units.txt
+        text_dir = out_dir / "data" / "text"
+        if text_dir.is_dir():
+            for stale_bin in text_dir.rglob("export_units.txt.strings.bin"):
+                if stale_bin.is_file():
+                    stale_bin.unlink()
+            # Also sync locale subfolders (e.g. data/text/english/export_units.txt) if present
+            for loc_txt in text_dir.glob("*/export_units.txt"):
+                if loc_txt.is_file():
+                    patch_m2tw_text_file(loc_txt, text_updates)
     manifest = CopyrightManifest(
         mod_name=out_dir.name,
         generated_at=now_iso,

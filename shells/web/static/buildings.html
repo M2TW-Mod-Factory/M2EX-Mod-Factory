@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>M2EX Building Editor — 🏛 建築工坊</title>
+<script src="/static/layout_mode.js"></script>
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --panel-2: #1f242d; --border: #2c3340;
@@ -71,7 +72,18 @@
     <!-- LEFT SIDEBAR: BUILDING SEARCH & LIST -->
     <aside class="card">
       <div class="row" style="margin-bottom:8px;">
-        <input id="bSearch" placeholder="搜尋建築名稱 / 等級 / 宗教..." oninput="loadBuildings(0)" style="flex:1;min-width:160px;" />
+        <select id="bCategory" onchange="loadBuildings(0)" style="flex:1;">
+          <option value="">1️⃣ 全部功能分類</option>
+          <option value="military">⚔ 軍事招募 (Military)</option>
+          <option value="economy">💰 經濟商貿 (Economy)</option>
+          <option value="religion">⛪ 宗教治安 (Religion)</option>
+          <option value="defense">🏰 城防港口 (Defense & Port)</option>
+          <option value="civic">🏛 市政文教 (Civic)</option>
+          <option value="guild">⚜ 行會特殊 (Guilds)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="bSearch" placeholder="2️⃣ 搜尋建築鏈 / 等級 / 宗教..." oninput="loadBuildings(0)" style="flex:1;min-width:160px;" />
       </div>
       <div class="row" style="margin-bottom:8px;">
         <select id="bMod" onchange="loadBuildings(0)" style="flex:1;"><option value="">全部來源 Mod</option></select>
@@ -269,6 +281,7 @@ async function loadBuildings(offset = 0) {
   STATE.offset = Math.max(0, offset);
   const params = new URLSearchParams({
     q: document.getElementById("bSearch").value,
+    category: document.getElementById("bCategory")?.value || "",
     mod_id: document.getElementById("bMod").value,
     culture: document.getElementById("bCulture").value,
     has_m2ex: document.getElementById("bOnlyM2ex").checked ? "true" : "false",

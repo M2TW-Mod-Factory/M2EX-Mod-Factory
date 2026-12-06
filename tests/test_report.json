@@ -1,15 +1,35 @@
 {
-  "timestamp": "2026-12-05T14:04:33.777681+00:00",
+  "timestamp": "2026-12-06T05:23:58.360513+00:00",
   "os": "Linux 7.3.5-arch1-1 (x86_64)",
   "python": "3.14.10",
-  "total": 16,
-  "passed": 16,
+  "total": 34,
+  "passed": 34,
   "skipped": 0,
   "failed": 0,
   "errors": 0,
-  "elapsed_sec": 0.371,
+  "elapsed_sec": 1.41,
   "ok": true,
   "cases": [
+    {
+      "test": "tests.unit.test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_history_api_multi_user_rbac",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_history_api_single_user_and_demo_guard",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_campaign_collab_history.TestCampaignCollabHistory.test_campaign_html_contains_history_controls",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_campaign_collab_history.TestCampaignCollabHistory.test_runtime_db_campaign_block_history_lifecycle",
+      "status": "PASS",
+      "detail": ""
+    },
     {
       "test": "tests.unit.test_core_config_and_cas.TestCoreConfigAndCAS.test_case_insensitive_path_and_unit_card_isolation",
       "status": "PASS",
@@ -51,6 +71,11 @@
       "detail": ""
     },
     {
+      "test": "tests.unit.test_linter_and_orchestrator.TestLinterAndOrchestrator.test_linter_detects_strings_bin_shadowing_and_missing_unit_keys",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
       "test": "tests.unit.test_linter_and_orchestrator.TestLinterAndOrchestrator.test_logistics_and_mongol_simulators",
       "status": "PASS",
       "detail": ""
@@ -67,6 +92,71 @@
     },
     {
       "test": "tests.unit.test_mesh_modeldb_and_atlas.TestMeshModelDBAndAtlas.test_studio_tga_unit_card_and_eligibility",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_faction_texture_auto_match_and_synthesis",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_interactive_flood_recolor_api_and_page",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_runtime_db_recipe_crud_and_api_bind",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_paperdoll_recipe_binding.TestPaperdollRecipeBinding.test_stub_first_recipe_and_building_categories",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_traits_ancillaries_parsers.TestTraitsAndAncillariesParsers.test_ancillaries_file_roundtrip_and_edge_cases",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_traits_ancillaries_parsers.TestTraitsAndAncillariesParsers.test_ancillaries_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_traits_ancillaries_parsers.TestTraitsAndAncillariesParsers.test_character_traits_file_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_traits_ancillaries_parsers.TestTraitsAndAncillariesParsers.test_character_traits_parse_json_and_roundtrip",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_ui_art_registry.TestUIArtRegistry.test_classify_ui_art_category_and_exclusions",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_ui_art_registry.TestUIArtRegistry.test_mod_exporter_roundtrip_with_ui_art_overrides",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_ui_art_registry.TestUIArtRegistry.test_registry_overrides_and_reconstruction",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_ui_art_registry.TestUIArtRegistry.test_ui_art_crop_override_and_page",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "test": "tests.unit.test_ui_art_registry.TestUIArtRegistry.test_web_api_ui_art_endpoints_and_demo_guard",
       "status": "PASS",
       "detail": ""
     },
