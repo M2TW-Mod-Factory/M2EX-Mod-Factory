@@ -695,9 +695,10 @@
           <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
             把跨年代／跨 DLC 的亂七八糟兵種直接掛到指定派系（預設英國 <code>england</code>），自由增減兵種與調整數值後，直接下載僅數十 KB 的自解安裝包（玩家免裝 Python 或本工具，雙擊 <code>install_mod.bat</code> 即可組裝遊玩）。
           </div>
-          <div style="display:grid;grid-template-columns:1fr 0.8fr 1.6fr auto;gap:8px;align-items:end;margin-bottom:10px;">
+          <div style="display:grid;grid-template-columns:1fr 0.7fr 1.2fr 1.4fr auto;gap:8px;align-items:end;margin-bottom:10px;">
             <div class="field"><label>Mod 名稱</label><input id="chaosModName" value="england_chaos_demo" /></div>
             <div class="field"><label>掛載派系</label><input id="chaosFaction" value="england" /></div>
+            <div class="field"><label>匯出格式</label><select id="chaosExportMode"><option value="m2ex_squirrel">M2EX Squirrel 零覆蓋增量</option><option value="legacy_edu">傳統全檔覆蓋 (EDU)</option></select></div>
             <div class="field"><label>從全庫加入任意兵種</label><select id="chaosCatalogPick"></select></div>
             <button class="btn btn-primary" onclick="addSelectedChaosUnit()">＋ 加入混搭清單</button>
           </div>
@@ -2654,12 +2655,13 @@ async function exportChaosModZip() {
   }
   const mod_name = (document.getElementById("chaosModName")?.value || "england_chaos_demo").trim();
   const faction = (document.getElementById("chaosFaction")?.value || "england").trim();
+  const export_mode = (document.getElementById("chaosExportMode")?.value || "m2ex_squirrel").trim();
   if (st) st.textContent = "⏳ 正在編譯超輕量自訂 Mod 包...";
   try {
     const res = await fetch("/api/showcase/export-mod-zip", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_name, faction, units: CHAOS_ROSTER }),
+      body: JSON.stringify({ mod_name, faction, export_mode, units: CHAOS_ROSTER }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
