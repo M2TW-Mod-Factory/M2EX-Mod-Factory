@@ -2437,7 +2437,7 @@ const CHAOS_WEAPON_OPTIONS = [
   { id: "halberd", label: "Halberd (長戟)", missile: "no", range: 0, ammo: 0, atk: 15, chg: 7 },
   { id: "longbow", label: "Longbow (長弓)", missile: "arrow", range: 160, ammo: 30, atk: 12, chg: 2 },
   { id: "crossbow", label: "Crossbow (弩)", missile: "bolt", range: 140, ammo: 28, atk: 14, chg: 2 },
-  { id: "arquebus", label: "Arquebus (火繩槍)", missile: "musket_shot", range: 110, ammo: 25, atk: 15, chg: 2 },
+  { id: "arquebus", label: "Arquebus (火繩槍)", missile: "arquebus_bullet", range: 110, ammo: 25, atk: 15, chg: 2 },
   { id: "javelin", label: "Javelin (標槍)", missile: "javelin", range: 65, ammo: 8, atk: 13, chg: 4 },
 ];
 
@@ -2628,7 +2628,7 @@ function randomizeChaosRoster() {
     soldier_model: artMesh,
     soldier_count: 16,
     pri_weapon: "arquebus",
-    pri_missile: "cannon_ball",
+    pri_missile: "cannon_shot",
     pri_range: 340,
     pri_ammo: 30,
     sec_weapon: "sword",

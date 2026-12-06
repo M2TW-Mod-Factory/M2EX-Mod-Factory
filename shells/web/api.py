@@ -1837,7 +1837,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
         mounts_cycle = ["heavy horse", "barded horse", "eastern armoured horse", "camel", "elephant", "elephant_cannon"]
         weapons_cycle = [
             {"pri": "lance", "pri_atk": 16, "pri_chg": 12, "missile": "no", "range": 0, "ammo": 0, "sec": "sword", "sec_atk": 11},
-            {"pri": "arquebus", "pri_atk": 15, "pri_chg": 2, "missile": "musket_shot", "range": 110, "ammo": 25, "sec": "mace", "sec_atk": 9},
+            {"pri": "arquebus", "pri_atk": 15, "pri_chg": 2, "missile": "arquebus_bullet", "range": 110, "ammo": 25, "sec": "mace", "sec_atk": 9},
             {"pri": "longbow", "pri_atk": 12, "pri_chg": 2, "missile": "arrow", "range": 160, "ammo": 30, "sec": "sword", "sec_atk": 10},
             {"pri": "two_handed_sword", "pri_atk": 18, "pri_chg": 8, "missile": "no", "range": 0, "ammo": 0, "sec": "none", "sec_atk": 0},
             {"pri": "halberd", "pri_atk": 15, "pri_chg": 7, "missile": "no", "range": 0, "ammo": 0, "sec": "sword", "sec_atk": 10},
@@ -1932,7 +1932,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "soldier_model": rand_artillery_mesh,
             "soldier_count": 16,
             "pri_weapon": "arquebus",
-            "pri_missile": "cannon_ball",
+            "pri_missile": "cannon_shot",
             "pri_range": 340,
             "pri_ammo": 30,
             "sec_weapon": "sword",
@@ -2220,7 +2220,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     "mace": f"{max(7, atk - 1)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, blunt, mace, 25, 1",
                     "longbow": f"{max(6, atk - 2)}, 2, arrow, 160, 30, missile, missile_mechanical, piercing, none, 25, 1",
                     "crossbow": f"{max(7, atk - 1)}, 2, bolt, 140, 28, missile, missile_mechanical, piercing, none, 25, 1",
-                    "arquebus": f"{max(8, atk)}, 2, musket_shot, 110, 25, missile, missile_gunpowder, piercing, none, 25, 1",
+                    "arquebus": f"{max(8, atk)}, 2, arquebus_bullet, 110, 25, missile, missile_gunpowder, piercing, none, 25, 1",
                 }
                 d_pri = dw_map.get(dw_key, dw_map["sword"])
                 unit_doc["can_dismount"] = True
