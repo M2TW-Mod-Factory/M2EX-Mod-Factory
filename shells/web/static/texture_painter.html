@@ -384,7 +384,11 @@ function loadTextureFromSha(shaOverride) {
 }
 
 document.getElementById("paintCanvas").addEventListener("pointerdown", async (ev) => {
-  if (!STATE.currentSha || !STATE.img || STATE.busy) return;
+  if (STATE.busy) return;
+  if (!STATE.currentSha || !STATE.img) {
+    document.getElementById("paintStatus").textContent = "⚠️ 請先從上方下拉選單挑一隻兵種（或貼上 SHA-256 點「載入」），再點擊貼圖區塊換色！";
+    return;
+  }
   const cvs = document.getElementById("paintCanvas");
   const rect = cvs.getBoundingClientRect();
   const sx = Math.max(0, Math.min(cvs.width - 1, Math.floor((ev.clientX - rect.left) * (cvs.width / rect.width))));
@@ -428,7 +432,9 @@ document.getElementById("paintCanvas").addEventListener("pointerdown", async (ev
       drawImageOnCanvas(nextImg);
     };
     nextImg.src = `data:image/png;base64,${data.preview_png_b64}`;
-    document.getElementById("paintStatus").textContent = `✅ 已換色 ${data.pixels_changed} 像素 · 新 SHA256: ${data.texture_sha256.slice(0, 12)}`;
+    document.getElementById("paintStatus").textContent = data.pixels_changed > 0
+      ? `✅ 已換色 ${data.pixels_changed} 像素 · 新 SHA256: ${data.texture_sha256.slice(0, 12)}`
+      : `⚠️ 點擊座標 (${sx}, ${sy}) 變更 0 像素（可能是透明底或與目標色相近），可調高「容許誤差 Tolerance」後再點一次。`;
   } catch (e) {
     document.getElementById("paintStatus").textContent = `❌ 換色失敗：${e.message}`;
   } finally {

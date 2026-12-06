@@ -183,6 +183,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
     _SHOWCASE_SAFE_POSTS = {
         "/api/composer/preview3d",
+        "/api/texture/flood-recolor",
+        "/api/texture/stamp-emblem",
         "/api/mod/debug-json",
         "/api/voice/preview",
         "/api/buildings/validate",
@@ -1574,10 +1576,14 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
         tex_bytes = res["texture_bytes"]
         new_sha = hashlib.sha256(tex_bytes).hexdigest()
-        dst = object_path(cfg.media_objects_dir, new_sha)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.is_file():
-            dst.write_bytes(tex_bytes)
+        if resolve_app_mode() != "demo":
+            try:
+                dst = object_path(cfg.media_objects_dir, new_sha)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if not dst.is_file():
+                    dst.write_bytes(tex_bytes)
+            except OSError:
+                pass
 
         return {
             "ok": True,
@@ -1635,10 +1641,14 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
         tex_bytes = res["texture_bytes"]
         new_sha = hashlib.sha256(tex_bytes).hexdigest()
-        dst = object_path(cfg.media_objects_dir, new_sha)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.is_file():
-            dst.write_bytes(tex_bytes)
+        if resolve_app_mode() != "demo":
+            try:
+                dst = object_path(cfg.media_objects_dir, new_sha)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if not dst.is_file():
+                    dst.write_bytes(tex_bytes)
+            except OSError:
+                pass
 
         return {
             "ok": True,
