@@ -224,7 +224,15 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                         }
                     ]
                 },
-                "squirrel_bootstrap": {"generate_sprites": ["feudal_knights"]},
+                "squirrel_bootstrap": {
+                    "generate_sprites": ["feudal_knights"],
+                    "voice_sets": {"guard_voice": ["data/sounds/voices/guard_01.wav"]},
+                    "garrison_seeds": [{"faction": "england", "settlement_index": 0, "units": [{"type": "Squirrel Guard", "exp": 1}]}],
+                },
+                "logistics": {
+                    "base_cap": 250,
+                    "refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
+                },
             }
             rep = compile_mod_from_spec_json(cfg, spec, tmp_path / "out", check_lint=False)
             self.assertEqual(rep["export_mode"], "m2ex_squirrel")
@@ -235,11 +243,24 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             self.assertIn('entry = "main"', manifest_txt)
             self.assertIn("apiVersion = 1", manifest_txt)
 
+            lib_txt = (tmp_path / "out" / "script" / "lib" / "m2ex_factory.nut").read_text(encoding="utf-8")
+            self.assertIn("registerCustomUnits", lib_txt)
+            self.assertIn("seedFactionGarrison", lib_txt)
+
+            logi_lib_txt = (tmp_path / "out" / "script" / "lib" / "m2ex_logistics_runtime.nut").read_text(encoding="utf-8")
+            self.assertIn("attemptUnitRefit", logi_lib_txt)
+            self.assertIn("unit.type = targetType", logi_lib_txt)
+
+            logi_mod_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_logistics_turn.nut").read_text(encoding="utf-8")
+            self.assertIn('::events.on("FactionTurnStart"', logi_mod_txt)
+
             main_txt = (tmp_path / "out" / "script" / "main.nut").read_text(encoding="utf-8")
             self.assertIn('::events.on("unitDbParsed"', main_txt)
-            self.assertIn("::units.createFromFile(relPath, 10000 + idx)", main_txt)
+            self.assertIn('require("lib/m2ex_factory")', main_txt)
             self.assertIn("data/custom_units/01_Squirrel_Guard.txt", main_txt)
-            self.assertIn("::game.models.generateSprite(modelName)", main_txt)
+            self.assertIn("factory.generateModelSprites", main_txt)
+            self.assertIn("factory.registerVoiceSets", main_txt)
+            self.assertIn("factory.seedFactionGarrison", main_txt)
 
             unit_txt = (tmp_path / "out" / "data" / "custom_units" / "01_Squirrel_Guard.txt").read_text(encoding="utf-8")
             self.assertIn("type             Squirrel Guard", unit_txt)
@@ -249,7 +270,14 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             if sq_check.is_file():
                 import subprocess
                 chk = subprocess.run(
-                    [str(sq_check), str(tmp_path / "out" / "script" / "manifest.nut"), str(tmp_path / "out" / "script" / "main.nut")],
+                    [
+                        str(sq_check),
+                        str(tmp_path / "out" / "script" / "manifest.nut"),
+                        str(tmp_path / "out" / "script" / "lib" / "m2ex_factory.nut"),
+                        str(tmp_path / "out" / "script" / "lib" / "m2ex_logistics_runtime.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_logistics_turn.nut"),
+                        str(tmp_path / "out" / "script" / "main.nut"),
+                    ],
                     capture_output=True,
                     text=True,
                 )
