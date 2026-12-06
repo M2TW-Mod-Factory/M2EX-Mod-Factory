@@ -54,6 +54,20 @@
     "📖 使用手冊": { en: "📖 Manual", ja: "📖 マニュアル" },
     "⚖ 版權立場": { en: "⚖ Copyright", ja: "⚖ 著作権方針" },
     "✕ 關閉": { en: "✕ Close", ja: "✕ 閉じる" },
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 & 任意混搭超輕量 Mod 下載": {
+      en: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 England Chaos Showcase & Custom Ultra-Light Mod Pack",
+      ja: "🏴󠁧󠁢󠁥󠁮󠁧󠁿 イングランド大乱闘デモ＆超軽量カスタムMod作成",
+    },
+    "🎲 載入英國亂鬥預設": { en: "🎲 Load England Chaos Preset", ja: "🎲 イングランド乱闘プリセット" },
+    "🔀 隨機混搭跨 DLC 兵種": { en: "🔀 Random Cross-DLC Mix", ja: "🔀 クロスDLCランダム編成" },
+    "⚡ 下載超輕量 Mod 包 (.zip + install_mod.bat)": {
+      en: "⚡ Download Ultra-Light Mod (.zip + install_mod.bat)",
+      ja: "⚡ 超軽量ModパックをDL (.zip + install_mod.bat)",
+    },
+    "Mod 名稱": { en: "Mod Name", ja: "Mod名" },
+    "掛載派系": { en: "Target Faction", ja: "所属勢力" },
+    "從全庫加入任意兵種": { en: "Add Any Unit from Catalog", ja: "カタログから兵種を追加" },
+    "＋ 加入混搭清單": { en: "+ Add to Mix", ja: "＋ リストに追加" },
   };
 
   function detectBrowserLang() {

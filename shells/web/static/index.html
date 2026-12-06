@@ -245,6 +245,28 @@
           <div class="stat-card"><div class="k">💎 優質換皮素體 / 專案數</div><div class="v" id="st-reskin">-</div></div>
         </div>
 
+        <div class="card" id="chaosShowcaseCard" style="border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 &amp; 任意混搭超輕量 Mod 下載</h3>
+            <div class="row">
+              <button class="btn" onclick="loadEnglandChaosPreset()">🎲 載入英國亂鬥預設</button>
+              <button class="btn" onclick="randomizeChaosRoster()">🔀 隨機混搭跨 DLC 兵種</button>
+              <button class="btn btn-ok" onclick="exportChaosModZip()">⚡ 下載超輕量 Mod 包 (.zip + install_mod.bat)</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+            把跨年代／跨 DLC 的亂七八糟兵種直接掛到指定派系（預設英國 <code>england</code>），自由增減兵種與調整數值後，直接下載僅數十 KB 的自解安裝包（玩家免裝 Python 或本工具，雙擊 <code>install_mod.bat</code> 即可組裝遊玩）。
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 0.8fr 1.6fr auto;gap:8px;align-items:end;margin-bottom:10px;">
+            <div class="field"><label>Mod 名稱</label><input id="chaosModName" value="england_chaos_demo" /></div>
+            <div class="field"><label>掛載派系</label><input id="chaosFaction" value="england" /></div>
+            <div class="field"><label>從全庫加入任意兵種</label><select id="chaosCatalogPick"></select></div>
+            <button class="btn btn-primary" onclick="addSelectedChaosUnit()">＋ 加入混搭清單</button>
+          </div>
+          <div id="chaosRosterList" style="display:grid;gap:6px;max-height:260px;overflow-y:auto;"></div>
+          <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
+        </div>
+
         <div class="card" style="border-color:rgba(212,164,74,0.35);">
           <h3>🔧 魔改既有 Mod 模式（Remix Mode：直接載入想改的 Mod，改完即可匯出）</h3>
           <div style="display:grid;grid-template-columns:1.5fr 1.2fr auto;gap:10px;align-items:end;">
@@ -2199,6 +2221,149 @@ function openManualModal() { openDocModal("/manual", "📖 使用手冊"); }
 function closeManualModal() {
   document.getElementById("manualModal").style.display = "none";
 }
+
+// --- England Chaos Showcase & Custom Mix-and-Match Mod Builder ---
+let CHAOS_ROSTER = [];
+let CHAOS_CATALOG_POOL = [];
+
+function renderChaosRoster() {
+  const host = document.getElementById("chaosRosterList");
+  if (!host) return;
+  if (!CHAOS_ROSTER.length) {
+    host.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">清單目前為空，請點「載入英國亂鬥預設」或從上方加入兵種。</div>`;
+    return;
+  }
+  host.innerHTML = CHAOS_ROSTER.map((u, idx) => `
+    <div style="display:grid;grid-template-columns:1.8fr 0.9fr 64px 58px 58px 58px 70px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.7);font-size:12px;">
+      <div><strong>${esc(u.type)}</strong> <span style="color:var(--muted);font-size:11px;">(${esc(u.source_mod || 'custom')})</span></div>
+      <div style="color:var(--muted);">${esc(u.category)} / ${esc(u.class)}</div>
+      <label style="font-size:10px;color:var(--muted);">人數<input type="number" min="1" max="240" value="${u.soldier_count}" onchange="CHAOS_ROSTER[${idx}].soldier_count=Number(this.value)||40" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
+      <label style="font-size:10px;color:var(--muted);">攻<input type="number" min="1" max="99" value="${u.attack}" onchange="CHAOS_ROSTER[${idx}].attack=Number(this.value)||12" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
+      <label style="font-size:10px;color:var(--muted);">衝<input type="number" min="0" max="99" value="${u.charge}" onchange="CHAOS_ROSTER[${idx}].charge=Number(this.value)||6" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
+      <label style="font-size:10px;color:var(--muted);">防<input type="number" min="0" max="99" value="${u.defence}" onchange="CHAOS_ROSTER[${idx}].defence=Number(this.value)||14" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
+      <label style="font-size:10px;color:var(--muted);">造價<input type="number" min="10" max="50000" value="${u.cost}" onchange="CHAOS_ROSTER[${idx}].cost=Number(this.value)||650" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
+      <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="CHAOS_ROSTER.splice(${idx},1);renderChaosRoster();">✕</button>
+    </div>
+  `).join("");
+}
+
+async function loadChaosCatalogPool() {
+  try {
+    const r = await api("/api/catalog/units?limit=150&sort=mesh_tris");
+    CHAOS_CATALOG_POOL = r.items || [];
+    const sel = document.getElementById("chaosCatalogPick");
+    if (sel) {
+      sel.innerHTML = CHAOS_CATALOG_POOL.map((u, i) =>
+        `<option value="${i}">[${esc(u.source_mod || '?')}] ${esc(u.original_type || u.id)} (${esc(u.category || 'infantry')})</option>`
+      ).join("");
+    }
+  } catch {}
+}
+
+async function loadEnglandChaosPreset() {
+  const st = document.getElementById("chaosExportStatus");
+  try {
+    const d = await api("/api/showcase/england-chaos-preset");
+    document.getElementById("chaosModName").value = d.mod_name || "england_chaos_demo";
+    document.getElementById("chaosFaction").value = d.faction || "england";
+    CHAOS_ROSTER = d.units || [];
+    renderChaosRoster();
+    if (st) st.textContent = `✅ 已載入 ${CHAOS_ROSTER.length} 個跨 DLC 亂鬥兵種並掛載到 ${d.faction || 'england'}。`;
+  } catch (e) {
+    if (st) st.textContent = "⚠️ " + e.message;
+  }
+}
+
+function addSelectedChaosUnit() {
+  const sel = document.getElementById("chaosCatalogPick");
+  if (!sel || !CHAOS_CATALOG_POOL.length) return;
+  const u = CHAOS_CATALOG_POOL[Number(sel.value) || 0];
+  if (!u) return;
+  const stats = u.stats || {};
+  CHAOS_ROSTER.push({
+    unit_id: u.id,
+    type: u.original_type || u.id,
+    dictionary: u.dictionary || u.original_type || u.id,
+    source_mod: u.source_mod || "catalog",
+    category: u.category || "infantry",
+    class: u.class || "heavy",
+    soldier_model: u.soldier_model || "peasant",
+    soldier_count: Number(stats.soldier_count || 40),
+    attack: Number(stats.attack || 12),
+    charge: Number(stats.charge || 6),
+    defence: Number(stats.defence || 14),
+    cost: Number(stats.cost || 650),
+    mount: u.mount || "",
+  });
+  renderChaosRoster();
+}
+
+function randomizeChaosRoster() {
+  if (!CHAOS_CATALOG_POOL.length) return loadEnglandChaosPreset();
+  const pool = [...CHAOS_CATALOG_POOL];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  CHAOS_ROSTER = pool.slice(0, 6).map((u) => {
+    const stats = u.stats || {};
+    return {
+      unit_id: u.id,
+      type: u.original_type || u.id,
+      dictionary: u.dictionary || u.original_type || u.id,
+      source_mod: u.source_mod || "random",
+      category: u.category || "infantry",
+      class: u.class || "heavy",
+      soldier_model: u.soldier_model || "peasant",
+      soldier_count: Number(stats.soldier_count || 40),
+      attack: Number(stats.attack || 13),
+      charge: Number(stats.charge || 7),
+      defence: Number(stats.defence || 14),
+      cost: Number(stats.cost || 700),
+      mount: u.mount || "",
+    };
+  });
+  renderChaosRoster();
+  const st = document.getElementById("chaosExportStatus");
+  if (st) st.textContent = `🎲 已隨機混搭 ${CHAOS_ROSTER.length} 個跨庫兵種！`;
+}
+
+async function exportChaosModZip() {
+  const st = document.getElementById("chaosExportStatus");
+  if (!CHAOS_ROSTER.length) {
+    if (st) st.textContent = "⚠️ 請先載入或加入至少一個兵種。";
+    return;
+  }
+  const mod_name = (document.getElementById("chaosModName")?.value || "england_chaos_demo").trim();
+  const faction = (document.getElementById("chaosFaction")?.value || "england").trim();
+  if (st) st.textContent = "⏳ 正在編譯超輕量自訂 Mod 包...";
+  try {
+    const res = await fetch("/api/showcase/export-mod-zip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mod_name, faction, units: CHAOS_ROSTER }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${mod_name || "england_chaos_demo"}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (st) st.textContent = `✅ 已下載 ${mod_name}.zip（${(blob.size / 1024).toFixed(1)} KB）！解壓後雙擊 install_mod.bat 即可安裝遊玩。`;
+  } catch (e) {
+    if (st) st.textContent = "⚠️ 匯出失敗：" + e.message;
+  }
+}
+
+loadChaosCatalogPool();
+loadEnglandChaosPreset();
 </script>
 <script src="/static/i18n.js"></script>
 <script>

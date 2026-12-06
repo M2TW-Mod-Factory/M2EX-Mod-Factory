@@ -195,6 +195,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
         "/api/campaign/workspace/diff-block",
         "/api/campaign/workspace/merge-block",
         "/api/campaign/workspace/export-recipe-zip",
+        "/api/showcase/export-mod-zip",
         "/api/auth/login",
         "/api/auth/logout",
     }
@@ -1725,6 +1726,168 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "overrides_path": str(overrides_path),
             "summary": summarize_ui_art_registry(updated_registry),
         }
+
+    @app.get("/api/showcase/england-chaos-preset")
+    def api_showcase_england_chaos_preset() -> dict[str, Any]:
+        """Return a chaotic cross-DLC/cross-era unit roster attached to England for Live Demo mixing."""
+        cfg = _cfg()
+        cat = _load_catalog(cfg)
+        all_units = list((cat.get("units") or {}).items())
+        picked: list[dict[str, Any]] = []
+        seen_sources: set[str] = set()
+        seen_types: set[str] = set()
+
+        # Pass 1: pick one high-grade unit per distinct source_mod for cross-DLC chaos
+        for uid, u in all_units:
+            src = str(u.get("source_mod") or "")
+            utype = str(u.get("original_type") or uid)
+            if not src or src in seen_sources or utype in seen_types:
+                continue
+            if u.get("mesh_grade") not in ("S", "A", "B"):
+                continue
+            seen_sources.add(src)
+            seen_types.add(utype)
+            stats = dict(u.get("stats") or {})
+            picked.append({
+                "unit_id": uid,
+                "type": utype,
+                "dictionary": str(u.get("dictionary") or utype),
+                "source_mod": src,
+                "category": str(u.get("category") or "infantry"),
+                "class": str(u.get("class") or "heavy"),
+                "soldier_model": str(u.get("soldier_model") or "peasant"),
+                "soldier_count": int(stats.get("soldier_count") or 40),
+                "attack": int(stats.get("attack") or 12),
+                "charge": int(stats.get("charge") or 6),
+                "defence": int(stats.get("defence") or 14),
+                "cost": int(stats.get("cost") or 650),
+                "mount": str(u.get("mount") or ""),
+                "ownership": ["england"],
+            })
+            if len(picked) >= 8:
+                break
+
+        # Pass 2: top up from catalog if fewer than 6
+        if len(picked) < 6:
+            for uid, u in all_units:
+                utype = str(u.get("original_type") or uid)
+                if utype in seen_types:
+                    continue
+                seen_types.add(utype)
+                stats = dict(u.get("stats") or {})
+                picked.append({
+                    "unit_id": uid,
+                    "type": utype,
+                    "dictionary": str(u.get("dictionary") or utype),
+                    "source_mod": str(u.get("source_mod") or "vanilla"),
+                    "category": str(u.get("category") or "infantry"),
+                    "class": str(u.get("class") or "heavy"),
+                    "soldier_model": str(u.get("soldier_model") or "peasant"),
+                    "soldier_count": int(stats.get("soldier_count") or 40),
+                    "attack": int(stats.get("attack") or 11),
+                    "charge": int(stats.get("charge") or 5),
+                    "defence": int(stats.get("defence") or 12),
+                    "cost": int(stats.get("cost") or 550),
+                    "mount": str(u.get("mount") or ""),
+                    "ownership": ["england"],
+                })
+                if len(picked) >= 6:
+                    break
+
+        if not picked:
+            picked = [
+                {"unit_id": "chaos_teutonic_knights", "type": "Chaos Teutonic Knights", "dictionary": "Chaos_Teutonic_Knights", "source_mod": "kingdoms_teutonic", "category": "cavalry", "class": "heavy", "soldier_model": "teutonic_knights", "soldier_count": 32, "attack": 16, "charge": 12, "defence": 20, "cost": 1100, "mount": "heavy_horse", "ownership": ["england"]},
+                {"unit_id": "chaos_jaguar_warriors", "type": "Chaos Jaguar Warriors", "dictionary": "Chaos_Jaguar_Warriors", "source_mod": "kingdoms_americas", "category": "infantry", "class": "heavy", "soldier_model": "jaguar_warriors", "soldier_count": 60, "attack": 15, "charge": 8, "defence": 12, "cost": 720, "mount": "", "ownership": ["england"]},
+                {"unit_id": "chaos_sherwood_archers", "type": "Chaos Sherwood Archers", "dictionary": "Chaos_Sherwood_Archers", "source_mod": "medieval2", "category": "infantry", "class": "missile", "soldier_model": "sherwood_archers", "soldier_count": 48, "attack": 14, "charge": 3, "defence": 10, "cost": 680, "mount": "", "ownership": ["england"]},
+            ]
+
+        return {
+            "mod_name": "england_chaos_demo",
+            "faction": "england",
+            "units": picked,
+        }
+
+    @app.post("/api/showcase/export-mod-zip")
+    def api_showcase_export_mod_zip(payload: dict[str, Any]) -> Response:
+        """Export an ultra-lightweight custom unit mix-and-match mod bundle (.zip + install_mod.bat) in memory."""
+        import io
+        import re
+        import tempfile
+        import zipfile
+        from orchestrator.mod_exporter import compile_mod_from_spec_json
+        from orchestrator.recipe_builder import export_recipe_bundle
+
+        raw_name = str(payload.get("mod_name") or "england_chaos_demo")
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_name).strip("_") or "england_chaos_demo"
+        faction = re.sub(r"[^A-Za-z0-9_]+", "_", str(payload.get("faction") or "england")).strip("_") or "england"
+        raw_units = payload.get("units") or []
+        if not isinstance(raw_units, list) or not raw_units:
+            raise HTTPException(status_code=400, detail="At least one unit is required to export a mod bundle.")
+
+        edu_units: list[dict[str, Any]] = []
+        seen_names: set[str] = set()
+        for idx, u in enumerate(raw_units[:40]):
+            if not isinstance(u, dict):
+                continue
+            utype = str(u.get("type") or u.get("unit_id") or f"Chaos_Unit_{idx+1}").strip()
+            if utype in seen_names:
+                utype = f"{utype}_{idx+1}"
+            seen_names.add(utype)
+            udict = re.sub(r"[^A-Za-z0-9_]+", "_", str(u.get("dictionary") or utype)).strip("_") or f"Chaos_Unit_{idx+1}"
+            sc = max(1, min(240, int(u.get("soldier_count") or 40)))
+            atk = max(1, min(99, int(u.get("attack") or 12)))
+            chg = max(0, min(99, int(u.get("charge") or 6)))
+            dfn = max(0, min(99, int(u.get("defence") or 14)))
+            cost = max(10, min(50000, int(u.get("cost") or 650)))
+            edu_units.append({
+                "type": utype,
+                "dictionary": udict,
+                "category": str(u.get("category") or "infantry"),
+                "class": str(u.get("class") or "heavy"),
+                "soldier_model": str(u.get("soldier_model") or "peasant"),
+                "ownership": [faction],
+                "mount": str(u.get("mount") or "") or None,
+                "stats": {
+                    "soldier_count": sc,
+                    "attack": atk,
+                    "charge": chg,
+                    "defence": dfn,
+                    "cost": cost,
+                    "upkeep": max(10, cost // 4),
+                },
+            })
+
+        mod_spec = {
+            "schema_version": "m2ex.mod_spec.v1",
+            "mod_id": safe_name,
+            "mod_name": safe_name,
+            "target_faction": faction,
+            "edu": {"units": edu_units},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tmp_cfg = FactoryConfig.default(dev_root=tmp_path / "_cfg")
+            tmp_cfg.ensure_dirs()
+            compile_mod_from_spec_json(tmp_cfg, mod_spec, tmp_path, check_lint=False)
+            export_recipe_bundle(
+                None,
+                mod_spec,
+                tmp_path,
+                include_runner=True,
+                include_installer=True,
+            )
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for p in sorted(tmp_path.rglob("*")):
+                    if p.is_file() and "_cfg" not in p.parts:
+                        zf.write(p, p.relative_to(tmp_path).as_posix())
+            buf.seek(0)
+            return Response(
+                content=buf.getvalue(),
+                media_type="application/zip",
+                headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'},
+            )
 
     from .buildings_api import router as buildings_router
     from .campaign_api import router as campaign_router

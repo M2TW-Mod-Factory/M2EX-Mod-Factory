@@ -55,6 +55,17 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 with TestClient(app) as client:
                     r_mut = client.post("/api/campaign/assemble", json={})
                     self.assertEqual(r_mut.status_code, 403)
+                    r_preset = client.get("/api/showcase/england-chaos-preset")
+                    self.assertEqual(r_preset.status_code, 200)
+                    preset = r_preset.json()
+                    self.assertEqual(preset.get("faction"), "england")
+                    self.assertTrue(preset.get("units"))
+                    r_chaos = client.post("/api/showcase/export-mod-zip", json=preset)
+                    self.assertEqual(r_chaos.status_code, 200)
+                    czf = zipfile.ZipFile(io.BytesIO(r_chaos.content), "r")
+                    self.assertIn("install_mod.bat", czf.namelist())
+                    self.assertIn("recipe.json", czf.namelist())
+                    self.assertIn("data/export_descr_unit.txt", czf.namelist())
 
     def test_voice_api_and_tts_command(self) -> None:
         cmd, stdin_txt = build_tts_command("edge-tts", text="Forward!", output_wav="out.wav")
