@@ -1832,6 +1832,37 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     "ownership": ["england"],
                 })
 
+        # Test Unit 7: Heavily-armoured foot infantry crew operating a Cannon
+        armoured_mesh = "dismounted_feudal_knights"
+        for mo in mesh_options:
+            if any(k in mo["model"].lower() for k in ("gothic", "ritter", "teutonic", "feudal", "chivalric")):
+                armoured_mesh = mo["model"]
+                break
+        picked.append({
+            "unit_id": "chaos_armoured_cannon",
+            "type": "Test Unit 7 - Armoured Cannon Crew",
+            "dictionary": "Test_Unit_7",
+            "source_mod": "showcase_preset",
+            "category": "siege",
+            "class": "missile",
+            "soldier_model": armoured_mesh,
+            "soldier_count": 16,
+            "pri_weapon": "arquebus",
+            "pri_missile": "cannon_ball",
+            "pri_range": 340,
+            "pri_ammo": 30,
+            "sec_weapon": "sword",
+            "sec_attack": 12,
+            "attack": 45,
+            "charge": 2,
+            "defence": 18,
+            "cost": 1200,
+            "mount": "",
+            "can_dismount": False,
+            "dismount_model": armoured_mesh,
+            "ownership": ["england"],
+        })
+
         return {
             "mod_name": "england_chaos_demo",
             "faction": "england",
