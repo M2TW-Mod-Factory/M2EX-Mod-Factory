@@ -188,6 +188,7 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         if cat == "cavalry"
         else "1.2, 1.2, 2.4, 2.4, 4, square"
     )
+    engines_count = int(doc.get("engines_count") or (2 if cat == "siege" else 0))
     lines = [
         f"type             {u_type}",
         f"dictionary       {u_dict}",
@@ -196,8 +197,11 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"voice_type       {doc.get('voice_type', 'Heavy')}",
         f"banner faction   {doc.get('banner_faction', 'main_missile' if u_cls == 'missile' else 'main_cavalry' if cat == 'cavalry' else 'main_infantry')}",
         f"banner holy      {doc.get('banner_holy', 'crusade')}",
-        f"soldier          {soldier_model}, {soldier_count}, 0, 1",
+        f"soldier          {soldier_model}, {soldier_count}, {engines_count}, 1",
     ]
+    engine_name = doc.get("engine") or ("cannon" if cat == "siege" else None)
+    if engine_name:
+        lines.append(f"engine           {engine_name}")
     if mount_name:
         lines.append(f"mount            {mount_name}")
         lines.append(f"mount_effect     {doc.get('mount_effect', 'elephant -4, camel -4')}")

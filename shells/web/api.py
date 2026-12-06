@@ -1736,21 +1736,21 @@ def create_app(config_path: str | None = None) -> FastAPI:
         cat = _load_catalog(cfg)
         all_units = list((cat.get("units") or {}).items())
 
-        # Collect real meshes from composer parts if available
+        # Collect vanilla@m2tw land soldier_models guaranteed to exist in packs/data_0.pack
         mesh_options: list[dict[str, str]] = []
-        try:
-            from m2tw_studio.composer_service import list_composer_parts
-            bodies = (list_composer_parts(cfg, category="body", limit=60).get("items") or [])
-            for b in bodies:
-                lbl = str(b.get("name") or b.get("label") or b.get("id") or "").strip()
-                if lbl:
-                    mesh_options.append({
-                        "model": lbl.split("/")[-1].replace(".mesh", ""),
-                        "label": lbl,
-                        "source_mod": str(b.get("source_mod") or "composer"),
-                    })
-        except Exception:
-            pass
+        seen_models: set[str] = set()
+        for uid, u in all_units:
+            if str(u.get("source_mod") or "") != "vanilla@m2tw":
+                continue
+            if str(u.get("category") or "").lower() == "ship":
+                continue
+            sm = str(u.get("soldier_model") or "").strip()
+            if not sm or sm in seen_models or any(k in sm.lower() for k in ("horse", "camel", "elephant")):
+                continue
+            seen_models.add(sm)
+            mesh_options.append({"model": sm, "label": sm, "source_mod": "vanilla@m2tw"})
+            if len(mesh_options) >= 60:
+                break
 
         mounts_cycle = ["heavy horse", "barded horse", "eastern armoured horse", "camel", "elephant", "elephant_cannon"]
         weapons_cycle = [
@@ -1846,6 +1846,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "source_mod": "showcase_preset",
             "category": "siege",
             "class": "missile",
+            "engine": "cannon",
             "soldier_model": rand_artillery_mesh,
             "soldier_count": 16,
             "pri_weapon": "arquebus",
@@ -1892,8 +1893,31 @@ def create_app(config_path: str | None = None) -> FastAPI:
         if not isinstance(raw_units, list) or not raw_units:
             raise HTTPException(status_code=400, detail="At least one unit is required to export a mod bundle.")
 
-        edu_units: list[dict[str, Any]] = []
+        base_edu_units: list[dict[str, Any]] = []
         seen_names: set[str] = set()
+        try:
+            import sqlite3
+            db_path = _cfg().catalog_db_path
+            if db_path.is_file():
+                conn = sqlite3.connect(str(db_path))
+                try:
+                    rows = conn.execute(
+                        "SELECT cr.doc_json FROM config_records cr "
+                        "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                        "WHERE mr.mod_id = 'vanilla@m2tw' AND cr.kind = 'edu' "
+                        "ORDER BY mr.rowid"
+                    ).fetchall()
+                    for (doc_str,) in rows:
+                        d = json.loads(doc_str)
+                        if d.get("raw_block") and d.get("type"):
+                            base_edu_units.append({"type": d["type"], "raw_block": d["raw_block"]})
+                            seen_names.add(str(d["type"]))
+                finally:
+                    conn.close()
+        except Exception:
+            pass
+
+        edu_units: list[dict[str, Any]] = []
         for idx, u in enumerate(raw_units[:40]):
             if not isinstance(u, dict):
                 continue
@@ -1924,6 +1948,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 "dictionary": udict,
                 "category": cat_val,
                 "class": cls_val,
+                "engine": str(u.get("engine") or ("cannon" if cat_val == "siege" else "")) or None,
                 "soldier_model": smodel,
                 "ownership": [faction],
                 "mount": mnt or None,
@@ -1969,7 +1994,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
             "mod_id": safe_name,
             "mod_name": safe_name,
             "target_faction": faction,
-            "edu": {"units": edu_units},
+            "edu": {"units": base_edu_units + edu_units},
         }
 
         with tempfile.TemporaryDirectory() as tmp:
