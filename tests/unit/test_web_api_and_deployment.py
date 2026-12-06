@@ -123,5 +123,31 @@ class TestWebAPIAndDeployment(unittest.TestCase):
         self.assertIn("rig_family", composer_html)
 
 
+    def test_m2ex_soldiers_variation_and_crowd_spacing_edu(self) -> None:
+        from orchestrator.mod_exporter import _serialize_edu_doc
+
+        edu = _serialize_edu_doc(
+            {
+                "type": "M2EX Mixed Guards",
+                "dictionary": "M2EX_Mixed_Guards",
+                "category": "infantry",
+                "class": "heavy",
+                "soldier_model": "feudal_knights",
+                "soldier_variants": ["feudal_knights_v1", "feudal_knights_v2"],
+                "armour_variants": {"1": ["gothic_knights_v1", "gothic_knights_v2"]},
+                "spacing_factor": 0.4,
+                "dismount_stat_pri": "14, 4, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
+                "ownership": ["england"],
+            }
+        )
+        self.assertIn("soldiers         40, 0, 1.0", edu)
+        self.assertIn("skeleton     feudal_knights", edu)
+        self.assertIn("default      { feudal_knights_v1  feudal_knights_v2 }", edu)
+        self.assertIn("armour 1     { gothic_knights_v1  gothic_knights_v2 }", edu)
+        self.assertIn("spacing_factor   0.4", edu)
+        self.assertLess(edu.index("dismount_stat_pri"), edu.index("ownership"))
+        self.assertLess(edu.index("ownership"), edu.index("era 0"))
+
+
 if __name__ == "__main__":
     unittest.main()

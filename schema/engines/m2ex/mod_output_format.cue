@@ -14,6 +14,8 @@ package m2ex
 		has_dismount_skeleton_attr: false
 		siege_missing_engine:       0
 		has_dismount_units:         bool
+		uses_soldiers_variation:    bool | *false
+		uses_crowd_spacing:         bool | *false
 	}
 
 	modeldb: {

@@ -191,6 +191,8 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         else "1.2, 1.2, 2.4, 2.4, 4, square"
     )
     engines_count = int(doc.get("engines_count") or (2 if cat == "siege" else 0))
+    soldier_variants = [str(m).strip() for m in (doc.get("soldier_variants") or []) if str(m).strip()]
+    armour_variants = doc.get("armour_variants") if isinstance(doc.get("armour_variants"), dict) else {}
     lines = [
         f"type             {u_type}",
         f"dictionary       {u_dict}",
@@ -199,8 +201,23 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"voice_type       {doc.get('voice_type', 'Heavy')}",
         f"banner faction   {doc.get('banner_faction', 'main_missile' if u_cls == 'missile' else 'main_cavalry' if cat == 'cavalry' else 'main_infantry')}",
         f"banner holy      {doc.get('banner_holy', 'crusade')}",
-        f"soldier          {soldier_model}, {soldier_count}, {engines_count}, 1",
     ]
+    if len(soldier_variants) > 1 or armour_variants:
+        pool = soldier_variants or [soldier_model]
+        skel_model = str(doc.get("soldier_skeleton_model") or soldier_model).strip()
+        lines.extend([
+            f"soldiers         {soldier_count}, {engines_count}, 1.0",
+            "{",
+            f"    skeleton     {skel_model}",
+            "    default      { " + "  ".join(pool) + " }",
+        ])
+        for lvl in sorted(armour_variants.keys(), key=lambda x: int(x) if str(x).isdigit() else 99):
+            apool = [str(m).strip() for m in (armour_variants[lvl] or []) if str(m).strip()]
+            if apool:
+                lines.append(f"    armour {lvl}     {{ " + "  ".join(apool) + " }")
+        lines.append("}")
+    else:
+        lines.append(f"soldier          {soldier_model}, {soldier_count}, {engines_count}, 1")
     engine_name = doc.get("engine") or ("cannon" if cat == "siege" else None)
     if engine_name:
         lines.append(f"engine           {engine_name}")
@@ -243,6 +260,12 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"armour_ug_levels {doc.get('armour_ug_levels', '0')}",
         f"armour_ug_models {doc.get('armour_ug_models', soldier_model)}",
     ])
+    for spacing_key in ("spacing_factor", "status_spacing", "fatigue_spacing", "morale_spacing"):
+        sval = doc.get(spacing_key)
+        if sval is not None and str(sval).strip() != "":
+            if isinstance(sval, (list, tuple)):
+                sval = " ".join(str(x) for x in sval)
+            lines.append(f"{spacing_key:<16} {sval}")
     if has_dismount:
         for k in dismount_stat_fields:
             val = doc.get(k) if doc.get(k) is not None else dismount_cfg.get(k)
