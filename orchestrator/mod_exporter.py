@@ -155,7 +155,7 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
     soldier_count = int(stats.get("soldier_count") or spec_count or 40)
     attr_list = [str(a).strip() for a in (doc.get("attributes") or ["sea_faring", "hide_forest"]) if str(a).strip()]
     dismount_cfg = doc.get("dismount") if isinstance(doc.get("dismount"), dict) else {}
-    dismount_attr_fields = ("dismount_as", "dismount_model", "dismount_skeleton")
+    dismount_attr_fields = ("dismount_as", "dismount_model")
     dismount_stat_fields = (
         "dismount_mount",
         "dismount_armour",
