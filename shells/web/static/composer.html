@@ -210,6 +210,9 @@
           </div>
           <div id="recipeCodeBadge" style="display:none;font-size:11px;color:var(--ok);margin-bottom:6px;"></div>
           <div class="row" style="gap:8px;margin-bottom:6px;">
+            <select id="savedRecipeSel" onchange="if(this.value) loadRecipeByCode(this.value)" style="flex:1;"><option value="">(📌 從已存配方代號載入...)</option></select>
+          </div>
+          <div class="row" style="gap:8px;margin-bottom:6px;">
             <select id="drawerUnitSel" onchange="if(this.value) sendToDoll(this.value)" style="flex:1;"><option value="">(選擇兵種載入 3D 紙娃娃...)</option></select>
           </div>
           <details style="font-size:11px;">
@@ -2319,17 +2322,47 @@ async function saveRecipeToVault() {
       badge.style.display = "block";
       badge.innerHTML = `✅ 已註冊配方代號：<code>${data.recipe_code}</code>（可在專案頁面直接綁定勢力、名稱與說明文字）`;
     }
+    refreshSavedRecipeDropdown();
     document.getElementById("composeLog").textContent = `📌 已儲存配方代號 ${data.recipe_code} (SHA256: ${data.recipe_sha256.slice(0, 12)})`;
   } catch (e) {
     document.getElementById("composeLog").textContent = `❌ 註冊配方失敗：${e.message}`;
   }
 }
 
-async function importRecipeJson(input) {
-  const file = input.files?.[0];
-  if (!file) return;
+async function refreshSavedRecipeDropdown() {
+  const sel = document.getElementById("savedRecipeSel");
+  if (!sel) return;
   try {
-    const r = JSON.parse(await file.text());
+    const d = await api("/api/composer/recipes");
+    const list = d.recipes || [];
+    sel.innerHTML = `<option value="">(📌 從已存配方代號載入，共 ${list.length} 筆...)</option>` +
+      list.map(r => `<option value="${r.recipe_code}">${r.recipe_code} — ${r.label}</option>`).join("");
+    if (STATE.activeRecipeCode) sel.value = STATE.activeRecipeCode;
+  } catch (_) {}
+}
+
+async function loadRecipeByCode(code) {
+  if (!code) return;
+  try {
+    const rcpData = await api(`/api/composer/recipes/${encodeURIComponent(code)}`);
+    STATE.activeRecipeCode = rcpData.recipe_code;
+    const badge = document.getElementById("recipeCodeBadge");
+    if (badge) {
+      badge.style.display = "block";
+      badge.innerHTML = `📝 正在編輯配方代號：<code>${rcpData.recipe_code}</code>（完成後按「📌 存為配方代號」即可更新）`;
+    }
+    const r = rcpData.recipe || {};
+    if (r.stub && !r.body_mesh_sha) {
+      document.getElementById("composeLog").textContent = `📝 已載入佔位配方「${rcpData.recipe_code}」，請挑選素體與貼圖後按「📌 存為配方代號」。`;
+      return;
+    }
+    await applyRecipeObject(r);
+  } catch (e) {
+    document.getElementById("composeLog").textContent = `❌ 載入配方失敗：${e.message}`;
+  }
+}
+
+async function applyRecipeObject(r) {
     STATE.unitId = r.unit_id || "";
     STATE.bodySha = r.body_mesh_sha || "";
     if (document.getElementById("scopeMod")) document.getElementById("scopeMod").value = r.scope_mod || "";
@@ -2377,8 +2410,19 @@ async function importRecipeJson(input) {
       }
       sel.value = r.skin_texture_sha;
       applyBodySkin();
+      renderSkinTexThumbs();
+    } else if (STATE.unitId && !r.body_mesh_sha) {
+      await sendToDoll(STATE.unitId);
     }
     if (STATE.mountSha) await pickPart("mount", STATE.mountSha, "recipe_mount");
+}
+
+async function importRecipeJson(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const r = JSON.parse(await file.text());
+    await applyRecipeObject(r);
     document.getElementById("composeLog").textContent = `📂 已匯入配方：${file.name}`;
   } catch (e) {
     alert("匯入配方失敗：" + e.message);
@@ -2408,22 +2452,9 @@ window.selectUnit = sendToDoll;
     switchTab("doll", document.getElementById("embedBtnDoll"));
   }
   await initMeta();
+  await refreshSavedRecipeDropdown();
   if (recipeCodeParam) {
-    try {
-      const rcpData = await api(`/api/composer/recipes/${encodeURIComponent(recipeCodeParam)}`);
-      STATE.activeRecipeCode = rcpData.recipe_code;
-      const badge = document.getElementById("recipeCodeBadge");
-      if (badge) {
-        badge.style.display = "block";
-        badge.innerHTML = `📝 正在編輯配方代號：<code>${rcpData.recipe_code}</code>（完成後按「📌 存為配方代號」即可更新）`;
-      }
-      const r = rcpData.recipe || {};
-      if (r.unit_id && !r.stub) {
-        await sendToDoll(r.unit_id);
-      } else if (r.body_mesh_sha) {
-        STATE.bodySha = r.body_mesh_sha;
-      }
-    } catch (_) {}
+    await loadRecipeByCode(recipeCodeParam);
   }
   if (unitParam) {
     await sendToDoll(unitParam);
