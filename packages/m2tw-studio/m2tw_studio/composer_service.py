@@ -327,9 +327,26 @@ def list_composer_parts(
     except Exception:
         return {"total": 0, "offset": offset, "limit": limit, "compatible_weapon_types": [], "items": []}
 
-    rows = conn.execute(
-        "SELECT sha256, meta_json FROM atoms WHERE kind='geometry' AND meta_json IS NOT NULL"
-    ).fetchall()
+    asset_rig_by_sha: dict[str, str] = {}
+    has_assets_rig = "rig_family" in {
+        r[1] for r in conn.execute("PRAGMA table_info(assets)").fetchall()
+    }
+    if has_assets_rig:
+        for a_sha, a_rf in conn.execute(
+            "SELECT sha256, rig_family FROM assets WHERE kind='geometry' AND rig_family IS NOT NULL AND rig_family != ''"
+        ).fetchall():
+            asset_rig_by_sha[a_sha] = str(a_rf)
+
+    has_atoms = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='atoms'"
+    ).fetchone()
+    rows = (
+        conn.execute(
+            "SELECT sha256, meta_json FROM atoms WHERE kind='geometry' AND meta_json IS NOT NULL"
+        ).fetchall()
+        if has_atoms
+        else []
+    )
 
     # Map mesh_sha -> set of source mod names & culture tags
     sha_mods: dict[str, set[str]] = {}
@@ -373,7 +390,7 @@ def list_composer_parts(
                 culs.add(ck)
         if cul_low and cul_low not in culs:
             continue
-        rf = m.get("rig_family", "unparsed")
+        rf = asset_rig_by_sha.get(sha) or m.get("rig_family") or "unparsed"
         if allowed_rigs and rf not in allowed_rigs:
             continue
         w_groups = m.get("weapon_kit_groups") or []

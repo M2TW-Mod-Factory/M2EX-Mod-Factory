@@ -1,4 +1,12 @@
-"""Production M2EX Squirrel (.nut) runtime compilers for logistics and Mongol/AI specs."""
+"""DEPRECATED: Legacy Squirrel (.nut) runtime compilers for logistics and Mongol/AI specs.
+
+.. deprecated::
+    This module is deprecated and retained only for backwards compatibility.
+    Use the canonical M2EX Squirrel generators instead:
+    - ``orchestrator/squirrel_modules.py``
+    - ``orchestrator/squirrel_logistics.py``
+    - ``orchestrator/squirrel_campaigns.py``
+"""
 
 from __future__ import annotations
 

@@ -6,6 +6,7 @@ import copy
 import gzip
 import json
 import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -563,6 +564,131 @@ def _run_generator_lint_gate(
     return rep.to_dict()
 
 
+def verify_squirrel_scripts(out_dir: str | Path) -> dict[str, Any]:
+    """Run ``tools/quirrel_check/bin/sq_check`` on all ``script/**/*.nut`` files under ``out_dir``."""
+    out_path = Path(out_dir)
+    repo_root = Path(__file__).resolve().parents[1]
+    sq_check = repo_root / "tools" / "quirrel_check" / "bin" / "sq_check"
+    if not sq_check.is_file():
+        return {
+            "ok": True,
+            "skipped": True,
+            "reason": f"sq_check binary not found at {sq_check}",
+            "checked": [],
+            "errors": [],
+        }
+
+    script_dir = out_path / "script"
+    nut_files = sorted(script_dir.rglob("*.nut")) if script_dir.is_dir() else []
+    checked: list[str] = []
+    errors: list[dict[str, Any]] = []
+    for nut_path in nut_files:
+        rel = nut_path.relative_to(out_path).as_posix()
+        checked.append(rel)
+        proc = subprocess.run(
+            [str(sq_check), str(nut_path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout or f"sq_check exited with {proc.returncode}").strip()
+            errors.append({"file": rel, "returncode": proc.returncode, "message": detail})
+
+    return {
+        "ok": len(errors) == 0,
+        "skipped": False,
+        "checked": checked,
+        "errors": errors,
+    }
+
+
+def verify_edu_modeldb_refs(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
+    """Verify custom EDU unit ``soldier_model`` and ``dismount_model`` refs exist in ``modeldb.models`` or ``mesh_syntheses``."""
+    _ = Path(out_dir)
+    models = (spec.get("modeldb") or {}).get("models") or {}
+    if not models:
+        return {
+            "ok": True,
+            "skipped": True,
+            "checked": 0,
+            "errors": [],
+        }
+
+    known_models_ci: set[str] = set()
+    if isinstance(models, dict):
+        for mkey, mdoc in models.items():
+            if str(mkey).strip():
+                known_models_ci.add(str(mkey).strip().lower())
+            if isinstance(mdoc, dict) and str(mdoc.get("name") or "").strip():
+                known_models_ci.add(str(mdoc["name"]).strip().lower())
+    elif isinstance(models, list):
+        for mdoc in models:
+            if isinstance(mdoc, dict) and str(mdoc.get("name") or "").strip():
+                known_models_ci.add(str(mdoc["name"]).strip().lower())
+            elif isinstance(mdoc, str) and mdoc.strip():
+                known_models_ci.add(mdoc.strip().lower())
+
+    for msyn in spec.get("mesh_syntheses") or []:
+        if isinstance(msyn, dict):
+            mname = str(msyn.get("model_name") or msyn.get("name") or "").strip()
+            if mname:
+                known_models_ci.add(mname.lower())
+        elif isinstance(msyn, str) and msyn.strip():
+            known_models_ci.add(msyn.strip().lower())
+
+    units_to_check: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str]] = set()
+    for u in list(spec.get("custom_units") or []) + list((spec.get("edu") or {}).get("units") or []):
+        if not isinstance(u, dict) or u.get("raw_block"):
+            continue
+        key = (str(u.get("type") or ""), str(u.get("dictionary") or ""))
+        if key != ("", "") and key in seen_keys:
+            continue
+        seen_keys.add(key)
+        units_to_check.append(u)
+
+    errors: list[dict[str, Any]] = []
+    for u in units_to_check:
+        unit_name = str(u.get("type") or u.get("dictionary") or "<unknown>").strip()
+        soldier_spec = u.get("soldier")
+        s_model = str(
+            u.get("soldier_model")
+            or (soldier_spec[0] if isinstance(soldier_spec, (list, tuple)) and soldier_spec else "")
+        ).strip()
+        if s_model and s_model.lower() not in known_models_ci:
+            errors.append(
+                {
+                    "unit": unit_name,
+                    "field": "soldier_model",
+                    "model": s_model,
+                    "message": f"Unit '{unit_name}' soldier_model '{s_model}' not found in modeldb.models or mesh_syntheses",
+                }
+            )
+
+        dismount_cfg = u.get("dismount") if isinstance(u.get("dismount"), dict) else {}
+        attrs = u.get("attributes") or []
+        has_dismount = bool(u.get("can_dismount") or dismount_cfg.get("can_dismount") or ("can_dismount" in attrs))
+        if has_dismount:
+            d_model = str(u.get("dismount_model") or dismount_cfg.get("dismount_model") or "").strip()
+            if d_model and d_model.lower() not in known_models_ci:
+                errors.append(
+                    {
+                        "unit": unit_name,
+                        "field": "dismount_model",
+                        "model": d_model,
+                        "message": f"Unit '{unit_name}' dismount_model '{d_model}' not found in modeldb.models or mesh_syntheses",
+                    }
+                )
+
+    return {
+        "ok": len(errors) == 0,
+        "skipped": False,
+        "checked": len(units_to_check),
+        "errors": errors,
+    }
+
+
 def _strip_edu_comments(block: str) -> str:
     """Remove `;` comment lines because `units.createFromFile` expects a single comment-free record."""
     cleaned: list[str] = []
@@ -854,6 +980,12 @@ def compile_mod_from_spec_json(
         result["limits_audit"] = audit_rep.to_dict()
     if check_lint:
         result["lint"] = _run_generator_lint_gate(out_path, standalone=standalone)
+        sq_lint = verify_squirrel_scripts(out_path)
+        result["squirrel_lint"] = sq_lint
+        if not sq_lint["ok"]:
+            summary = "; ".join(f"{e['file']}: {e['message']}" for e in sq_lint["errors"][:5])
+            raise ValueError(f"Generated Squirrel scripts failed sq_check ({len(sq_lint['errors'])} error(s)): {summary}")
+        result["ref_lint"] = verify_edu_modeldb_refs(spec, out_path)
     return result
 
 

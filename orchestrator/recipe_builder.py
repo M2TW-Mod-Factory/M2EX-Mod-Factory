@@ -753,19 +753,14 @@ $cfgPath = Join-Path $modDir "$modName.cfg"
 $cfgText = "[features]`r`nmod = mods/$modName`r`n[io]`r`nfile_first = 1`r`n[log]`r`nto = system.log.txt`r`nlevel = * warning`r`n"
 [System.IO.File]::WriteAllText($cfgPath, $cfgText, [System.Text.Encoding]::ASCII)
 
-$exeName = if (Test-Path (Join-Path $m2tw 'M2EX.exe')) { 'M2EX.exe' } elseif (Test-Path (Join-Path $m2tw 'kingdoms.exe')) { 'kingdoms.exe' } else { 'medieval2.exe' }
-if ($exeName -ne 'M2EX.exe') {
-    $eduPath = Join-Path $modDir 'data\export_descr_unit.txt'
-    if (Test-Path $eduPath -PathType Leaf) {
-        $eduRaw = [System.IO.File]::ReadAllText($eduPath, [System.Text.Encoding]::UTF8)
-        $eduClean = $eduRaw -replace '(?m)^dismount_\w+.*\r?\n', ''
-        $eduClean = $eduClean -replace '(?:,\s*|\b)can_dismount(?:,\s*)?', '' -replace '(?:,\s*|\b)dismount_\w+=[^,\r\n]+(?:,\s*)?', ''
-        [System.IO.File]::WriteAllText($eduPath, $eduClean, [System.Text.Encoding]::UTF8)
-        Write-Host '[i] M2EX.exe not found; stripped M2EX dismount tokens for vanilla compatibility.' -ForegroundColor Yellow
-    }
+$m2exExe = Join-Path $m2tw 'M2EX.exe'
+if (-not (Test-Path $m2exExe -PathType Leaf)) {
+    Write-Host "[!] M2EX.exe not found in $m2tw. This mod requires M2EX." -ForegroundColor Red
+    Write-Host '    Download M2EX from: https://github.com/Pannoniae/rex/releases' -ForegroundColor Yellow
+    exit 1
 }
 $launchPath = Join-Path $m2tw "launch_$modName.bat"
-$launchText = "@echo off`r`ncd /d `"%~dp0`"`r`n$exeName @mods\$modName\$modName.cfg`r`n"
+$launchText = "@echo off`r`ncd /d `"%~dp0`"`r`nM2EX.exe @mods\$modName\$modName.cfg`r`n"
 [System.IO.File]::WriteAllText($launchPath, $launchText, [System.Text.Encoding]::ASCII)
 
 Write-Host ''

@@ -99,10 +99,6 @@ CREATE TABLE atom_edges(
   rel TEXT NOT NULL, constraint_json TEXT, confidence TEXT DEFAULT 'observed',
   PRIMARY KEY(src, dst, rel));
 
-CREATE TABLE assemblies(
-  assembly_id TEXT PRIMARY KEY CHECK(length(assembly_id)=64),
-  engine TEXT NOT NULL, model_key TEXT, doc_json TEXT);
-
 CREATE TABLE units(
   unit_id TEXT PRIMARY KEY CHECK(length(unit_id)=64),
   engine TEXT NOT NULL, doc_json TEXT NOT NULL, quality_json TEXT);
@@ -119,10 +115,6 @@ CREATE INDEX unit_atoms_sha ON unit_atoms(atom_sha256);
 CREATE TABLE unit_pairs(
   a_id TEXT NOT NULL REFERENCES units(unit_id), b_id TEXT NOT NULL REFERENCES units(unit_id),
   kind TEXT NOT NULL, PRIMARY KEY(a_id, b_id, kind));
-
-CREATE TABLE projects(project TEXT PRIMARY KEY, engine TEXT, base_mod_id TEXT);
-CREATE TABLE layers(project TEXT, layer TEXT, ord INTEGER, enabled INTEGER, PRIMARY KEY(project, layer));
-CREATE TABLE layer_overrides(project TEXT, layer TEXT, target_kind TEXT, target_key TEXT);
 
 CREATE TABLE validations(
   id INTEGER PRIMARY KEY, gate TEXT NOT NULL, subject TEXT NOT NULL, rule_id TEXT NOT NULL,
@@ -150,10 +142,12 @@ CREATE TABLE assets(
   vault TEXT NOT NULL,
   size INTEGER NOT NULL,
   copyright_status TEXT NOT NULL DEFAULT 'unverified',
-  meta_json TEXT);
+  meta_json TEXT,
+  rig_family TEXT);
 CREATE INDEX assets_role_tag ON assets(role_tag);
 CREATE INDEX assets_kind ON assets(kind);
 CREATE INDEX assets_tier ON assets(source_tier);
+CREATE INDEX assets_rig_family ON assets(rig_family);
 
 CREATE TABLE asset_mod_refs(
   sha256 TEXT NOT NULL REFERENCES assets(sha256) ON DELETE CASCADE,
@@ -226,6 +220,20 @@ def db_path(config: FactoryConfig) -> Path:
     return config.data_vault / "db" / "factory.db"
 
 
+def _migrate_assets_rig_family(conn: sqlite3.Connection) -> None:
+    """Safely add ``rig_family`` column to ``assets`` when opening an existing DB that lacks it."""
+    has_assets = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='assets'"
+    ).fetchone()
+    if not has_assets:
+        return
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(assets)").fetchall()}
+    if "rig_family" not in cols:
+        conn.execute("ALTER TABLE assets ADD COLUMN rig_family TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS assets_rig_family ON assets(rig_family)")
+        conn.commit()
+
+
 def connect(config: FactoryConfig | None = None, path: Path | str | None = None, *, readonly: bool = False) -> sqlite3.Connection:
     resolve_db_backend(config)
     target = Path(path) if path else db_path(config)  # type: ignore[arg-type]
@@ -236,6 +244,8 @@ def connect(config: FactoryConfig | None = None, path: Path | str | None = None,
         conn = sqlite3.connect(target)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    if not readonly:
+        _migrate_assets_rig_family(conn)
     return conn
 
 
@@ -718,13 +728,43 @@ def stats(conn: sqlite3.Connection) -> dict[str, Any]:
         out[t] = conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
     out["files_per_blob_dedup"] = round(out["files"] / out["blobs"], 3) if out["blobs"] else 0
     out["mesh_grades"] = {r[0] or "?": r[1] for r in conn.execute("SELECT mesh_grade, COUNT(*) FROM v_units GROUP BY mesh_grade")}
-    out["mesh_rig_families"] = {
-        r[0] or "?": r[1]
-        for r in conn.execute(
-            "SELECT json_extract(meta_json, '$.rig_family'), COUNT(*) FROM atoms WHERE kind='geometry' AND meta_json IS NOT NULL GROUP BY 1"
-        )
-    }
+    out["mesh_rig_families"] = _mesh_rig_family_counts(conn)
     return out
+
+
+def _mesh_rig_family_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """Count geometry assets by ``rig_family``, falling back to legacy ``atoms`` if needed."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(assets)").fetchall()}
+    has_atoms = bool(
+        conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='atoms'").fetchone()
+    )
+    if "rig_family" in cols:
+        if has_atoms:
+            rows = conn.execute(
+                """
+                SELECT COALESCE(NULLIF(a.rig_family, ''), json_extract(at.meta_json, '$.rig_family')), COUNT(*)
+                FROM assets a
+                LEFT JOIN atoms at ON a.sha256 = at.sha256 AND at.kind = 'geometry'
+                WHERE a.kind = 'geometry'
+                GROUP BY 1
+                """
+            ).fetchall()
+            if rows:
+                return {r[0] or "?": r[1] for r in rows}
+        else:
+            rows = conn.execute(
+                "SELECT rig_family, COUNT(*) FROM assets WHERE kind='geometry' GROUP BY 1"
+            ).fetchall()
+            if rows:
+                return {r[0] or "?": r[1] for r in rows}
+    if has_atoms:
+        return {
+            r[0] or "?": r[1]
+            for r in conn.execute(
+                "SELECT json_extract(meta_json, '$.rig_family'), COUNT(*) FROM atoms WHERE kind='geometry' AND meta_json IS NOT NULL GROUP BY 1"
+            )
+        }
+    return {}
 
 
 def reverse_lookup(conn: sqlite3.Connection, sha256: str) -> dict[str, Any]:
@@ -1184,16 +1224,21 @@ def _populate_assets_and_refs(
         kind, role_tag = _classify_asset(rel_path)
         cstatus = _COPYRIGHT_BY_TIER[stier]
         meta_json = None
-        if kind == "geometry" and sha in mesh_meta and "uv_layout" in mesh_meta[sha]:
-            meta_json = json.dumps({"uv_layout": mesh_meta[sha]["uv_layout"]}, ensure_ascii=False)
-        asset_rows.append((sha, kind, stier, primary_mod_id, role_tag, vault, size, cstatus, meta_json))
+        rig_family = None
+        if kind == "geometry" and sha in mesh_meta:
+            if "uv_layout" in mesh_meta[sha]:
+                meta_json = json.dumps({"uv_layout": mesh_meta[sha]["uv_layout"]}, ensure_ascii=False)
+            rig_val = mesh_meta[sha].get("rig_family")
+            if rig_val:
+                rig_family = str(rig_val)
+        asset_rows.append((sha, kind, stier, primary_mod_id, role_tag, vault, size, cstatus, meta_json, rig_family))
 
     if asset_rows:
         conn.executemany(
             """
             INSERT OR REPLACE INTO assets(
-              sha256, kind, source_tier, primary_mod_id, role_tag, vault, size, copyright_status, meta_json
-            ) VALUES(?,?,?,?,?,?,?,?,?)
+              sha256, kind, source_tier, primary_mod_id, role_tag, vault, size, copyright_status, meta_json, rig_family
+            ) VALUES(?,?,?,?,?,?,?,?,?,?)
             """,
             asset_rows,
         )
