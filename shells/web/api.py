@@ -1896,10 +1896,11 @@ def create_app(config_path: str | None = None) -> FastAPI:
         base_edu_units: list[dict[str, Any]] = []
         seen_names: set[str] = set()
         try:
-            import sqlite3
-            db_path = _cfg().catalog_db_path
-            if db_path.is_file():
-                conn = sqlite3.connect(str(db_path))
+            from m2tw_indexer import db as fdb
+            cfg_now = _cfg()
+            db_file = fdb.db_path(cfg_now)
+            if db_file.is_file():
+                conn = fdb.connect(cfg_now, readonly=True)
                 try:
                     rows = conn.execute(
                         "SELECT cr.doc_json FROM config_records cr "
