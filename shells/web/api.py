@@ -1913,10 +1913,21 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 },
             }
             if can_dismount:
+                dw_map = {
+                    "sword": ("MTW2_Swordsman", f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"),
+                    "two_handed_sword": ("MTW2_Two_Handed_Sword", f"{max(8, atk)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"),
+                    "halberd": ("MTW2_Halberdier", f"{max(7, atk - 1)}, {max(3, chg // 2)}, no, 0, 0, melee, melee_simple, piercing, spear, 25, 1"),
+                    "mace": ("MTW2_Mace", f"{max(7, atk - 1)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, blunt, mace, 25, 1"),
+                    "longbow": ("MTW2_Bowman", f"{max(6, atk - 2)}, 2, arrow, 160, 30, missile, missile_mechanical, piercing, none, 25, 1"),
+                    "crossbow": ("MTW2_Crossbowman", f"{max(7, atk - 1)}, 2, bolt, 140, 28, missile, missile_mechanical, piercing, none, 25, 1"),
+                    "arquebus": ("MTW2_Musketeer", f"{max(8, atk)}, 2, musket_shot, 110, 25, missile, missile_gunpowder, piercing, none, 25, 1"),
+                }
+                dw_key = str(u.get("dismount_weapon") or ("longbow" if pri_missile == "arrow" else "crossbow" if pri_missile == "bolt" else "arquebus" if "musket" in pri_missile else "sword"))
+                d_skel, d_pri = dw_map.get(dw_key, dw_map["sword"])
                 unit_doc["can_dismount"] = True
                 unit_doc["dismount_model"] = dismount_model
-                unit_doc["dismount_skeleton"] = str(u.get("dismount_skeleton") or "MTW2_Swordsman")
-                unit_doc["dismount_stat_pri"] = f"{max(6, atk - 2)}, {max(2, chg // 2)}, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1"
+                unit_doc["dismount_skeleton"] = str(u.get("dismount_skeleton") or d_skel)
+                unit_doc["dismount_stat_pri"] = d_pri
             edu_units.append(unit_doc)
 
         mod_spec = {

@@ -2239,6 +2239,15 @@ const CHAOS_MOUNT_OPTIONS = [
   "", "heavy horse", "mailed horse", "barded horse", "eastern armoured horse",
   "camel", "elephant", "elephant_rocket", "elephant_cannon"
 ];
+const CHAOS_DISMOUNT_WEAPONS = [
+  { id: "sword", label: "Sword (MTW2_Swordsman)" },
+  { id: "two_handed_sword", label: "2H Sword (MTW2_Two_Handed_Sword)" },
+  { id: "halberd", label: "Halberd (MTW2_Halberdier)" },
+  { id: "mace", label: "Mace (MTW2_Mace)" },
+  { id: "longbow", label: "Longbow (MTW2_Bowman)" },
+  { id: "crossbow", label: "Crossbow (MTW2_Crossbowman)" },
+  { id: "arquebus", label: "Arquebus (MTW2_Musketeer)" },
+];
 const CHAOS_WEAPON_OPTIONS = [
   { id: "lance", label: "Lance (衝鋒長槍)", missile: "no", range: 0, ammo: 0, atk: 16, chg: 12 },
   { id: "two_handed_sword", label: "Two-Handed Sword (雙手大劍)", missile: "no", range: 0, ammo: 0, atk: 18, chg: 8 },
@@ -2278,7 +2287,7 @@ function renderChaosRoster() {
       ? meshChoices
       : [{ model: u.soldier_model, label: u.soldier_model }, ...meshChoices];
     return `
-    <div style="display:grid;grid-template-columns:1.2fr 1.1fr 1.1fr 1fr 78px 54px 52px 52px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.72);font-size:12px;">
+    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 0.9fr 1.05fr 72px 50px 48px 48px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.72);font-size:12px;">
       <div>
         <input value="${esc(u.type)}" onchange="CHAOS_ROSTER[${idx}].type=this.value;CHAOS_ROSTER[${idx}].dictionary=this.value.replace(/[^A-Za-z0-9_]+/g,'_')" style="width:100%;padding:3px 6px;font-size:12px;font-weight:600;" />
       </div>
@@ -2287,7 +2296,7 @@ function renderChaosRoster() {
           ${mOpts.map(m => `<option value="${esc(m.model)}" ${m.model === u.soldier_model ? "selected" : ""}>${esc(m.model)}</option>`).join("")}
         </select>
       </label>
-      <label style="font-size:10px;color:var(--muted);">主武裝
+      <label style="font-size:10px;color:var(--muted);">騎乘主武裝
         <select onchange="setChaosWeapon(${idx}, this.value)" style="width:100%;padding:2px 4px;font-size:11px;">
           ${CHAOS_WEAPON_OPTIONS.map(w => `<option value="${w.id}" ${w.id === (u.pri_weapon || 'lance') ? "selected" : ""}>${esc(w.label)}</option>`).join("")}
         </select>
@@ -2295,6 +2304,11 @@ function renderChaosRoster() {
       <label style="font-size:10px;color:var(--muted);">坐騎 (Mount)
         <select onchange="CHAOS_ROSTER[${idx}].mount=this.value;if(this.value){CHAOS_ROSTER[${idx}].can_dismount=true;}" style="width:100%;padding:2px 4px;font-size:11px;">
           ${CHAOS_MOUNT_OPTIONS.map(m => `<option value="${m}" ${m === (u.mount || '') ? "selected" : ""}>${m || "徒步 (On Foot)"}</option>`).join("")}
+        </select>
+      </label>
+      <label style="font-size:10px;color:var(--muted);">下馬武裝+動作 (同Mesh)
+        <select onchange="CHAOS_ROSTER[${idx}].dismount_weapon=this.value" style="width:100%;padding:2px 4px;font-size:11px;">
+          ${CHAOS_DISMOUNT_WEAPONS.map(dw => `<option value="${dw.id}" ${dw.id === (u.dismount_weapon || 'sword') ? "selected" : ""}>${esc(dw.label)}</option>`).join("")}
         </select>
       </label>
       <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;white-space:nowrap;" title="M2EX can_dismount + dismount_model">
