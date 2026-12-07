@@ -59,29 +59,28 @@ def _slot_block(slot_num: int, x: int, y: int, size: int) -> str:
 
 
 def ensure_campaign_faction_slots(lnt_text: str, needed_count: int) -> str:
-    """Ensure `mtw2.lnt` has `needed_count` visible UIP_CAMPAIGN_FACTION_SELECT slots in the y=110..169 bar."""
+    """Ensure `mtw2.lnt` has `needed_count` full-size (59x59) UIP_CAMPAIGN_FACTION_SELECT slots in 2+ rows."""
     matches = list(_SLOT_RE.finditer(lnt_text))
     if not matches or needed_count <= 17:
         return lnt_text
 
     total = max(len(matches), needed_count)
-    # Fit up to 24 shields in 1 row (y=110..169); for >24, use 2 compact rows inside y=106..168
-    if needed_count <= 24:
-        step = max(36, 1018 // needed_count)
-        size = min(58, step - 2)
-        y_base = 110 + max(0, (59 - size) // 2)
-        coords = [(2 + i * step, y_base, size) for i in range(total)]
-    else:
-        per_row = (needed_count + 1) // 2
-        step = max(28, 1018 // per_row)
-        size = min(30, step - 2)
-        coords = []
-        for i in range(total):
-            row = 0 if i < per_row else 1
-            col = i if i < per_row else (i - per_row)
-            coords.append((2 + col * step, 106 + row * 32, size))
+    # Keep full 59x59 shields, 17 per row: Row 1 at y=66 (66..125), Row 2 at y=127 (127..186, above y=190 panel)
+    coords = []
+    for i in range(total):
+        row = i // 17
+        col = i % 17
+        coords.append((2 + col * 60, 66 + row * 61, 59))
 
     first_start = matches[0].start()
     last_end = matches[-1].end()
     rebuilt = "\n".join(_slot_block(i + 1, *coords[i]) for i in range(total))
-    return lnt_text[:first_start] + rebuilt + lnt_text[last_end:]
+    out = lnt_text[:first_start] + rebuilt + lnt_text[last_end:]
+    # Lift "Select Faction" title slightly (y=24 -> y=4) so Row 1 at y=66 doesn't overlap it
+    out = re.sub(
+        r"(<UI piece>ImpCam_choose_faction\s*\r?\n\s*<identifier>UIP_EMPTY_ART</identifier>\s*\r?\n\s*<Parameters>\s*\r?\n\s*<x>\d+</x>\s*\r?\n\s*<y>)\d+(</y>)",
+        r"\g<1>4\g<2>",
+        out,
+        count=1,
+    )
+    return out
