@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>M2EX 樹狀藍圖與打磨工坊 — Tree Blueprint Studio</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel-2: #1c222b; --border: #2a323d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #d4a44a; --ok: #3fb950;
+    --warn: #d29922; --danger: #f85149; --blue: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .tab-btn.active { background: rgba(212,164,74,0.16); border-color: var(--accent); color: var(--accent); }
+  .tab-btn.link-tab.active { background: rgba(88,166,255,0.16); border-color: var(--blue); color: #79c0ff; }
+  .btn {
+    padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #111; border-color: var(--accent); }
+  .btn-ok { background: rgba(63,185,80,0.18); border-color: var(--ok); color: var(--ok); }
+  .workspace { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; overflow: hidden; }
+  .canvas-pane { padding: 16px; overflow-y: auto; border-right: 1px solid var(--border); background: radial-gradient(circle at 20% 20%, rgba(88,166,255,0.04), transparent 45%); }
+  .right-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--panel); }
+  .checklist-box { padding: 12px 14px; border-bottom: 1px solid var(--border); max-height: 44%; overflow-y: auto; }
+  .editor-box { flex: 1; padding: 14px; overflow-y: auto; }
+  .progress-bar { height: 8px; background: #090c10; border-radius: 6px; overflow: hidden; margin: 6px 0 10px; border: 1px solid var(--border); }
+  .progress-fill { height: 100%; background: var(--ok); transition: width 0.2s; }
+  .tree-node {
+    margin: 6px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
+  }
+  .tree-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(212,164,74,0.4); }
+  .tree-node.stub { border-left: 4px solid var(--warn); }
+  .tree-node.done { border-left: 4px solid var(--ok); }
+  .tree-children { margin-left: 26px; padding-left: 12px; border-left: 2px dashed #2d3642; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+  .badge.stub { background: rgba(210,153,34,0.18); color: #e3b341; }
+  .badge.done { background: rgba(63,185,80,0.18); color: var(--ok); }
+  .check-item {
+    padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2);
+    margin-bottom: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  }
+  .check-item:hover { border-color: var(--accent); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: #0d1117; color: var(--text); font-size: 13px;
+  }
+  .link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .link-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; background: var(--panel-2); border: 1px solid var(--accent);
+    padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 99;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <a href="/" class="btn" style="text-decoration:none;">← 回主控台</a>
+    <strong>🌳 樹狀藍圖與打磨工坊</strong>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種樹</button>
+      <button class="tab-btn" onclick="switchTreeMode('buildings', this)">🏛️ 建築樹</button>
+      <button class="tab-btn" onclick="switchTreeMode('events', this)">📜 事件 / 轉國樹</button>
+      <button class="tab-btn link-tab" onclick="switchTreeMode('link', this)">🔗 混合連線模式</button>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <select id="pdbSelect" style="padding:6px 8px;border-radius:6px;background:#0d1117;color:var(--text);border:1px solid var(--border);font-size:12px;"></select>
+    <button class="btn" onclick="exportCurrentFragment()">📄 匯出本分樹局部 JSON</button>
+    <button class="btn btn-ok" onclick="pushToProjectDb()">🗄️ 寫入專案 DB</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div class="canvas-pane" id="canvasPane"></div>
+  <div class="right-pane">
+    <div class="checklist-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:13px;">📋 逐項打磨清單（Checklist）</strong>
+        <span id="progressLabel" style="font-size:12px;color:var(--muted);">0 / 0</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%;"></div></div>
+      <div id="checklistItems"></div>
+    </div>
+    <div class="editor-box" id="nodeEditor">
+      <div style="color:var(--muted);text-align:center;margin-top:40px;">點選左側畫布或上方打磨清單中的任一節點，逐項填入細節並標記完成。</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STATE = {
+  mode: "units", // units | buildings | events | link
+  selectedId: null,
+  linkUnitId: null,
+  linkBuildingId: null,
+  trees: {
+    units: [
+      {
+        id: "u_1", label: "Baltic Spearmen", status: "done",
+        data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia" },
+        children: [
+          {
+            id: "u_2", label: "Prussian Line Musketeers", status: "stub",
+            data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia" },
+            children: []
+          }
+        ]
+      }
+    ],
+    buildings: [
+      {
+        id: "b_1", label: "barracks (兵營線)", status: "done",
+        data: { building: "barracks", level: "town_watch", cost: 600, turns: 2 },
+        children: [
+          {
+            id: "b_2", label: "city_barracks (二級兵營)", status: "stub",
+            data: { building: "barracks", level: "city_barracks", cost: 1200, turns: 3 },
+            children: []
+          }
+        ]
+      }
+    ],
+    events: [
+      {
+        id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub",
+        data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 3, settlement: "Thorn_Province", choice_title: "Secularization of Prussia", choice_body: "Proclaim the Duchy of Prussia?" },
+        children: []
+      }
+    ]
+  },
+  links: [
+    { unit_id: "u_1", building_id: "b_1", initial: 2, max: 3, replenish: 0.5, factions: "teutonic_order, prussia" }
+  ]
+};
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => { t.style.display = "none"; }, 2500);
+}
+
+function uid(prefix) {
+  return prefix + "_" + Math.random().toString(36).slice(2, 8);
+}
+
+function flatten(nodes, out = []) {
+  for (const n of nodes) {
+    out.push(n);
+    if (n.children && n.children.length) flatten(n.children, out);
+  }
+  return out;
+}
+
+function findNode(nodes, id) {
+  for (const n of nodes) {
+    if (n.id === id) return n;
+    if (n.children) {
+      const f = findNode(n.children, id);
+      if (f) return f;
+    }
+  }
+  return null;
+}
+
+function removeNode(nodes, id) {
+  const idx = nodes.findIndex(n => n.id === id);
+  if (idx >= 0) { nodes.splice(idx, 1); return true; }
+  for (const n of nodes) {
+    if (n.children && removeNode(n.children, id)) return true;
+  }
+  return false;
+}
+
+function switchTreeMode(mode, btn) {
+  STATE.mode = mode;
+  STATE.selectedId = null;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  render();
+}
+
+function defaultNodeFor(mode) {
+  if (mode === "units") {
+    const label = prompt("輸入新兵種節點名稱（草稿骨架）：", "New Custom Unit");
+    if (!label) return null;
+    return { id: uid("u"), label, status: "stub", data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia" }, children: [] };
+  }
+  if (mode === "buildings") {
+    const label = prompt("輸入建築或等級名稱（例：stables -> knights_stables）：", "new_building_level");
+    if (!label) return null;
+    return { id: uid("b"), label, status: "stub", data: { building: "barracks", level: label.replace(/\s+/g, "_"), cost: 800, turns: 2 }, children: [] };
+  }
+  const label = prompt("輸入事件或轉國節點名稱：", "New Campaign Event");
+  if (!label) return null;
+  return { id: uid("e"), label, status: "stub", data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
+}
+
+function addRootNode() {
+  const node = defaultNodeFor(STATE.mode);
+  if (!node) return;
+  STATE.trees[STATE.mode].push(node);
+  STATE.selectedId = node.id;
+  render();
+}
+
+function addChildNode(parentId, ev) {
+  ev.stopPropagation();
+  const parent = findNode(STATE.trees[STATE.mode], parentId);
+  if (!parent) return;
+  const node = defaultNodeFor(STATE.mode);
+  if (!node) return;
+  parent.children = parent.children || [];
+  parent.children.push(node);
+  STATE.selectedId = node.id;
+  render();
+}
+
+function renderNodeHtml(node) {
+  const sel = node.id === STATE.selectedId ? "selected" : "";
+  const stCls = node.status === "done" ? "done" : "stub";
+  const stTxt = node.status === "done" ? "🟢 已打磨" : "🟡 草稿骨架";
+  const kids = (node.children || []).map(renderNodeHtml).join("");
+  return `
+    <div>
+      <div class="tree-node ${sel} ${stCls}" onclick="selectNode('${node.id}')">
+        <div>
+          <strong>${node.label}</strong>
+          <span class="badge ${stCls}" style="margin-left:6px;">${stTxt}</span>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn" style="padding:3px 8px;" onclick="addChildNode('${node.id}', event)">＋ 子節點</button>
+        </div>
+      </div>
+      ${kids ? `<div class="tree-children">${kids}</div>` : ""}
+    </div>
+  `;
+}
+
+function selectNode(id) {
+  STATE.selectedId = id;
+  render();
+}
+
+function renderLinkMode() {
+  const units = flatten(STATE.trees.units);
+  const blds = flatten(STATE.trees.buildings);
+  const pane = document.getElementById("canvasPane");
+  pane.innerHTML = `
+    <div style="margin-bottom:12px;">
+      <h3 style="margin:0 0 6px;">🔗 混合連線模式（將兵種樹節點掛載到建築樹節點）</h3>
+      <div style="font-size:12px;color:var(--muted);">左側點選兵種、右側點選建築等級，按下「建立招募連線」即可自動產生 <code>recruitment_links</code>。</div>
+    </div>
+    <div class="link-grid">
+      <div class="link-card">
+        <strong>⚔️ 兵種樹節點</strong>
+        <div style="margin-top:8px;">
+          ${units.map(u => `<div class="tree-node ${STATE.linkUnitId===u.id?'selected':''} ${u.status}" onclick="STATE.linkUnitId='${u.id}';render();">${u.label}</div>`).join("")}
+        </div>
+      </div>
+      <div class="link-card">
+        <strong>🏛️ 建築樹節點</strong>
+        <div style="margin-top:8px;">
+          ${blds.map(b => `<div class="tree-node ${STATE.linkBuildingId===b.id?'selected':''} ${b.status}" onclick="STATE.linkBuildingId='${b.id}';render();">${b.label}</div>`).join("")}
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-primary" onclick="createRecruitmentLink()">🔗 建立招募連線</button>
+    </div>
+    <div class="link-card" style="margin-top:14px;">
+      <strong>已建立的招募連線 (${STATE.links.length})</strong>
+      <div style="margin-top:8px;">
+        ${STATE.links.map((lk, idx) => {
+          const u = findNode(STATE.trees.units, lk.unit_id);
+          const b = findNode(STATE.trees.buildings, lk.building_id);
+          return `<div class="check-item"><span>⚔️ ${u ? u.label : lk.unit_id}  ➔  🏛️ ${b ? b.data.building + ' / ' + b.data.level : lk.building_id} (初始:${lk.initial}, 上限:${lk.max})</span><button class="btn" onclick="STATE.links.splice(${idx},1);render();">移除</button></div>`;
+        }).join("") || '<div style="color:var(--muted);font-size:12px;">尚無連線</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function createRecruitmentLink() {
+  if (!STATE.linkUnitId || !STATE.linkBuildingId) { alert("請先在左邊選兵種、右邊選建築"); return; }
+  STATE.links.push({ unit_id: STATE.linkUnitId, building_id: STATE.linkBuildingId, initial: 1, max: 3, replenish: 0.4, factions: "teutonic_order, prussia" });
+  toast("已建立兵種 ➔ 建築招募連線");
+  render();
+}
+
+function renderChecklistAndEditor() {
+  const ckBox = document.getElementById("checklistItems");
+  const edBox = document.getElementById("nodeEditor");
+  const lbl = document.getElementById("progressLabel");
+  const fill = document.getElementById("progressFill");
+
+  if (STATE.mode === "link") {
+    lbl.textContent = `${STATE.links.length} 條連線`;
+    fill.style.width = STATE.links.length > 0 ? "100%" : "0%";
+    ckBox.innerHTML = `<div style="font-size:12px;color:var(--muted);">切換至個別分樹可逐項打磨節點細節；混合模式負責將兵種掛載至建築。</div>`;
+    edBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">混合模式可直接使用右上角「匯出本分樹局部 JSON」取得 <code>recruitment_links</code>，或點「寫入專案 DB」。</div>`;
+    return;
+  }
+
+  const all = flatten(STATE.trees[STATE.mode]);
+  const doneCnt = all.filter(n => n.status === "done").length;
+  const pct = all.length ? Math.round((doneCnt / all.length) * 100) : 0;
+  lbl.textContent = `${doneCnt} / ${all.length} 已打磨 (${pct}%)`;
+  fill.style.width = `${pct}%`;
+
+  ckBox.innerHTML = all.map(n => `
+    <div class="check-item" onclick="selectNode('${n.id}')">
+      <span>${n.status === "done" ? "🟢" : "🟡"} ${n.label}</span>
+      <span style="color:var(--muted);">${n.status === "done" ? "已完成" : "待打磨 →"}</span>
+    </div>
+  `).join("");
+
+  const cur = findNode(STATE.trees[STATE.mode], STATE.selectedId);
+  if (!cur) {
+    edBox.innerHTML = `<div style="color:var(--muted);text-align:center;margin-top:40px;">點選任一節點開始打磨填入數值。</div>`;
+    return;
+  }
+  const fields = Object.entries(cur.data || {}).map(([k, v]) => `
+    <div class="field">
+      <label>${k}</label>
+      <input value="${String(v).replace(/"/g, '&quot;')}" onchange="updateNodeField('${cur.id}','${k}',this.value)" />
+    </div>
+  `).join("");
+
+  edBox.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong style="font-size:15px;">✏️ 打磨節點：${cur.label}</strong>
+      <button class="btn" style="color:var(--danger);" onclick="deleteCurrentNode('${cur.id}')">刪除節點</button>
+    </div>
+    <div class="field"><label>節點顯示名稱</label><input value="${cur.label}" onchange="updateNodeLabel('${cur.id}', this.value)" /></div>
+    ${fields}
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn btn-ok" onclick="markNodeStatus('${cur.id}','done')">🟢 標記為已打磨</button>
+      <button class="btn" onclick="markNodeStatus('${cur.id}','stub')">🟡 設回草稿骨架</button>
+    </div>
+  `;
+}
+
+function updateNodeLabel(id, val) {
+  const n = findNode(STATE.trees[STATE.mode], id);
+  if (n) { n.label = val; render(); }
+}
+
+function updateNodeField(id, key, val) {
+  const n = findNode(STATE.trees[STATE.mode], id);
+  if (!n) return;
+  const num = Number(val);
+  n.data[key] = (val !== "" && !Number.isNaN(num) && typeof n.data[key] === "number") ? num : val;
+}
+
+function markNodeStatus(id, st) {
+  const n = findNode(STATE.trees[STATE.mode], id);
+  if (n) { n.status = st; render(); toast(st === "done" ? "已標記完成 🟢" : "已設回草稿 🟡"); }
+}
+
+function deleteCurrentNode(id) {
+  removeNode(STATE.trees[STATE.mode], id);
+  STATE.selectedId = null;
+  render();
+}
+
+function buildFragmentPayload() {
+  if (STATE.mode === "units") {
+    return {
+      custom_units: flatten(STATE.trees.units).map(n => ({
+        ...n.data,
+        ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean),
+      }))
+    };
+  }
+  if (STATE.mode === "buildings") {
+    const bmap = {};
+    for (const n of flatten(STATE.trees.buildings)) {
+      const b = n.data.building || "barracks";
+      bmap[b] = bmap[b] || { building: b, levels: {} };
+      bmap[b].levels[n.data.level || n.label] = { cost: n.data.cost || 800, construction: n.data.turns || 2 };
+    }
+    return { edb: { buildings: bmap } };
+  }
+  if (STATE.mode === "events") {
+    return { reincarnation_rules: flatten(STATE.trees.events).map(n => ({ ...n.data, handover_player: true, transfer_all_settlements: true })) };
+  }
+  return {
+    recruitment_links: STATE.links.map(lk => {
+      const u = findNode(STATE.trees.units, lk.unit_id);
+      const b = findNode(STATE.trees.buildings, lk.building_id);
+      return {
+        building: b ? b.data.building : "barracks",
+        level: b ? b.data.level : "town_watch",
+        unit: u ? u.data.type : "Spear Militia",
+        factions: String(lk.factions || "").split(",").map(s => s.trim()).filter(Boolean),
+        initial: lk.initial, max: lk.max, replenish: lk.replenish,
+      };
+    })
+  };
+}
+
+function exportCurrentFragment() {
+  const frag = buildFragmentPayload();
+  const blob = new Blob([JSON.stringify(frag, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `fragment_${STATE.mode}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast(`已匯出 fragment_${STATE.mode}.json`);
+}
+
+async function pushToProjectDb() {
+  const mod_id = document.getElementById("pdbSelect").value;
+  if (!mod_id) { alert("請先在主控台建立專案 DB"); return; }
+  const fragment = buildFragmentPayload();
+  const res = await fetch("/api/project-db/merge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mod_id, fragment }),
+  });
+  if (!res.ok) { alert("寫入失敗"); return; }
+  toast(`已將 ${STATE.mode} 寫入專案 DB (${mod_id})`);
+}
+
+async function loadProjects() {
+  const sel = document.getElementById("pdbSelect");
+  try {
+    const r = await (await fetch("/api/project-db/list")).json();
+    sel.innerHTML = (r.projects || []).map(p => `<option value="${p.mod_id}">${p.mod_id}</option>`).join("") || `<option value="">(無專案 DB)</option>`;
+  } catch {}
+}
+
+function render() {
+  if (STATE.mode === "link") {
+    renderLinkMode();
+  } else {
+    const pane = document.getElementById("canvasPane");
+    const roots = STATE.trees[STATE.mode] || [];
+    pane.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="font-size:14px;">樹狀框架畫布（先放草稿節點，再點右側清單逐項打磨）</strong>
+        <button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>
+      </div>
+      ${roots.map(renderNodeHtml).join("") || '<div style="color:var(--muted);">尚無節點，請點擊右上角「＋ 新增根節點」。</div>'}
+    `;
+  }
+  renderChecklistAndEditor();
+}
+
+loadProjects();
+render();
+</script>
+</body>
+</html>

@@ -2501,6 +2501,13 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'},
             )
 
+    @app.get("/tree-blueprint", response_class=HTMLResponse)
+    def tree_blueprint_page() -> HTMLResponse:
+        p = Path(__file__).parent / "static" / "tree_blueprint.html"
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail="tree_blueprint.html not found")
+        return HTMLResponse(p.read_text(encoding="utf-8"))
+
     @app.post("/api/factory/initialize")
     def api_factory_initialize(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """Scan M2TW root for vanilla + DLC packs, ingest into vault, and auto-fetch M2EX."""
