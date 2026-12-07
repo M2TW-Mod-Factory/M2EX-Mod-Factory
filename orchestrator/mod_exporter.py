@@ -1138,7 +1138,8 @@ def compile_mod_from_spec_json(
                     s_out.write_bytes(serialize_descr_strat_text(strat_doc).encode("utf-8"))
                     files_written.append(str(s_out))
                     playable_cnt = len(strat_doc.get("playable") or [])
-                    if playable_cnt > 17 or new_factions:
+                    all_added_factions = list(new_factions) + list(reserve_factions or [])
+                    if playable_cnt > 17 or all_added_factions:
                         try:
                             from m2tw_indexer.parsers.menu_lnt import ensure_campaign_faction_slots
                             from m2tw_core.cas import object_path as _obj_path
@@ -1165,12 +1166,22 @@ def compile_mod_from_spec_json(
                                                 m_out.parent.mkdir(parents=True, exist_ok=True)
                                                 m_out.write_bytes(patched_lnt.encode("utf-8"))
                                                 files_written.append(str(m_out))
-                                    for nf in new_factions:
+
+                                    def _find_symbol_row(sub_path: str):
+                                        rel_l = f"data/menu/symbols/{sub_path}".lower()
+                                        return conn.execute(
+                                            "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                            "WHERE (LOWER(f.rel_path) = ? OR LOWER(f.rel_path) LIKE ?) "
+                                            "ORDER BY CASE WHEN f.mod_id = ? THEN 0 ELSE 1 END, f.mod_id LIMIT 1",
+                                            (rel_l, f"%/{rel_l}", base_mod),
+                                        ).fetchone()
+
+                                    for nf in all_added_factions:
                                         if not isinstance(nf, dict):
                                             continue
                                         fname = str(nf.get("faction") or "").strip()
                                         tpl_name = str(nf.get("template") or "hre").strip()
-                                        if not fname or not tpl_name:
+                                        if not fname:
                                             continue
                                         sym_pairs = [
                                             (f"fe_buttons_48/symbol48_{tpl_name}{s}.tga", f"FE_buttons_48/symbol48_{fname}{s}.tga")
@@ -1186,12 +1197,11 @@ def compile_mod_from_spec_json(
                                             dst_path = data_dir / "menu" / "symbols" / dst_sub
                                             if dst_path.is_file():
                                                 continue
-                                            src_rel = f"data/menu/symbols/{src_sub}".lower()
-                                            s_row = conn.execute(
-                                                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
-                                                "WHERE f.mod_id = ? AND LOWER(f.rel_path) = ? LIMIT 1",
-                                                (base_mod, src_rel),
-                                            ).fetchone()
+                                            # Prefer exact faction symbol from vanilla or any ingested DLC (e.g. kingdoms_teutonic@official),
+                                            # falling back to the template faction only if no native/DLC symbol exists.
+                                            s_row = _find_symbol_row(dst_sub)
+                                            if not s_row and tpl_name:
+                                                s_row = _find_symbol_row(src_sub)
                                             if not s_row:
                                                 continue
                                             obj_base = cfg.media_objects_dir if s_row["vault"] == "media" else cfg.data_objects_dir
