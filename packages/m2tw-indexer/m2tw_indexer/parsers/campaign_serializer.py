@@ -385,10 +385,16 @@ def serialize_descr_strat_text(doc: dict[str, Any]) -> str:
         lines.append(f"faction\t{f.get('faction', fkey)}{ai_p}")
         if f.get("ai_label"):
             lines.append(f"ai_label\t\t{f['ai_label']}")
-        lines.append(f"denari\t\t{f.get('denari', 0)}")
-        lines.append(f"denari_kings_purse\t{f.get('denari_kings_purse', 0)}")
         if f.get("dead_until_resurrected"):
             lines.append("dead_until_resurrected")
+        if f.get("dead_until_emerged"):
+            lines.append("dead_until_emerged")
+        if f.get("re_emergent"):
+            lines.append("re_emergent")
+        if f.get("undiscovered"):
+            lines.append("undiscovered")
+        lines.append(f"denari\t\t{f.get('denari', 0)}")
+        lines.append(f"denari_kings_purse\t{f.get('denari_kings_purse', 0)}")
 
         for s in f.get("settlements") or []:
             lines.append("settlement castle" if s.get("is_castle") else "settlement")
