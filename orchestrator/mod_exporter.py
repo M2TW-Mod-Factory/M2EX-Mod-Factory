@@ -212,12 +212,20 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
             f"soldiers         {soldier_count}, {engines_count}, 1.0",
             "{",
             f"    skeleton     {skel_model}",
-            "    default      { " + "  ".join(pool) + " }",
+            "    default",
+            "    {",
+            *[f"        {m}" for m in pool],
+            "    }",
         ])
         for lvl in sorted(armour_variants.keys(), key=lambda x: int(x) if str(x).isdigit() else 99):
             apool = [str(m).strip() for m in (armour_variants[lvl] or []) if str(m).strip()]
             if apool:
-                lines.append(f"    armour {lvl}     {{ " + "  ".join(apool) + " }")
+                lines.extend([
+                    f"    armour {lvl}",
+                    "    {",
+                    *[f"        {m}" for m in apool],
+                    "    }",
+                ])
         lines.append("}")
     else:
         lines.append(f"soldier          {soldier_model}, {soldier_count}, {engines_count}, 1")

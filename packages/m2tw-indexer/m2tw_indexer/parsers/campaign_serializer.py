@@ -245,6 +245,47 @@ def serialize_descr_cultures_text(doc: dict[str, Any]) -> str:
 # ---------------------------------------------------------------------------
 
 
+_DESCR_SM_FACTION_FIELD_ORDER: list[str] = [
+    "shadowed_by",
+    "shadowing",
+    "spawns_on_revolt",
+    "spawned_by",
+    "spawned_on_event",
+    "culture",
+    "religion",
+    "special_faction_type",
+    "symbol",
+    "rebel_symbol",
+    "primary_colour",
+    "secondary_colour",
+    "tertiary_colour",
+    "loading_logo",
+    "standard_index",
+    "logo_index",
+    "small_logo_index",
+    "triumph_value",
+    "intro_movie",
+    "victory_movie",
+    "defeat_movie",
+    "death_movie",
+    "custom_battle_availability",
+    "periods_unavailable_in_custom_battle",
+    "horde_min_units",
+    "horde_max_units",
+    "horde_max_units_reduction_every_horde",
+    "horde_unit_per_settlement_population",
+    "horde_min_named_characters",
+    "horde_max_percent_army_stack",
+    "horde_disband_percent_on_settlement_capture",
+    "horde_unit",
+    "can_homeless",
+    "can_sap",
+    "prefers_naval_invasions",
+    "can_have_princess",
+    "has_family_tree",
+]
+
+
 def serialize_descr_sm_factions_text(doc: dict[str, Any]) -> str:
     """Serialize ``parse_descr_sm_factions_text`` output back to valid M2TW text."""
     if "factions" in doc and isinstance(doc["factions"], dict):
@@ -258,11 +299,15 @@ def serialize_descr_sm_factions_text(doc: dict[str, Any]) -> str:
     for key in order:
         f = factions[key]
         lines = [f"faction\t\t\t\t\t\t{f.get('faction', key)}"]
-        for k, v in f.items():
+        for k in _ordered_keys(f, _DESCR_SM_FACTION_FIELD_ORDER):
             if k in ("faction", "record_sha256"):
                 continue
-            if k in ("primary_colour", "secondary_colour") and isinstance(v, dict):
+            v = f[k]
+            if k in ("primary_colour", "secondary_colour", "tertiary_colour") and isinstance(v, dict):
                 lines.append(f"{k}\t\t\t\tred {int(v.get('r', 0))}, green {int(v.get('g', 0))}, blue {int(v.get('b', 0))}")
+            elif isinstance(v, list):
+                for item in v:
+                    lines.append(f"{k}\t\t\t\t{item}")
             elif isinstance(v, bool):
                 lines.append(f"{k}\t\t\t\t{'yes' if v else 'no'}")
             else:
