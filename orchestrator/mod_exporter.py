@@ -1210,6 +1210,103 @@ def compile_mod_from_spec_json(
                                                 dst_path.parent.mkdir(parents=True, exist_ok=True)
                                                 dst_path.write_bytes(s_obj.read_bytes())
                                                 files_written.append(str(dst_path))
+
+                                    # Emit supplemental data/text/expanded.txt for added/reserve factions
+                                    # (M2EX merges leaf expanded.txt on top of localized.pack, preventing
+                                    # UI_FACTION_STR_WKN / UI_SPECIAL_UNIT_NAME crashes on faction click).
+                                    def _decode_strings_bin_bytes(raw: bytes) -> dict[str, str]:
+                                        import struct as _struct
+                                        out: dict[str, str] = {}
+                                        if len(raw) < 8:
+                                            return out
+                                        cnt = _struct.unpack_from("<I", raw, 4)[0]
+                                        off = 8
+                                        for _ in range(cnt):
+                                            if off + 2 > len(raw):
+                                                break
+                                            klen = _struct.unpack_from("<H", raw, off)[0]
+                                            off += 2
+                                            if off + klen * 2 + 2 > len(raw):
+                                                break
+                                            k = raw[off : off + klen * 2].decode("utf-16-le", errors="replace")
+                                            off += klen * 2
+                                            vlen = _struct.unpack_from("<H", raw, off)[0]
+                                            off += 2
+                                            if off + vlen * 2 > len(raw):
+                                                break
+                                            v = raw[off : off + vlen * 2].decode("utf-16-le", errors="replace")
+                                            off += vlen * 2
+                                            out[k] = v
+                                        return out
+
+                                    all_bin_strings: dict[str, str] = {}
+                                    bin_rows = conn.execute(
+                                        "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                        "WHERE LOWER(f.rel_path) LIKE '%/data/text/expanded.txt.strings.bin' "
+                                        "OR LOWER(f.rel_path) = 'data/text/expanded.txt.strings.bin' "
+                                        "ORDER BY CASE WHEN f.mod_id = ? THEN 0 ELSE 1 END, f.mod_id",
+                                        (base_mod,),
+                                    ).fetchall()
+                                    for b_row in bin_rows:
+                                        b_base = cfg.media_objects_dir if b_row["vault"] == "media" else cfg.data_objects_dir
+                                        b_obj = _obj_path(b_base, b_row["sha256"])
+                                        if b_obj.is_file():
+                                            for bk, bv in _decode_strings_bin_bytes(b_obj.read_bytes()).items():
+                                                all_bin_strings.setdefault(bk, bv)
+
+                                    exp_entries: dict[str, str] = {}
+                                    for nf in all_added_factions:
+                                        if not isinstance(nf, dict):
+                                            continue
+                                        fname = str(nf.get("faction") or "").strip()
+                                        if not fname:
+                                            continue
+                                        f_up = fname.upper()
+                                        disp = str(nf.get("display_name") or fname.replace("_", " ").title())
+                                        for bk, bv in all_bin_strings.items():
+                                            if (
+                                                bk == f_up
+                                                or bk.startswith(f_up + "_")
+                                                or f"_{f_up}_" in bk
+                                                or bk.endswith("_" + f_up)
+                                            ):
+                                                exp_entries[bk] = bv
+                                        exp_entries.setdefault(f_up, disp)
+                                        exp_entries.setdefault(
+                                            f"{f_up}_STRENGTH",
+                                            str(nf.get("strength") or f"Disciplined armies and resilient economy of {disp}."),
+                                        )
+                                        exp_entries.setdefault(
+                                            f"{f_up}_WEAKNESS",
+                                            str(nf.get("weakness") or f"Faces determined rivals around {disp}."),
+                                        )
+                                        exp_entries.setdefault(
+                                            f"{f_up}_UNIT",
+                                            str(nf.get("special_unit") or f"{disp} Guard"),
+                                        )
+                                        exp_entries.setdefault(
+                                            f"EMT_VICTORY_{f_up}",
+                                            f"{disp} is Victorious",
+                                        )
+                                    if exp_entries:
+                                        exp_path = data_dir / "text" / "expanded.txt"
+                                        exp_path.parent.mkdir(parents=True, exist_ok=True)
+                                        existing_text = ""
+                                        if exp_path.is_file():
+                                            raw_e = exp_path.read_bytes()
+                                            if raw_e.startswith((b"\xff\xfe", b"\xfe\xff")):
+                                                existing_text = raw_e.decode("utf-16", errors="replace")
+                                            else:
+                                                existing_text = raw_e.decode("utf-8", errors="replace")
+                                        lines_e = [
+                                            f"{{{k}}} {v}".replace("\r", "").replace("\n", " ")
+                                            for k, v in sorted(exp_entries.items())
+                                            if f"{{{k}}}" not in existing_text
+                                        ]
+                                        if lines_e:
+                                            combined = (existing_text.rstrip() + "\r\n" if existing_text.strip() else "") + "\r\n".join(lines_e) + "\r\n"
+                                            exp_path.write_bytes(b"\xff\xfe" + combined.encode("utf-16-le"))
+                                            files_written.append(str(exp_path))
                                 finally:
                                     conn.close()
                         except Exception:
