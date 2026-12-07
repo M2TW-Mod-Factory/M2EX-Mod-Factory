@@ -1575,6 +1575,58 @@ def compile_mod_from_spec_json(
                                                         mdb_out = mdb_dir / "battle_models.modeldb"
                                                         mdb_out.write_bytes(mdb_patched.encode("latin-1", errors="ignore"))
                                                         files_written.append(str(mdb_out))
+
+                                        # Patch imperial_campaign/descr_win_conditions.txt so added/reborn factions don't assert in Faction Overview
+                                        wc_rel = "data/world/maps/campaign/imperial_campaign/descr_win_conditions.txt"
+                                        wc_row = conn.execute(
+                                            "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                            "WHERE f.mod_id = ? AND LOWER(f.rel_path) = ? LIMIT 1",
+                                            (base_mod, wc_rel),
+                                        ).fetchone()
+                                        if wc_row:
+                                            wc_raw = _read_vault_text(cfg, wc_row["sha256"], wc_row["vault"])
+                                            if wc_raw:
+                                                wc_blocks: dict[str, list[str]] = {}
+                                                cur_fac: str | None = None
+                                                cur_lines: list[str] = []
+                                                for wln in wc_raw.splitlines():
+                                                    ws = wln.strip()
+                                                    if not ws:
+                                                        if cur_fac and cur_lines:
+                                                            wc_blocks[cur_fac] = cur_lines
+                                                        cur_fac = None
+                                                        cur_lines = []
+                                                        continue
+                                                    if cur_fac is None and not ws.startswith(";"):
+                                                        tok = ws.split()[0].lower()
+                                                        if tok not in ("hold_regions", "take_regions", "short_campaign", "outlive"):
+                                                            cur_fac = tok
+                                                    if cur_fac is not None:
+                                                        cur_lines.append(wln)
+                                                if cur_fac and cur_lines:
+                                                    wc_blocks[cur_fac] = cur_lines
+
+                                                wc_out_lines = wc_raw.splitlines()
+                                                wc_changed = False
+                                                for nf in all_added_factions:
+                                                    if not isinstance(nf, dict):
+                                                        continue
+                                                    fname = str(nf.get("faction") or "").strip().lower()
+                                                    tpl_name = str(nf.get("template") or "hre").strip().lower()
+                                                    if not fname or fname in wc_blocks:
+                                                        continue
+                                                    src_wb = wc_blocks.get(tpl_name) or wc_blocks.get("hre") or wc_blocks.get("england")
+                                                    if src_wb:
+                                                        wc_out_lines.append("")
+                                                        wc_out_lines.append(fname)
+                                                        wc_out_lines.extend(src_wb[1:])
+                                                        wc_blocks[fname] = src_wb
+                                                        wc_changed = True
+                                                if wc_changed:
+                                                    wc_out = data_dir / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_win_conditions.txt"
+                                                    wc_out.parent.mkdir(parents=True, exist_ok=True)
+                                                    wc_out.write_bytes(("\n".join(wc_out_lines) + "\n").encode("utf-8"))
+                                                    files_written.append(str(wc_out))
                                 finally:
                                     conn.close()
                         except Exception:
@@ -1641,6 +1693,25 @@ def compile_mod_from_spec_json(
         if recruitment_links:
             merge_unit_recruits_into_edb(buildings, recruitment_links)
         edb_blocks = [serialize_edb_building(b_doc) for b_doc in buildings.values()]
+        # Clone template faction (e.g. hre) into added/reserve factions in EDB
+        # `requires factions { ... }` clauses so new factions can recruit vanilla
+        # units and construct template buildings too.
+        _edb_clone_pairs: list[tuple[str, str]] = []
+        for _nf in list(spec.get("new_factions") or []) + list(spec.get("reserve_factions") or []):
+            _fn = str(_nf.get("faction") or "").strip()
+            _tp = str(_nf.get("template") or "").strip()
+            if _fn and _tp and _fn != _tp:
+                _edb_clone_pairs.append((_fn, _tp))
+        if _edb_clone_pairs:
+            def _clone_edb_factions_in_block(blk_text: str) -> str:
+                def _repl(m: re.Match[str]) -> str:
+                    body = m.group(1)
+                    for _fn, _tp in _edb_clone_pairs:
+                        if re.search(rf"\b{re.escape(_tp)}\b", body) and not re.search(rf"\b{re.escape(_fn)}\b", body):
+                            body = re.sub(rf"(\b{re.escape(_tp)}\b,?)", rf"\1 {_fn},", body, count=1)
+                    return "requires factions {" + body + "}"
+                return re.sub(r"requires\s+factions\s*\{([^}]*)\}", _repl, blk_text)
+            edb_blocks = [_clone_edb_factions_in_block(b) for b in edb_blocks]
         hr_set: set[str] = {str(x).strip() for x in (spec.get("hidden_resources") or []) if str(x).strip()}
         for blk in edb_blocks:
             for m in re.findall(r"hidden_resource\s+([A-Za-z0-9_]+)", blk):

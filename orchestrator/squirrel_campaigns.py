@@ -24,6 +24,88 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "    }\n"
         "    return fallbackTriggered\n"
         "}\n\n"
+        "local function _findTargetSett(camp, rName) {\n"
+        '    local sNameShort = (rName.len() > 9 && rName.slice(rName.len() - 9) == "_Province") ? rName.slice(0, rName.len() - 9) : rName\n'
+        "    local sCount = camp.settlementCount\n"
+        "    for (local i = 0; i < sCount; i++) {\n"
+        "        local s = camp.settlement(i)\n"
+        "        if (s != null && s.valid && (s.name == rName || s.name == sNameShort)) return s\n"
+        "    }\n"
+        "    return null\n"
+        "}\n\n"
+        "local function _rebirthEventId(idx, rule) {\n"
+        '    return "m2ex_rebirth_" + idx + "_" + rule.faction\n'
+        "}\n\n"
+        "local function _executeRebirth(camp, idx, rule) {\n"
+        "    local trig = _triggeredMap()\n"
+        "    local key = idx.tostring()\n"
+        "    if (key in trig) return false\n"
+        "    local fac = camp.factionByName(rule.faction)\n"
+        "    if (fac == null || !fac.valid) return false\n"
+        "    if (fac.status == 0) {\n"
+        "        trig[key] <- true\n"
+        "        return false\n"
+        "    }\n"
+        "    local oldFac = null\n"
+        '    if ("source_faction" in rule && rule.source_faction != "") {\n'
+        "        oldFac = camp.factionByName(rule.source_faction)\n"
+        "        if (oldFac == null || !oldFac.valid || oldFac.status != 0) return false\n"
+        "    }\n"
+        "    local targetSett = _findTargetSett(camp, rule.settlement)\n"
+        "    if (targetSett == null) return false\n"
+        "    fac.status = 0\n"
+        "    fac.isUndiscovered = 0\n"
+        '    if ("new_religion_id" in rule) fac.religionId = rule.new_religion_id\n'
+        '    if ("ai_label" in rule && rule.ai_label != "") fac.aiLabel = rule.ai_label\n'
+        "    local handedOver = false\n"
+        '    if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
+        "        if (oldFac.money > 0) {\n"
+        "            fac.money = fac.money + oldFac.money\n"
+        "            oldFac.money = 0\n"
+        "        }\n"
+        "        if (fac.isPlayerControlled == 0) {\n"
+        '            ::game.runConsoleCommand("control", rule.faction)\n'
+        "        }\n"
+        "        if (fac.isPlayerControlled == 0) fac.isPlayerControlled = 1\n"
+        "        if (oldFac.isPlayerControlled != 0) oldFac.isPlayerControlled = 0\n"
+        "        handedOver = true\n"
+        "    }\n"
+        "    if (targetSett.changeOwner(fac, false)) {\n"
+        "        if (fac.leader == null) {\n"
+        '            local bodyIdx = ::units.indexOf("NE Bodyguard")\n'
+        '            if (bodyIdx < 0) bodyIdx = ::units.indexOf("Prussian Cuirassiers")\n'
+        "            if (bodyIdx < 0) bodyIdx = 0\n"
+        "            local offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]\n"
+        "            foreach (off in offsets) {\n"
+        '                local spArmy = fac.spawnArmy("Friedrich", "von Hohenzollern", 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], 32, true, -1, bodyIdx, 2, 0, 0, -1)\n'
+        "                if (spArmy != null && spArmy.valid && spArmy.leader != null && spArmy.leader.record != null) {\n"
+        "                    fac.setLeader(spArmy.leader.record, true)\n"
+        "                    break\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        '        if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
+        "            local toMove = []\n"
+        "            for (local k = 0; k < oldFac.settlementCount; k++) {\n"
+        "                local os = oldFac.settlement(k)\n"
+        "                if (os != null && os.valid) toMove.append(os)\n"
+        "            }\n"
+        "            foreach (os in toMove) os.changeOwner(fac, true)\n"
+        "        }\n"
+        "        local army = (targetSett.army != null) ? targetSett.army : targetSett.createGarrisonArmy()\n"
+        '        if (army != null && ("units" in rule)) {\n'
+        "            foreach (uSpec in rule.units) {\n"
+        "                if (army.unitCount >= 20) break\n"
+        '                local exp = ("exp" in uSpec) ? uSpec.exp : 1\n'
+        "                army.createUnit(uSpec.type, exp, 0, 0, -1)\n"
+        "            }\n"
+        "        }\n"
+        "        trig[key] <- true\n"
+        '        println("[M2EX-Rebirth] Activated " + rule.faction + " at " + rule.settlement + (handedOver ? " (player handed over)" : ""))\n'
+        "        return true\n"
+        "    }\n"
+        "    return false\n"
+        "}\n\n"
         '::events.on("FactionTurnStart", function(e) {\n'
         "    local camp = ::game.campaign()\n"
         "    if (camp == null) return\n"
@@ -46,67 +128,41 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "            if (oldFac == null || !oldFac.valid || oldFac.status != 0) continue\n"
         '            if ("trigger_religion_id" in rule && oldFac.religionId != rule.trigger_religion_id) continue\n'
         "        }\n"
-        "        local targetSett = null\n"
-        '        local rName = rule.settlement\n'
-        '        local sNameShort = (rName.len() > 9 && rName.slice(rName.len() - 9) == "_Province") ? rName.slice(0, rName.len() - 9) : rName\n'
-        "        local sCount = camp.settlementCount\n"
-        "        for (local i = 0; i < sCount; i++) {\n"
-        "            local s = camp.settlement(i)\n"
-        "            if (s != null && s.valid && (s.name == rName || s.name == sNameShort)) {\n"
-        "                targetSett = s\n"
-        "                break\n"
-        "            }\n"
-        "        }\n"
+        "        local targetSett = _findTargetSett(camp, rule.settlement)\n"
         "        if (targetSett == null) continue\n"
-        "        fac.status = 0\n"
-        "        fac.isUndiscovered = 0\n"
-        '        if ("new_religion_id" in rule) fac.religionId = rule.new_religion_id\n'
-        '        if ("ai_label" in rule && rule.ai_label != "") fac.aiLabel = rule.ai_label\n'
-        '        local handedOver = false\n'
-        '        if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
-        "            if (oldFac.money > 0) {\n"
-        "                fac.money = fac.money + oldFac.money\n"
-        "                oldFac.money = 0\n"
+        '        local askChoice = !("ask_choice" in rule) || rule.ask_choice\n'
+        '        if (askChoice && oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
+        "            local evId = _rebirthEventId(idx, rule)\n"
+        '            local askedKey = key + "_asked"\n'
+        '            if (camp.getCounter(evId + "_accepted") == 1) {\n'
+        "                _executeRebirth(camp, idx, rule)\n"
+        '            } else if (camp.getCounter(evId + "_declined") == 1) {\n'
+        "                trig[key] <- true\n"
+        "            } else if (!(askedKey in trig)) {\n"
+        "                trig[askedKey] <- true\n"
+        '                local title = ("choice_title" in rule && rule.choice_title != "") ? rule.choice_title : ("Proclaim " + rule.faction)\n'
+        '                local body = ("choice_body" in rule && rule.choice_body != "") ? rule.choice_body : ("Our realm is ready for transformation. Accept to secularize and reform into " + rule.faction + ", or Decline to remain as we are.")\n'
+        "                camp.raiseEvent(evId, title, body, true, targetSett.tileX, targetSett.tileY, [oldFac.index])\n"
         "            }\n"
-        '            if (fac.isPlayerControlled == 0) {\n'
-        '                ::game.runConsoleCommand("control", rule.faction)\n'
-        "            }\n"
-        "            if (fac.isPlayerControlled == 0) fac.isPlayerControlled = 1\n"
-        "            if (oldFac.isPlayerControlled != 0) oldFac.isPlayerControlled = 0\n"
-        "            handedOver = true\n"
+        "            continue\n"
         "        }\n"
-        "        if (targetSett.changeOwner(fac, false)) {\n"
-        "            if (fac.leader == null) {\n"
-        '                local bodyIdx = ::units.indexOf("NE Bodyguard")\n'
-        '                if (bodyIdx < 0) bodyIdx = ::units.indexOf("Prussian Cuirassiers")\n'
-        "                if (bodyIdx < 0) bodyIdx = 0\n"
-        "                local offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]\n"
-        "                foreach (off in offsets) {\n"
-        '                    local spArmy = fac.spawnArmy("Friedrich", "von Hohenzollern", 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], 32, true, -1, bodyIdx, 2, 0, 0, -1)\n'
-        "                    if (spArmy != null && spArmy.valid && spArmy.leader != null && spArmy.leader.record != null) {\n"
-        "                        fac.setLeader(spArmy.leader.record, true)\n"
-        "                        break\n"
-        "                    }\n"
-        "                }\n"
-        "            }\n"
-        '            if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
-        "                local toMove = []\n"
-        "                for (local k = 0; k < oldFac.settlementCount; k++) {\n"
-        "                    local os = oldFac.settlement(k)\n"
-        "                    if (os != null && os.valid) toMove.append(os)\n"
-        "                }\n"
-        "                foreach (os in toMove) os.changeOwner(fac, true)\n"
-        "            }\n"
-        "            local army = (targetSett.army != null) ? targetSett.army : targetSett.createGarrisonArmy()\n"
-        '            if (army != null && ("units" in rule)) {\n'
-        "                foreach (uSpec in rule.units) {\n"
-        "                    if (army.unitCount >= 20) break\n"
-        '                    local exp = ("exp" in uSpec) ? uSpec.exp : 1\n'
-        "                    army.createUnit(uSpec.type, exp, 0, 0, -1)\n"
-        "                }\n"
-        "            }\n"
+        "        _executeRebirth(camp, idx, rule)\n"
+        "    }\n"
+        "})\n\n"
+        '::events.on("EventCounter", function(e) {\n'
+        '    local ec = ("eventCounter" in e) ? e.eventCounter : ""\n'
+        '    if (ec == "") return\n'
+        "    local camp = ::game.campaign()\n"
+        "    if (camp == null) return\n"
+        "    local trig = _triggeredMap()\n"
+        "    foreach (idx, rule in REBIRTH_RULES) {\n"
+        "        local key = idx.tostring()\n"
+        "        if (key in trig) continue\n"
+        "        local evId = _rebirthEventId(idx, rule)\n"
+        '        if (ec == evId + "_accepted") {\n'
+        "            _executeRebirth(camp, idx, rule)\n"
+        '        } else if (ec == evId + "_declined") {\n'
         "            trig[key] <- true\n"
-        '            println("[M2EX-Rebirth] Activated " + rule.faction + " at " + rule.settlement + (handedOver ? " (player handed over)" : ""))\n'
         "        }\n"
         "    }\n"
         "})\n\n"
@@ -282,6 +338,31 @@ def render_hoi_events_module_nut(events: list[dict[str, Any]]) -> str:
         '                local pic = ("picture" in ev && ev.picture != "") ? ev.picture : id\n'
         "                camp.raiseEvent(pic, ev.title, ev.body, false, -1, -1, [fac.index])\n"
         "            }\n"
+        "        }\n"
+        "    }\n"
+        "})\n\n"
+        '::events.on("EventCounter", function(e) {\n'
+        '    local ec = ("eventCounter" in e) ? e.eventCounter : ""\n'
+        '    if (ec == "") return\n'
+        "    local camp = ::game.campaign()\n"
+        "    if (camp == null) return\n"
+        "    local st = _evState()\n"
+        "    foreach (ev in HOI_EVENTS) {\n"
+        "        local id = ev.id\n"
+        "        if (id in st.resolved) continue\n"
+        "        if (!(id in st.fired)) continue\n"
+        '        local pic = ("picture" in ev && ev.picture != "") ? ev.picture : id\n'
+        '        local acceptMatch = (ec == pic + "_accepted" || ec == id + "_accepted")\n'
+        '        local declineMatch = (ec == pic + "_declined" || ec == id + "_declined")\n'
+        "        if (!acceptMatch && !declineMatch) continue\n"
+        '        local fac = ("faction" in ev && ev.faction != "*") ? camp.factionByName(ev.faction) : null\n'
+        "        if (fac == null || !fac.valid || fac.status != 0) continue\n"
+        "        if (acceptMatch) {\n"
+        '            if ("on_accept" in ev) _applyOutcome(fac, ev.on_accept)\n'
+        "            st.resolved[id] <- true\n"
+        "        } else if (declineMatch) {\n"
+        '            if ("on_decline" in ev) _applyOutcome(fac, ev.on_decline)\n'
+        "            st.resolved[id] <- true\n"
         "        }\n"
         "    }\n"
         "})\n\n"

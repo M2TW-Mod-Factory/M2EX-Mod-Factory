@@ -2326,6 +2326,70 @@ def create_app(config_path: str | None = None) -> FastAPI:
             pass
         return art_files
 
+    def _prefer_vanilla_unit_cards(
+        units: list[dict[str, Any]],
+        mod_root: Path,
+        art_files: dict[str, bytes],
+        default_faction: str = "england",
+    ) -> None:
+        """Replace synthetic diamond placeholder cards with matching real vanilla TGAs when available."""
+        for udoc in units:
+            udict = str(udoc.get("dictionary") or "").strip()
+            if not udict:
+                continue
+            owners = [
+                str(f).strip() for f in (udoc.get("ownership") or []) if str(f).strip()
+            ] or [str(udoc.get("faction") or default_faction).strip() or default_faction]
+            soldier = str(udoc.get("soldier_model") or "").strip().lower()
+            uclass = str(udoc.get("class") or "").strip().lower()
+            ucat = str(udoc.get("category") or "").strip().lower()
+            name_l = f"{udict} {udoc.get('type') or ''} {soldier}".lower()
+
+            candidates: list[str] = []
+            if udoc.get("card_source"):
+                candidates.append(str(udoc["card_source"]).strip())
+            if soldier:
+                candidates.append(soldier)
+            if "arquebus" in name_l or "musket" in name_l:
+                candidates.extend(["arquebusiers", "hand_gunners"])
+            if "grenadier" in name_l:
+                candidates.extend(["hand_gunners", "arquebusiers"])
+            if "cuirassier" in name_l or "reiter" in name_l or "pistol" in name_l:
+                candidates.extend(["reiters", "feudal_knights"])
+            if "teutonic" in name_l and "sergeant" in name_l:
+                candidates.extend(["armored_sergeants", "teutonic_knights"])
+            elif "sergeant" in name_l:
+                candidates.extend(["armored_sergeants", "sergeant_spearmen"])
+            if "spear" in name_l or uclass == "spearmen":
+                candidates.extend(["sergeant_spearmen", "spear_militia", "peasant_spearmen"])
+            if ucat == "cavalry" or udoc.get("mount"):
+                candidates.extend(["reiters", "feudal_knights", "mounted_sergeants"])
+            elif uclass == "missile":
+                candidates.extend(["arquebusiers", "crossbow_militia", "peasant_archers"])
+            else:
+                candidates.extend(["armored_sergeants", "sergeant_spearmen", "dismounted_feudal_knights"])
+
+            for fac in owners:
+                units_dir = mod_root / "data" / "ui" / "units" / fac
+                info_dir = mod_root / "data" / "ui" / "unit_info" / fac
+                chosen_base: str | None = None
+                for cand in candidates:
+                    if (units_dir / f"#{cand}.tga").is_file() and (info_dir / f"{cand}_info.tga").is_file():
+                        chosen_base = cand
+                        break
+                if chosen_base is None and units_dir.is_dir():
+                    for cand in candidates:
+                        if (units_dir / f"#{cand}.tga").is_file():
+                            chosen_base = cand
+                            break
+                if chosen_base:
+                    u_src = units_dir / f"#{chosen_base}.tga"
+                    if u_src.is_file():
+                        art_files[f"data/ui/units/{fac}/#{udict}.tga"] = u_src.read_bytes()
+                    i_src = info_dir / f"{chosen_base}_info.tga"
+                    if i_src.is_file():
+                        art_files[f"data/ui/unit_info/{fac}/{udict}_info.tga"] = i_src.read_bytes()
+
     @app.post("/api/mod/seed-features")
     def api_mod_seed_features(payload: dict[str, Any]) -> dict[str, Any]:
         from orchestrator.feature_preset_builder import seed_feature_defaults_from_base
@@ -2404,6 +2468,12 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 compile_mod_from_spec_json(_cfg(), spec, tmp_path, check_lint=True)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+            _prefer_vanilla_unit_cards(
+                card_units,
+                tmp_path,
+                art_files,
+                default_faction=str(spec.get("default_faction") or "england"),
+            )
             export_recipe_bundle(
                 None,
                 spec,

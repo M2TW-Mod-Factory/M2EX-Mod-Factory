@@ -44,6 +44,7 @@ package m2ex
 		descr_character_all_factions:           bool | *true
 		descr_names_all_factions:               bool | *true
 		battle_models_added_factions:           bool | *true
+		win_conditions_added_factions:          bool | *true
 		menu_symbols_all_factions:              bool | *true
 		unit_cards_all_factions:                bool | *true
 		no_stale_garrison_on_moved_settlements: bool | *true
