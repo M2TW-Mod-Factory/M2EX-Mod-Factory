@@ -284,12 +284,11 @@ def serialize_edb_building(b_doc: dict[str, Any]) -> str:
         for pk, pv in props.items():
             if pk not in seen_props:
                 lines.append(f"            {pk} {pv}")
-        if lvl.get("upgrades"):
-            lines.append("            upgrades")
-            lines.append("            {")
-            for u in lvl["upgrades"]:
-                lines.append(f"                {u}")
-            lines.append("            }")
+        lines.append("            upgrades")
+        lines.append("            {")
+        for u in lvl.get("upgrades") or []:
+            lines.append(f"                {u}")
+        lines.append("            }")
         lines.append("        }")
     lines.append("    }")
     if b_doc.get("has_plugins") or b_doc.get("plugins"):
