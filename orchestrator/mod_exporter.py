@@ -1028,10 +1028,17 @@ def compile_mod_from_spec_json(
                     if strat_doc:
                         play = list(strat_doc.get("playable") or [])
                         nonplay = list(strat_doc.get("nonplayable") or [])
+                        unlock = list(strat_doc.get("unlockable") or [])
                         if nf.get("playable", True):
                             if fname not in play:
+                                max_slots = int(spec.get("max_playable_slots", 17))
+                                while len(play) >= max_slots and play:
+                                    demoted = play.pop()
+                                    if demoted not in unlock and demoted not in nonplay:
+                                        unlock.append(demoted)
                                 play.append(fname)
                             strat_doc["playable"] = play
+                            strat_doc["unlockable"] = unlock
                         else:
                             if fname not in nonplay and fname not in play:
                                 nonplay.append(fname)
