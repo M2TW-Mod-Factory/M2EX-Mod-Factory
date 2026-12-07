@@ -979,6 +979,15 @@ def compile_mod_from_spec_json(
         audit_rep = audit_mod_spec(spec, target_runtime=target_runtime, m2ex_version=m2ex_version)
         result["limits_audit"] = audit_rep.to_dict()
     if check_lint:
+        if spec.get("features"):
+            from orchestrator.feature_preset_builder import validate_enabled_features
+
+            feat_errs = validate_enabled_features(spec)
+            result["feature_lint"] = {"ok": len(feat_errs) == 0, "errors": feat_errs}
+            if feat_errs:
+                raise ValueError(
+                    f"Enabled feature validation failed ({len(feat_errs)} error(s)): {'; '.join(feat_errs[:5])}"
+                )
         result["lint"] = _run_generator_lint_gate(out_path, standalone=standalone)
         sq_lint = verify_squirrel_scripts(out_path)
         result["squirrel_lint"] = sq_lint
