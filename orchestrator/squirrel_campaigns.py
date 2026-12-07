@@ -77,9 +77,16 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "        }\n"
         "        if (targetSett.changeOwner(fac, false)) {\n"
         "            if (fac.leader == null) {\n"
-        '                local ch = fac.createCharacter("named character", 32, "Friedrich", "Friedrich von Hohenzollern", -1, "", targetSett.tileX, targetSett.tileY)\n'
-        "                if (ch != null && ch.record != null) {\n"
-        "                    fac.setLeader(ch.record, true)\n"
+        '                local bodyIdx = ::units.indexOf("NE Bodyguard")\n'
+        '                if (bodyIdx < 0) bodyIdx = ::units.indexOf("Prussian Cuirassiers")\n'
+        "                if (bodyIdx < 0) bodyIdx = 0\n"
+        "                local offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]\n"
+        "                foreach (off in offsets) {\n"
+        '                    local spArmy = fac.spawnArmy("Friedrich", "von Hohenzollern", 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], 32, true, -1, bodyIdx, 2, 0, 0, -1)\n'
+        "                    if (spArmy != null && spArmy.valid && spArmy.leader != null && spArmy.leader.record != null) {\n"
+        "                        fac.setLeader(spArmy.leader.record, true)\n"
+        "                        break\n"
+        "                    }\n"
         "                }\n"
         "            }\n"
         '            if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
