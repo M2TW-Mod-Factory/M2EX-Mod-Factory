@@ -3,34 +3,34 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>M2EX 心智圖樹狀藍圖與打磨工坊 — Mind-Map Blueprint Studio</title>
+<title>M2EX 心智圖藍圖與關係整合工坊 — Mind-Map & Swimlane Studio</title>
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --panel-2: #1c222b; --border: #2a323d;
     --text: #e6edf3; --muted: #8b949e; --accent: #d4a44a; --ok: #3fb950;
-    --warn: #d29922; --danger: #f85149; --blue: #58a6ff;
+    --warn: #d29922; --danger: #f85149; --blue: #58a6ff; --purple: #bc8cff;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--border); z-index: 10;
   }
-  .tabs { display: flex; gap: 6px; }
+  .tabs { display: flex; gap: 5px; flex-wrap: wrap; }
   .tab-btn {
-    padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
-    color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600;
+    padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600;
   }
   .tab-btn.active { background: rgba(212,164,74,0.16); border-color: var(--accent); color: var(--accent); }
   .tab-btn.link-tab.active { background: rgba(88,166,255,0.16); border-color: var(--blue); color: #79c0ff; }
   .btn {
-    padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+    padding: 6px 11px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
     color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600;
   }
   .btn:hover { border-color: var(--accent); }
   .btn-primary { background: var(--accent); color: #111; border-color: var(--accent); }
   .btn-ok { background: rgba(63,185,80,0.18); border-color: var(--ok); color: var(--ok); }
-  .workspace { flex: 1; display: grid; grid-template-columns: 1.65fr 1fr; overflow: hidden; }
+  .workspace { flex: 1; display: grid; grid-template-columns: 1.75fr 1fr; overflow: hidden; }
   .canvas-pane {
     position: relative; overflow: hidden; border-right: 1px solid var(--border);
     background-color: #0b0f14;
@@ -39,29 +39,52 @@
     cursor: grab; user-select: none;
   }
   .canvas-pane.grabbing { cursor: grabbing; }
-  .mindmap-stage {
-    position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 4000px; height: 3000px;
+  .mindmap-stage { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 4200px; height: 3200px; }
+  .mindmap-svg { position: absolute; top: 0; left: 0; width: 4200px; height: 3200px; }
+  .edge-hit { cursor: pointer; pointer-events: stroke; }
+  .edge-hit:hover { stroke-width: 6 !important; filter: brightness(1.3); }
+  .swimlane-col {
+    position: absolute; top: 18px; width: 260px; height: 2200px; border-radius: 12px;
+    border: 1px dashed #2a323d; background: rgba(22,27,34,0.35); pointer-events: none;
   }
-  .mindmap-svg {
-    position: absolute; top: 0; left: 0; width: 4000px; height: 3000px; pointer-events: none;
+  .swimlane-title {
+    padding: 8px 12px; font-size: 12px; font-weight: 700; color: var(--muted);
+    border-bottom: 1px solid #222933; background: rgba(22,27,34,0.85); border-radius: 12px 12px 0 0;
   }
   .mm-node {
-    position: absolute; min-width: 190px; max-width: 240px; padding: 10px 12px;
+    position: absolute; width: 220px; padding: 9px 11px;
     border-radius: 10px; border: 1px solid var(--border); background: rgba(22,27,34,0.96);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.45); cursor: pointer; transition: border-color 0.15s;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45); cursor: pointer; transition: opacity 0.15s, border-color 0.15s;
   }
-  .mm-node.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(212,164,74,0.4), 0 8px 22px rgba(0,0,0,0.55); }
+  .mm-node.dimmed { opacity: 0.2; }
+  .mm-node.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(212,164,74,0.45), 0 8px 22px rgba(0,0,0,0.55); }
+  .mm-node.link-src { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(88,166,255,0.5); }
   .mm-node.stub { border-left: 5px solid var(--warn); }
   .mm-node.done { border-left: 5px solid var(--ok); }
-  .mm-node-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; word-break: break-word; }
-  .mm-node-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; gap: 6px; }
+  .mm-node-title { font-size: 13px; font-weight: 700; margin-bottom: 3px; word-break: break-word; }
+  .mm-node-meta { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .mm-node-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .canvas-toolbar {
-    position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between;
-    align-items: center; pointer-events: none; z-index: 5;
+    position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between;
+    align-items: center; pointer-events: none; z-index: 6; gap: 8px; flex-wrap: wrap;
   }
-  .canvas-toolbar > div { pointer-events: auto; display: flex; gap: 6px; align-items: center; background: rgba(22,27,34,0.9); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); }
+  .toolbar-pill {
+    pointer-events: auto; display: flex; gap: 6px; align-items: center;
+    background: rgba(22,27,34,0.92); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+  }
+  .search-input {
+    background: #0d1117; border: 1px solid var(--border); color: var(--text); border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; width: 155px;
+  }
+  .minimap {
+    position: absolute; right: 12px; bottom: 12px; width: 170px; height: 115px;
+    background: rgba(13,17,23,0.9); border: 1px solid var(--border); border-radius: 8px;
+    z-index: 6; overflow: hidden; pointer-events: none;
+  }
+  .minimap-dot { position: absolute; width: 6px; height: 4px; border-radius: 2px; background: var(--accent); }
+  .minimap-view { position: absolute; border: 1px solid var(--blue); background: rgba(88,166,255,0.12); }
   .right-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--panel); }
-  .checklist-box { padding: 12px 14px; border-bottom: 1px solid var(--border); max-height: 42%; overflow-y: auto; }
+  .checklist-box { padding: 12px 14px; border-bottom: 1px solid var(--border); max-height: 40%; overflow-y: auto; }
   .editor-box { flex: 1; padding: 14px; overflow-y: auto; }
   .progress-bar { height: 8px; background: #090c10; border-radius: 6px; overflow: hidden; margin: 6px 0 10px; border: 1px solid var(--border); }
   .progress-fill { height: 100%; background: var(--ok); transition: width 0.2s; }
@@ -75,13 +98,10 @@
   .check-item:hover { border-color: var(--accent); }
   .field { margin-bottom: 10px; }
   .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-  .field input, .field select, .field textarea {
+  .field input, .field select {
     width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border);
     background: #0d1117; color: var(--text); font-size: 13px;
   }
-  .link-wrap { padding: 60px 18px 18px; overflow-y: auto; height: 100%; cursor: default; }
-  .link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .link-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
   .toast {
     position: fixed; bottom: 16px; right: 16px; background: var(--panel-2); border: 1px solid var(--accent);
     padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 99;
@@ -90,14 +110,15 @@
 </head>
 <body>
 <header>
-  <div style="display:flex;align-items:center;gap:12px;">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
     <a href="/" class="btn" style="text-decoration:none;">← 回主控台</a>
-    <strong>🌳 心智圖藍圖與打磨工坊</strong>
+    <strong>🌳 心智圖與關係整合工坊</strong>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種樹</button>
+      <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種 / Refit 換裝樹</button>
       <button class="tab-btn" onclick="switchTreeMode('buildings', this)">🏛️ 建築樹</button>
+      <button class="tab-btn" onclick="switchTreeMode('culture_religion', this)">⛪ 文化 / 宗教樹</button>
       <button class="tab-btn" onclick="switchTreeMode('events', this)">📜 事件 / 轉國樹</button>
-      <button class="tab-btn link-tab" onclick="switchTreeMode('link', this)">🔗 混合連線模式</button>
+      <button class="tab-btn link-tab" onclick="switchTreeMode('swimlane', this)">🔗 泳道混合整合</button>
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:8px;">
@@ -119,7 +140,7 @@
       <div id="checklistItems"></div>
     </div>
     <div class="editor-box" id="nodeEditor">
-      <div style="color:var(--muted);text-align:center;margin-top:40px;">點選心智圖節點或打磨清單項目，即可填入數值。</div>
+      <div style="color:var(--muted);text-align:center;margin-top:40px;">點選心智圖節點、連線或打磨清單項目，即可編輯細節。</div>
     </div>
   </div>
 </div>
@@ -127,11 +148,12 @@
 
 <script>
 const STATE = {
-  mode: "units",
+  mode: "units", // units | buildings | culture_religion | events | swimlane
   selectedId: null,
-  linkUnitId: null,
-  linkBuildingId: null,
-  view: { panX: 40, panY: 70, zoom: 1.0 },
+  selectedEdgeIdx: null,
+  focusMode: true,
+  linkSourceId: null,
+  view: { panX: 30, panY: 64, zoom: 0.95 },
   trees: {
     units: [
       {
@@ -139,18 +161,18 @@ const STATE = {
         data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia" },
         children: [
           {
-            id: "u_2", label: "Prussian Line Musketeers", status: "stub", x: 340, y: 60,
+            id: "u_2", label: "Prussian Line Musketeers", status: "stub", x: 340, y: 50,
             data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia" },
             children: [
               {
-                id: "u_3", label: "Prussian Grenadiers", status: "stub", x: 640, y: 60,
+                id: "u_3", label: "Prussian Grenadiers", status: "stub", x: 640, y: 50,
                 data: { type: "Prussian Grenadiers", dictionary: "Prussian_Grenadiers", template_unit: "Hand Gunners", category: "infantry", class: "missile", attack: 16, defence: 9, ownership: "prussia" },
                 children: []
               }
             ]
           },
           {
-            id: "u_4", label: "Teutonic Order Sergeants", status: "done", x: 340, y: 210,
+            id: "u_4", label: "Teutonic Order Sergeants", status: "done", x: 340, y: 200,
             data: { type: "Teutonic Order Sergeants", dictionary: "Teutonic_Order_Sergeants", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order, prussia" },
             children: []
           }
@@ -170,6 +192,19 @@ const STATE = {
         ]
       }
     ],
+    culture_religion: [
+      {
+        id: "cr_1", label: "northern_european (北歐文化)", status: "done", x: 40, y: 70,
+        data: { kind: "culture", key: "northern_european" },
+        children: [
+          {
+            id: "cr_2", label: "catholic (天主教)", status: "done", x: 340, y: 70,
+            data: { kind: "religion", key: "catholic" },
+            children: []
+          }
+        ]
+      }
+    ],
     events: [
       {
         id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub", x: 40, y: 120,
@@ -178,8 +213,11 @@ const STATE = {
       }
     ]
   },
+  // Cross-tree edges (泳道關係連線)
   links: [
-    { unit_id: "u_1", building_id: "b_1", initial: 2, max: 3, replenish: 0.5, factions: "teutonic_order, prussia" }
+    { kind: "condition", from_id: "cr_2", to_id: "b_1", requires_religion: "catholic", requires_culture: "northern_european", factions: "teutonic_order, prussia" },
+    { kind: "recruit", from_id: "b_1", to_id: "u_1", initial: 2, max: 3, replenish: 0.5, factions: "teutonic_order, prussia", requires_religion: "" },
+    { kind: "recruit", from_id: "b_2", to_id: "u_2", initial: 1, max: 3, replenish: 0.4, factions: "prussia", requires_religion: "" }
   ]
 };
 
@@ -200,6 +238,14 @@ function flatten(nodes, out = []) {
   return out;
 }
 
+function allTreeNodesWithDomain() {
+  const out = [];
+  for (const dom of ["culture_religion", "buildings", "units", "events"]) {
+    for (const n of flatten(STATE.trees[dom])) out.push({ ...n, _domain: dom });
+  }
+  return out;
+}
+
 function findNode(nodes, id) {
   for (const n of nodes) {
     if (n.id === id) return n;
@@ -207,6 +253,14 @@ function findNode(nodes, id) {
       const f = findNode(n.children, id);
       if (f) return f;
     }
+  }
+  return null;
+}
+
+function findAnyNode(id) {
+  for (const dom of Object.keys(STATE.trees)) {
+    const f = findNode(STATE.trees[dom], id);
+    if (f) return { node: f, domain: dom };
   }
   return null;
 }
@@ -227,7 +281,7 @@ function autoLayoutTree(nodes) {
     node.x = 40 + depth * 290;
     if (kids.length === 0) {
       node.y = cursorY;
-      cursorY += 130;
+      cursorY += 128;
     } else {
       const firstY = cursorY;
       kids.forEach(k => layout(k, depth + 1));
@@ -241,7 +295,7 @@ function autoLayoutTree(nodes) {
 }
 
 function resetView() {
-  STATE.view = { panX: 40, panY: 70, zoom: 1.0 };
+  STATE.view = { panX: 30, panY: 64, zoom: 0.95 };
   applyTransform();
 }
 
@@ -264,11 +318,29 @@ function applyTransform() {
   }
   const zl = document.getElementById("zoomLabel");
   if (zl) zl.textContent = Math.round(STATE.view.zoom * 100) + "%";
+  updateMinimapViewport();
+}
+
+function updateMinimapViewport() {
+  const vp = document.getElementById("minimapView");
+  const pane = document.getElementById("canvasPane");
+  if (!vp || !pane) return;
+  const scale = 170 / 1400;
+  const vx = Math.max(0, (-STATE.view.panX / STATE.view.zoom) * scale);
+  const vy = Math.max(0, (-STATE.view.panY / STATE.view.zoom) * scale);
+  const vw = Math.min(170, (pane.clientWidth / STATE.view.zoom) * scale);
+  const vh = Math.min(115, (pane.clientHeight / STATE.view.zoom) * scale);
+  vp.style.left = vx + "px";
+  vp.style.top = vy + "px";
+  vp.style.width = vw + "px";
+  vp.style.height = vh + "px";
 }
 
 function switchTreeMode(mode, btn) {
   STATE.mode = mode;
   STATE.selectedId = null;
+  STATE.selectedEdgeIdx = null;
+  STATE.linkSourceId = null;
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   render();
@@ -285,6 +357,11 @@ function defaultNodeFor(mode, x, y) {
     if (!label) return null;
     return { id: uid("b"), label, status: "stub", x, y, data: { building: "barracks", level: label.replace(/\s+/g, "_"), cost: 800, turns: 2 }, children: [] };
   }
+  if (mode === "culture_religion") {
+    const label = prompt("輸入文化或宗教名稱（例：protestant / northern_european）：", "protestant");
+    if (!label) return null;
+    return { id: uid("cr"), label, status: "stub", x, y, data: { kind: "religion", key: label.replace(/\s+/g, "_") }, children: [] };
+  }
   const label = prompt("輸入事件或轉國節點名稱：", "New Campaign Event");
   if (!label) return null;
   return { id: uid("e"), label, status: "stub", x, y, data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
@@ -292,8 +369,7 @@ function defaultNodeFor(mode, x, y) {
 
 function addRootNode() {
   const roots = STATE.trees[STATE.mode];
-  const y = 60 + roots.length * 150;
-  const node = defaultNodeFor(STATE.mode, 40, y);
+  const node = defaultNodeFor(STATE.mode, 40, 60 + roots.length * 145);
   if (!node) return;
   roots.push(node);
   STATE.selectedId = node.id;
@@ -305,7 +381,7 @@ function addChildNode(parentId, ev) {
   const parent = findNode(STATE.trees[STATE.mode], parentId);
   if (!parent) return;
   const idx = (parent.children || []).length;
-  const node = defaultNodeFor(STATE.mode, (parent.x || 40) + 290, (parent.y || 80) + idx * 130);
+  const node = defaultNodeFor(STATE.mode, (parent.x || 40) + 290, (parent.y || 80) + idx * 125);
   if (!node) return;
   parent.children = parent.children || [];
   parent.children.push(node);
@@ -315,78 +391,232 @@ function addChildNode(parentId, ev) {
 
 function collectEdges(nodes, out = []) {
   for (const n of nodes) {
-    for (const c of (n.children || [])) {
-      out.push([n, c]);
-    }
+    for (const c of (n.children || [])) out.push([n, c]);
     if (n.children && n.children.length) collectEdges(n.children, out);
   }
   return out;
 }
 
-function renderMindMap() {
+function jumpToSearch(q) {
+  const term = String(q || "").trim().toLowerCase();
+  if (!term) return;
+  const pool = STATE.mode === "swimlane" ? allTreeNodesWithDomain() : flatten(STATE.trees[STATE.mode]);
+  const hit = pool.find(n => n.label.toLowerCase().includes(term));
+  if (!hit) { toast("找不到符合的節點"); return; }
+  STATE.selectedId = hit.id;
   const pane = document.getElementById("canvasPane");
-  const roots = STATE.trees[STATE.mode] || [];
-  const allNodes = flatten(roots);
-  const edges = collectEdges(roots);
+  const pos = nodePosInCurrentView(hit);
+  STATE.view.panX = Math.round(pane.clientWidth / 2 - pos.x * STATE.view.zoom - 100);
+  STATE.view.panY = Math.round(pane.clientHeight / 2 - pos.y * STATE.view.zoom - 40);
+  render();
+  toast("已跳轉至：" + hit.label);
+}
 
-  const svgPaths = edges.map(([p, c]) => {
-    const x1 = (p.x || 0) + 210, y1 = (p.y || 0) + 42;
-    const x2 = (c.x || 0), y2 = (c.y || 0) + 42;
-    const cx = Math.round((x1 + x2) / 2);
-    return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#485668" stroke-width="2.5" />`;
-  }).join("");
+function swimlanePositions() {
+  const posMap = {};
+  const cols = [
+    { dom: "culture_religion", x: 50 },
+    { dom: "buildings", x: 380 },
+    { dom: "units", x: 710 },
+  ];
+  for (const col of cols) {
+    const list = flatten(STATE.trees[col.dom]);
+    list.forEach((n, i) => {
+      posMap[n.id] = { x: col.x, y: 74 + i * 112, domain: col.dom, node: n };
+    });
+  }
+  return posMap;
+}
 
-  const nodesHtml = allNodes.map(n => {
+function nodePosInCurrentView(n) {
+  if (STATE.mode === "swimlane") {
+    const m = swimlanePositions()[n.id];
+    return m ? { x: m.x, y: m.y } : { x: 40, y: 60 };
+  }
+  return { x: n.x || 40, y: n.y || 60 };
+}
+
+function relatedIdsForFocus(nodeId) {
+  const rel = new Set([nodeId]);
+  if (STATE.mode === "swimlane") {
+    for (const lk of STATE.links) {
+      if (lk.from_id === nodeId) rel.add(lk.to_id);
+      if (lk.to_id === nodeId) rel.add(lk.from_id);
+    }
+  } else {
+    for (const [p, c] of collectEdges(STATE.trees[STATE.mode])) {
+      if (p.id === nodeId) rel.add(c.id);
+      if (c.id === nodeId) rel.add(p.id);
+    }
+  }
+  return rel;
+}
+
+function nodeMetaSummary(n, domain) {
+  if (domain === "units" || STATE.mode === "units") {
+    const cnt = STATE.links.filter(l => l.to_id === n.id || l.from_id === n.id).length;
+    return `⚔️ ${n.data.class || "unit"} · 已掛 ${cnt} 關聯`;
+  }
+  if (domain === "buildings" || STATE.mode === "buildings") {
+    const cnt = STATE.links.filter(l => l.from_id === n.id || l.to_id === n.id).length;
+    return `🏛️ ${n.data.building || "building"} · 已掛 ${cnt} 關聯`;
+  }
+  if (domain === "culture_religion" || STATE.mode === "culture_religion") {
+    return `⛪ ${n.data.kind || "condition"}: ${n.data.key || ""}`;
+  }
+  return `📜 Turn ${n.data.min_turn || 1} → ${n.data.faction || ""}`;
+}
+
+function renderCanvas() {
+  const pane = document.getElementById("canvasPane");
+  const isSwim = STATE.mode === "swimlane";
+  const focusSet = (STATE.focusMode && STATE.selectedId) ? relatedIdsForFocus(STATE.selectedId) : null;
+
+  let nodesList = [];
+  let svgPaths = "";
+  let swimColsHtml = "";
+
+  if (isSwim) {
+    swimColsHtml = `
+      <div class="swimlane-col" style="left:30px;"><div class="swimlane-title">⛪ 1. 文化 / 宗教條件</div></div>
+      <div class="swimlane-col" style="left:360px;"><div class="swimlane-title">🏛️ 2. 建築升級樹</div></div>
+      <div class="swimlane-col" style="left:690px;"><div class="swimlane-title">⚔️ 3. 兵種與換裝樹</div></div>
+    `;
+    const posMap = swimlanePositions();
+    nodesList = Object.values(posMap).map(item => ({ ...item.node, _x: item.x, _y: item.y, _domain: item.domain }));
+
+    svgPaths = STATE.links.map((lk, idx) => {
+      const p1 = posMap[lk.from_id];
+      const p2 = posMap[lk.to_id];
+      if (!p1 || !p2) return "";
+      const x1 = p1.x + 220, y1 = p1.y + 38;
+      const x2 = p2.x, y2 = p2.y + 38;
+      const cx = Math.round((x1 + x2) / 2);
+      const isCond = lk.kind === "condition";
+      const color = idx === STATE.selectedEdgeIdx ? "#d4a44a" : (isCond ? "#bc8cff" : "#3fb950");
+      const dash = isCond ? 'stroke-dasharray="6 4"' : "";
+      const dim = focusSet && !(focusSet.has(lk.from_id) && focusSet.has(lk.to_id)) ? "opacity:0.15;" : "";
+      return `<path class="edge-hit" style="${dim}" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${idx === STATE.selectedEdgeIdx ? 4.5 : 3}" ${dash} onclick="selectEdge(${idx}, event)" />`;
+    }).join("");
+  } else {
+    const roots = STATE.trees[STATE.mode] || [];
+    nodesList = flatten(roots).map(n => ({ ...n, _x: n.x || 40, _y: n.y || 60, _domain: STATE.mode }));
+    svgPaths = collectEdges(roots).map(([p, c]) => {
+      const x1 = (p.x || 0) + 220, y1 = (p.y || 0) + 38;
+      const x2 = (c.x || 0), y2 = (c.y || 0) + 38;
+      const cx = Math.round((x1 + x2) / 2);
+      const dim = focusSet && !(focusSet.has(p.id) && focusSet.has(c.id)) ? "opacity:0.18;" : "";
+      return `<path style="${dim}pointer-events:none;" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#d4a44a" stroke-opacity="0.65" stroke-width="2.5" />`;
+    }).join("");
+  }
+
+  const nodesHtml = nodesList.map(n => {
     const sel = n.id === STATE.selectedId ? "selected" : "";
+    const lsrc = n.id === STATE.linkSourceId ? "link-src" : "";
+    const dim = focusSet && !focusSet.has(n.id) ? "dimmed" : "";
     const stCls = n.status === "done" ? "done" : "stub";
-    const stTxt = n.status === "done" ? "🟢 已打磨" : "🟡 草稿";
+    const stTxt = n.status === "done" ? "🟢" : "🟡";
+    const actionBtn = isSwim
+      ? `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="toggleSwimLink('${n.id}', event)">${STATE.linkSourceId === n.id ? "取消起點" : (STATE.linkSourceId ? "連到這裡" : "🔗 連線")}</button>`
+      : `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addChildNode('${n.id}', event)">＋ 子節點</button>`;
     return `
-      <div class="mm-node ${sel} ${stCls}" data-nid="${n.id}" style="left:${n.x || 40}px;top:${n.y || 60}px;" onmousedown="startNodeDrag(event, '${n.id}')">
-        <div class="mm-node-title">${n.label}</div>
+      <div class="mm-node ${sel} ${lsrc} ${dim} ${stCls}" data-nid="${n.id}" style="left:${n._x}px;top:${n._y}px;" onmousedown="startNodeDrag(event, '${n.id}')">
+        <div class="mm-node-title">${stTxt} ${n.label}</div>
+        <div class="mm-node-meta">${nodeMetaSummary(n, n._domain)}</div>
         <div class="mm-node-actions">
-          <span class="badge ${stCls}">${stTxt}</span>
-          <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addChildNode('${n.id}', event)">＋ 子節點</button>
+          <span class="badge ${stCls}">${n.status === "done" ? "已打磨" : "草稿"}</span>
+          ${actionBtn}
         </div>
       </div>
     `;
   }).join("");
 
+  const miniDots = nodesList.map(n => {
+    const mx = Math.max(0, Math.min(162, Math.round((n._x / 1400) * 170)));
+    const my = Math.max(0, Math.min(108, Math.round((n._y / 950) * 115)));
+    return `<div class="minimap-dot" style="left:${mx}px;top:${my}px;background:${n.status==='done'?'#3fb950':'#d29922'};"></div>`;
+  }).join("");
+
   pane.innerHTML = `
     <div class="canvas-toolbar">
-      <div>
-        <button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>
-        <button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>
-        <span style="font-size:11px;color:var(--muted);">拖曳空白處移動圖面・滾輪縮放・拖曳節點調整位置</span>
+      <div class="toolbar-pill">
+        ${isSwim ? `<span style="font-size:12px;color:#79c0ff;font-weight:700;">🔗 泳道整合：點兩節點連線・點線上改條件</span>` : `<button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button><button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>`}
+        <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);">
+          <input type="checkbox" ${STATE.focusMode ? "checked" : ""} onchange="STATE.focusMode=this.checked;render();" /> 🎯 焦點高亮
+        </label>
+        <input id="mmSearchBox" class="search-input" placeholder="搜尋跳轉 (Ctrl+K)..." onkeydown="if(event.key==='Enter') jumpToSearch(this.value);" />
       </div>
-      <div>
+      <div class="toolbar-pill">
         <button class="btn" onclick="zoomBy(-0.15)">－</button>
-        <span id="zoomLabel" style="font-size:12px;min-width:44px;text-align:center;">${Math.round(STATE.view.zoom * 100)}%</span>
+        <span id="zoomLabel" style="font-size:12px;min-width:42px;text-align:center;">${Math.round(STATE.view.zoom * 100)}%</span>
         <button class="btn" onclick="zoomBy(0.15)">＋</button>
         <button class="btn" onclick="resetView()">⌖ 復位</button>
       </div>
     </div>
     <div class="mindmap-stage" id="mmStage">
+      ${swimColsHtml}
       <svg class="mindmap-svg">${svgPaths}</svg>
       ${nodesHtml}
     </div>
+    <div class="minimap">${miniDots}<div class="minimap-view" id="minimapView"></div></div>
   `;
   applyTransform();
+}
+
+function selectEdge(idx, ev) {
+  ev.stopPropagation();
+  STATE.selectedEdgeIdx = idx;
+  STATE.selectedId = null;
+  render();
+}
+
+function toggleSwimLink(nodeId, ev) {
+  ev.stopPropagation();
+  if (!STATE.linkSourceId) {
+    STATE.linkSourceId = nodeId;
+    render();
+    toast("已選起點，請再點選目標節點");
+    return;
+  }
+  if (STATE.linkSourceId === nodeId) {
+    STATE.linkSourceId = null;
+    render();
+    return;
+  }
+  const srcInfo = findAnyNode(STATE.linkSourceId);
+  const dstInfo = findAnyNode(nodeId);
+  const isCond = srcInfo && srcInfo.domain === "culture_religion";
+  STATE.links.push({
+    kind: isCond ? "condition" : "recruit",
+    from_id: STATE.linkSourceId,
+    to_id: nodeId,
+    initial: 1, max: 3, replenish: 0.4,
+    factions: "teutonic_order, prussia",
+    requires_religion: isCond && srcInfo.node.data.kind === "religion" ? srcInfo.node.data.key : "",
+    requires_culture: isCond && srcInfo.node.data.kind === "culture" ? srcInfo.node.data.key : "",
+  });
+  STATE.selectedEdgeIdx = STATE.links.length - 1;
+  STATE.linkSourceId = null;
+  render();
+  toast("已建立跨樹關係連線 🔗");
 }
 
 let dragInfo = null;
 function startNodeDrag(ev, id) {
   if (ev.target.tagName === "BUTTON") return;
   ev.stopPropagation();
+  STATE.selectedEdgeIdx = null;
+  STATE.selectedId = id;
+  if (STATE.mode === "swimlane") { render(); return; }
   const n = findNode(STATE.trees[STATE.mode], id);
   if (!n) return;
-  STATE.selectedId = id;
   dragInfo = { type: "node", node: n, startX: ev.clientX, startY: ev.clientY, origX: n.x || 0, origY: n.y || 0, moved: false };
 }
 
 (function bindCanvasPanZoom() {
   const pane = document.getElementById("canvasPane");
   pane.addEventListener("mousedown", (ev) => {
-    if (STATE.mode === "link" || ev.target.closest(".canvas-toolbar") || ev.target.closest(".mm-node")) return;
+    if (ev.target.closest(".canvas-toolbar") || ev.target.closest(".mm-node") || ev.target.closest(".edge-hit")) return;
     pane.classList.add("grabbing");
     dragInfo = { type: "pan", startX: ev.clientX, startY: ev.clientY, origPanX: STATE.view.panX, origPanY: STATE.view.panY };
   });
@@ -402,67 +632,26 @@ function startNodeDrag(ev, id) {
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragInfo.moved = true;
       dragInfo.node.x = Math.round(dragInfo.origX + dx / STATE.view.zoom);
       dragInfo.node.y = Math.round(dragInfo.origY + dy / STATE.view.zoom);
-      renderMindMap();
+      renderCanvas();
     }
   });
   window.addEventListener("mouseup", () => {
-    if (dragInfo && dragInfo.type === "node" && !dragInfo.moved) {
-      render();
-    }
+    if (dragInfo && dragInfo.type === "node" && !dragInfo.moved) render();
     dragInfo = null;
     pane.classList.remove("grabbing");
   });
   pane.addEventListener("wheel", (ev) => {
-    if (STATE.mode === "link") return;
     ev.preventDefault();
     const rect = pane.getBoundingClientRect();
     zoomBy(ev.deltaY < 0 ? 0.1 : -0.1, ev.clientX - rect.left, ev.clientY - rect.top);
   }, { passive: false });
+  window.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      document.getElementById("mmSearchBox")?.focus();
+    }
+  });
 })();
-
-function renderLinkMode() {
-  const units = flatten(STATE.trees.units);
-  const blds = flatten(STATE.trees.buildings);
-  const pane = document.getElementById("canvasPane");
-  pane.innerHTML = `
-    <div class="link-wrap">
-      <h3 style="margin:0 0 6px;">🔗 混合連線模式（將兵種樹節點掛載到建築樹節點）</h3>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">左側點選兵種、右側點選建築等級，按下「建立招募連線」即可自動產生 <code>recruitment_links</code>。</div>
-      <div class="link-grid">
-        <div class="link-card">
-          <strong>⚔️ 兵種樹節點</strong>
-          <div style="margin-top:8px;">
-            ${units.map(u => `<div class="check-item" style="${STATE.linkUnitId===u.id?'border-color:var(--accent);':''}" onclick="STATE.linkUnitId='${u.id}';render();"><span>${u.status==='done'?'🟢':'🟡'} ${u.label}</span></div>`).join("")}
-          </div>
-        </div>
-        <div class="link-card">
-          <strong>🏛️ 建築樹節點</strong>
-          <div style="margin-top:8px;">
-            ${blds.map(b => `<div class="check-item" style="${STATE.linkBuildingId===b.id?'border-color:var(--accent);':''}" onclick="STATE.linkBuildingId='${b.id}';render();"><span>${b.status==='done'?'🟢':'🟡'} ${b.label}</span></div>`).join("")}
-          </div>
-        </div>
-      </div>
-      <div style="margin-top:12px;"><button class="btn btn-primary" onclick="createRecruitmentLink()">🔗 建立招募連線</button></div>
-      <div class="link-card" style="margin-top:14px;">
-        <strong>已建立的招募連線 (${STATE.links.length})</strong>
-        <div style="margin-top:8px;">
-          ${STATE.links.map((lk, idx) => {
-            const u = findNode(STATE.trees.units, lk.unit_id);
-            const b = findNode(STATE.trees.buildings, lk.building_id);
-            return `<div class="check-item"><span>⚔️ ${u ? u.label : lk.unit_id}  ➔  🏛️ ${b ? b.data.building + ' / ' + b.data.level : lk.building_id} (初始:${lk.initial}, 上限:${lk.max})</span><button class="btn" onclick="STATE.links.splice(${idx},1);render();">移除</button></div>`;
-          }).join("") || '<div style="color:var(--muted);font-size:12px;">尚無連線</div>'}
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function createRecruitmentLink() {
-  if (!STATE.linkUnitId || !STATE.linkBuildingId) { alert("請先在左邊選兵種、右邊選建築"); return; }
-  STATE.links.push({ unit_id: STATE.linkUnitId, building_id: STATE.linkBuildingId, initial: 1, max: 3, replenish: 0.4, factions: "teutonic_order, prussia" });
-  toast("已建立兵種 ➔ 建築招募連線");
-  render();
-}
 
 function renderChecklistAndEditor() {
   const ckBox = document.getElementById("checklistItems");
@@ -470,11 +659,32 @@ function renderChecklistAndEditor() {
   const lbl = document.getElementById("progressLabel");
   const fill = document.getElementById("progressFill");
 
-  if (STATE.mode === "link") {
-    lbl.textContent = `${STATE.links.length} 條連線`;
-    fill.style.width = STATE.links.length > 0 ? "100%" : "0%";
-    ckBox.innerHTML = `<div style="font-size:12px;color:var(--muted);">切換至個別分樹可逐項打磨節點細節；混合模式負責將兵種掛載至建築。</div>`;
-    edBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">混合模式可直接使用右上角「匯出本分樹局部 JSON」取得 <code>recruitment_links</code>，或點「寫入專案 DB」。</div>`;
+  if (STATE.mode === "swimlane") {
+    lbl.textContent = `${STATE.links.length} 條跨樹關係`;
+    fill.style.width = STATE.links.length ? "100%" : "0%";
+    ckBox.innerHTML = STATE.links.map((lk, idx) => {
+      const a = findAnyNode(lk.from_id)?.node.label || lk.from_id;
+      const b = findAnyNode(lk.to_id)?.node.label || lk.to_id;
+      return `<div class="check-item" style="${idx===STATE.selectedEdgeIdx?'border-color:var(--accent);':''}" onclick="STATE.selectedEdgeIdx=${idx};STATE.selectedId=null;render();"><span>${lk.kind==='condition'?'🟣':'🟢'} ${a} → ${b}</span><span style="color:var(--muted);">編輯</span></div>`;
+    }).join("") || `<div style="font-size:12px;color:var(--muted);">尚未建立連線。</div>`;
+
+    if (STATE.selectedEdgeIdx !== null && STATE.links[STATE.selectedEdgeIdx]) {
+      const lk = STATE.links[STATE.selectedEdgeIdx];
+      const a = findAnyNode(lk.from_id)?.node.label || lk.from_id;
+      const b = findAnyNode(lk.to_id)?.node.label || lk.to_id;
+      edBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>🔗 連線條件編輯</strong>
+          <button class="btn" style="color:var(--danger);" onclick="STATE.links.splice(${STATE.selectedEdgeIdx},1);STATE.selectedEdgeIdx=null;render();">刪除連線</button>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${a} ➔ ${b}</div>
+        ${Object.entries(lk).filter(([k]) => !["from_id","to_id"].includes(k)).map(([k, v]) => `
+          <div class="field"><label>${k}</label><input value="${String(v)}" onchange="STATE.links[${STATE.selectedEdgeIdx}]['${k}']=this.value;" /></div>
+        `).join("")}
+      `;
+    } else {
+      edBox.innerHTML = `<div style="color:var(--muted);font-size:13px;">點擊畫布上的任一條彩色連線（Edge），即可直接編輯招募數量與宗教/文化條件。</div>`;
+    }
     return;
   }
 
@@ -497,10 +707,7 @@ function renderChecklistAndEditor() {
     return;
   }
   const fields = Object.entries(cur.data || {}).map(([k, v]) => `
-    <div class="field">
-      <label>${k}</label>
-      <input value="${String(v).replace(/"/g, '&quot;')}" onchange="updateNodeField('${cur.id}','${k}',this.value)" />
-    </div>
+    <div class="field"><label>${k}</label><input value="${String(v).replace(/"/g, '&quot;')}" onchange="updateNodeField('${cur.id}','${k}',this.value)" /></div>
   `).join("");
 
   edBox.innerHTML = `
@@ -529,7 +736,19 @@ function deleteCurrentNode(id) { removeNode(STATE.trees[STATE.mode], id); STATE.
 
 function buildFragmentPayload() {
   if (STATE.mode === "units") {
-    return { custom_units: flatten(STATE.trees.units).map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })) };
+    const refit_chains = {};
+    for (const [p, c] of collectEdges(STATE.trees.units)) {
+      const src = p.data.type || p.label;
+      const dst = c.data.type || c.label;
+      if (src && dst) {
+        refit_chains[src] = refit_chains[src] || [];
+        if (!refit_chains[src].includes(dst)) refit_chains[src].push(dst);
+      }
+    }
+    return {
+      custom_units: flatten(STATE.trees.units).map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })),
+      refit_chains,
+    };
   }
   if (STATE.mode === "buildings") {
     const bmap = {};
@@ -540,19 +759,23 @@ function buildFragmentPayload() {
     }
     return { edb: { buildings: bmap } };
   }
+  if (STATE.mode === "culture_religion") {
+    return { culture_religion_rules: flatten(STATE.trees.culture_religion).map(n => n.data) };
+  }
   if (STATE.mode === "events") {
     return { reincarnation_rules: flatten(STATE.trees.events).map(n => ({ ...n.data, handover_player: true, transfer_all_settlements: true })) };
   }
   return {
-    recruitment_links: STATE.links.map(lk => {
-      const u = findNode(STATE.trees.units, lk.unit_id);
-      const b = findNode(STATE.trees.buildings, lk.building_id);
+    recruitment_links: STATE.links.filter(l => l.kind === "recruit").map(lk => {
+      const b = findAnyNode(lk.from_id)?.node;
+      const u = findAnyNode(lk.to_id)?.node;
       return {
         building: b ? b.data.building : "barracks",
         level: b ? b.data.level : "town_watch",
         unit: u ? u.data.type : "Spear Militia",
         factions: String(lk.factions || "").split(",").map(s => s.trim()).filter(Boolean),
-        initial: lk.initial, max: lk.max, replenish: lk.replenish,
+        requires_religion: lk.requires_religion || "",
+        initial: Number(lk.initial || 1), max: Number(lk.max || 3), replenish: Number(lk.replenish || 0.4),
       };
     })
   };
@@ -592,8 +815,7 @@ async function loadProjects() {
 }
 
 function render() {
-  if (STATE.mode === "link") renderLinkMode();
-  else renderMindMap();
+  renderCanvas();
   renderChecklistAndEditor();
 }
 
