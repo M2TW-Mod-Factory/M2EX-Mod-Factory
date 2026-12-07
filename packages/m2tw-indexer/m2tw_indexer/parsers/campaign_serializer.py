@@ -463,11 +463,11 @@ def serialize_descr_strat_text(doc: dict[str, Any]) -> str:
     if any(diplo.get(k) for k in ("core_attitudes", "faction_relationships", "faction_standings")):
         lines.append("")
     for d in diplo.get("core_attitudes") or []:
-        lines.append(f"core_attitudes\t{d['faction']}, {d['attitude']} {', '.join(d.get('targets') or [])}")
+        lines.append(f"core_attitudes\t{d['faction']}, {d['attitude']}\t\t{', '.join(d.get('targets') or [])}")
     for d in diplo.get("faction_relationships") or []:
-        lines.append(f"faction_relationships\t{d['faction']}, {d['relationship']} {', '.join(d.get('targets') or [])}")
+        lines.append(f"faction_relationships\t{d['faction']}, {d['relationship']}\t\t{', '.join(d.get('targets') or [])}")
     for d in diplo.get("faction_standings") or []:
-        lines.append(f"faction_standings\t{d['faction']}, {d['standing']} {', '.join(d.get('targets') or [])}")
+        lines.append(f"faction_standings\t{d['faction']}, {d['standing']}\t\t{', '.join(d.get('targets') or [])}")
 
     if doc.get("scripts"):
         lines.append("")

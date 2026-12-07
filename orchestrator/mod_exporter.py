@@ -1072,9 +1072,13 @@ def compile_mod_from_spec_json(
                                 ],
                                 "army": list(ld.get("army") or [{"unit": "NE Bodyguard", "exp": 1, "armour": 0, "weapon_lvl": 0}]),
                             })
+                        raw_lbl = str(nf.get("ai_label") or "default").strip()
+                        if raw_lbl == "balanced":
+                            raw_lbl = "default"
                         sf_map[fname] = {
                             "faction": fname,
-                            "ai_label": str(nf.get("ai_label") or "balanced"),
+                            "ai_personality": str(nf.get("ai_personality") or "balanced smith random"),
+                            "ai_label": raw_lbl,
                             "denari": int(nf.get("denari", 10000)),
                             "denari_kings_purse": int(nf.get("denari_kings_purse", 2000)),
                             "settlements": moved_setts,
@@ -1117,9 +1121,13 @@ def compile_mod_from_spec_json(
                         else:
                             sf_map = dict(sf_raw)
                         if fname not in sf_map:
+                            raw_lbl = str(rf.get("ai_label") or "default").strip()
+                            if raw_lbl == "balanced":
+                                raw_lbl = "default"
                             sf_map[fname] = {
                                 "faction": fname,
-                                "ai_label": str(rf.get("ai_label") or "balanced"),
+                                "ai_personality": str(rf.get("ai_personality") or "balanced smith random"),
+                                "ai_label": raw_lbl,
                                 "dead_until_resurrected": True,
                                 "denari": int(rf.get("denari", 5000)),
                                 "denari_kings_purse": int(rf.get("denari_kings_purse", 1000)),
@@ -1311,6 +1319,56 @@ def compile_mod_from_spec_json(
                                             combined = header_e + (existing_text.rstrip() + "\r\n" if existing_text.strip() else "") + "\r\n".join(lines_e) + "\r\n"
                                             exp_path.write_bytes(b"\xff\xfe" + combined.encode("utf-16-le"))
                                             files_written.append(str(exp_path))
+
+                                    # Patch data/descr_character.txt so added/reserve factions can spawn named characters/generals/agents
+                                    if all_added_factions:
+                                        dc_row = conn.execute(
+                                            "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                            "WHERE f.mod_id = ? AND LOWER(f.rel_path) = 'data/descr_character.txt' LIMIT 1",
+                                            (base_mod,),
+                                        ).fetchone()
+                                        if dc_row:
+                                            dc_base = cfg.media_objects_dir if dc_row["vault"] == "media" else cfg.data_objects_dir
+                                            dc_obj = _obj_path(dc_base, dc_row["sha256"])
+                                            if dc_obj.is_file():
+                                                import re as _re
+                                                dc_lines = dc_obj.read_text(encoding="utf-8", errors="replace").splitlines()
+                                                dc_changed = False
+                                                for nf in all_added_factions:
+                                                    if not isinstance(nf, dict):
+                                                        continue
+                                                    fname = str(nf.get("faction") or "").strip()
+                                                    tpl_name = str(nf.get("template") or "hre").strip()
+                                                    if not fname or not tpl_name:
+                                                        continue
+                                                    has_fac_re = _re.compile(rf"^\s*faction\s+{_re.escape(fname)}\b", _re.IGNORECASE)
+                                                    if any(has_fac_re.match(ln) for ln in dc_lines):
+                                                        continue
+                                                    tpl_re = _re.compile(rf"^\s*faction\s+{_re.escape(tpl_name)}\b", _re.IGNORECASE)
+                                                    out_dc: list[str] = []
+                                                    i_dc = 0
+                                                    while i_dc < len(dc_lines):
+                                                        ln = dc_lines[i_dc]
+                                                        if tpl_re.match(ln):
+                                                            block = [ln]
+                                                            j_dc = i_dc + 1
+                                                            while j_dc < len(dc_lines) and dc_lines[j_dc].strip() != "" and not dc_lines[j_dc].lstrip().startswith(("faction", "type", ";")):
+                                                                block.append(dc_lines[j_dc])
+                                                                j_dc += 1
+                                                            out_dc.extend(block)
+                                                            out_dc.append("")
+                                                            out_dc.append(f"faction\t\t\t{fname}")
+                                                            out_dc.extend(block[1:])
+                                                            dc_changed = True
+                                                            i_dc = j_dc
+                                                            continue
+                                                        out_dc.append(ln)
+                                                        i_dc += 1
+                                                    dc_lines = out_dc
+                                                if dc_changed:
+                                                    dc_out = data_dir / "descr_character.txt"
+                                                    dc_out.write_bytes(("\n".join(dc_lines) + "\n").encode("utf-8"))
+                                                    files_written.append(str(dc_out))
                                 finally:
                                     conn.close()
                         except Exception:

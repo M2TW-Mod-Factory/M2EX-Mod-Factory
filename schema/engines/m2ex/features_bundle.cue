@@ -18,8 +18,17 @@ import "struct"
 	mount?:   number & >=0
 }
 
+#AiLabel: "default" | "catholic" | "islam" | "orthodox" | "papal_faction" | "mongol_faction" | "slave_faction"
+
 #FeatureGatedModSpec: {
 	features: #EnabledFeatures
+
+	new_factions?: [...{
+		faction:   string & !=""
+		template?: string & !=""
+		ai_label?: #AiLabel
+		...
+	}]
 
 	if features.aor_ethnicity {
 		logistics: {
@@ -56,6 +65,7 @@ import "struct"
 			faction:    string & !=""
 			settlement: string & !=""
 			min_turn:   int & >=0
+			ai_label?:  #AiLabel
 			...
 		}] & [_, ...]
 	}
