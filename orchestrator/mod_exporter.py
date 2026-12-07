@@ -797,6 +797,7 @@ def compile_squirrel_unit_bootstrap(
     generate_sprites: list[str] | None = None,
     voice_sets: dict[str, list[str]] | None = None,
     garrison_seeds: list[dict[str, Any]] | None = None,
+    clone_faction_ownerships: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Emit M2EX Squirrel incremental unit files (`script/manifest.nut`, `script/lib/m2ex_factory.nut`, `script/main.nut`, `data/custom_units/*.txt`)."""
     from orchestrator.squirrel_modules import (
@@ -844,6 +845,7 @@ def compile_squirrel_unit_bootstrap(
         generate_sprites=sprites,
         voice_sets=voice_sets,
         garrison_seeds=garrison_seeds,
+        clone_faction_ownerships=clone_faction_ownerships,
     )
     main_path.write_bytes(main_text.encode("utf-8"))
     files_written.append(str(main_path))
@@ -964,6 +966,12 @@ def compile_mod_from_spec_json(
         if custom_units:
             mod_id = str(spec.get("mod_id") or spec.get("mod_name") or out_path.name or "m2ex_custom_mod")
             sq_boot = spec.get("squirrel_bootstrap") or {}
+            _clone_own: list[dict[str, str]] = []
+            for _nf in list(spec.get("new_factions") or []) + list(spec.get("reserve_factions") or []):
+                _fn = str(_nf.get("faction") or "").strip()
+                _tp = str(_nf.get("template") or "").strip()
+                if _fn and _tp and _fn != _tp:
+                    _clone_own.append({"faction": _fn, "template": _tp})
             squirrel_report = compile_squirrel_unit_bootstrap(
                 custom_units,
                 mod_id,
@@ -971,6 +979,7 @@ def compile_mod_from_spec_json(
                 generate_sprites=sq_boot.get("generate_sprites"),
                 voice_sets=sq_boot.get("voice_sets"),
                 garrison_seeds=sq_boot.get("garrison_seeds"),
+                clone_faction_ownerships=_clone_own,
             )
             files_written.extend(squirrel_report["files_written"])
         if spec.get("logistics") or spec.get("refit_chains"):
@@ -1627,6 +1636,43 @@ def compile_mod_from_spec_json(
                                                     wc_out.parent.mkdir(parents=True, exist_ok=True)
                                                     wc_out.write_bytes(("\n".join(wc_out_lines) + "\n").encode("utf-8"))
                                                     files_written.append(str(wc_out))
+
+                                        # Patch data/descr_event_images.txt when base_mod lacks accept/decline
+                                        # in `historic_event` (vanilla M2TW omits the Kingdoms condition block,
+                                        # causing Campaign.raiseEvent(..., isChoice=true) to render without buttons).
+                                        ei_dst = data_dir / "descr_event_images.txt"
+                                        if not ei_dst.is_file():
+                                            ei_row = conn.execute(
+                                                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                                "WHERE f.mod_id = ? AND LOWER(f.rel_path) LIKE '%descr_event_images.txt' LIMIT 1",
+                                                (base_mod,),
+                                            ).fetchone()
+                                            if ei_row:
+                                                ei_txt = _read_vault_text(cfg, ei_row["sha256"], ei_row["vault"])
+                                                if ei_txt and "historic_event" in ei_txt:
+                                                    m_he = re.search(
+                                                        r"(historic_event\s*\r?\n\s*icon\s+historic\s*\r?\n\s*importance\s+high\s*\r?\n)(\s*format\s*\r?\n\s*\{.*?\r?\n\s*\})",
+                                                        ei_txt,
+                                                        flags=re.DOTALL,
+                                                    )
+                                                    if m_he and "accept" not in m_he.group(2):
+                                                        patched_he = (
+                                                            m_he.group(1)
+                                                            + "\theading_items\t3\n\tfooter_items\t1\n"
+                                                            + "\tformat\n\t{\n"
+                                                            + "\t\tstring\tcenter verdana black\n"
+                                                            + "\t\timage\tcenter\n"
+                                                            + "\t\tspacer\t8\n"
+                                                            + "\t\tmultistring\tleft verdana_sml khaki left\n"
+                                                            + "\t\tcondition\n\t\t{\n"
+                                                            + "\t\t\ttrue\n\t\t\t{\n\t\t\t\tgroup center 8\n\t\t\t\t{\n\t\t\t\t\taccept    right\n\t\t\t\t\tdecline   left\n\t\t\t\t}\n\t\t\t}\n"
+                                                            + "\t\t\tfalse\n\t\t\t{\n\t\t\t\tgroup center 8\n\t\t\t\t{\n\t\t\t\t\tspacer 1\n\t\t\t\t}\n\t\t\t}\n"
+                                                            + "\t\t}\n\t}"
+                                                        )
+                                                        ei_patched = ei_txt[:m_he.start()] + patched_he + ei_txt[m_he.end():]
+                                                        ei_dst.parent.mkdir(parents=True, exist_ok=True)
+                                                        ei_dst.write_bytes(ei_patched.encode("utf-8"))
+                                                        files_written.append(str(ei_dst))
                                 finally:
                                     conn.close()
                         except Exception:
