@@ -1138,34 +1138,68 @@ def compile_mod_from_spec_json(
                     s_out.write_bytes(serialize_descr_strat_text(strat_doc).encode("utf-8"))
                     files_written.append(str(s_out))
                     playable_cnt = len(strat_doc.get("playable") or [])
-                    if playable_cnt > 17:
+                    if playable_cnt > 17 or new_factions:
                         try:
                             from m2tw_indexer.parsers.menu_lnt import ensure_campaign_faction_slots
+                            from m2tw_core.cas import object_path as _obj_path
 
                             db_p = fdb.db_path(cfg)
                             if db_p.is_file():
                                 conn = fdb.connect(cfg, readonly=True)
                                 try:
-                                    lnt_row = conn.execute(
-                                        "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
-                                        "WHERE f.mod_id = ? AND f.rel_path = 'data/menu/mtw2.lnt' LIMIT 1",
-                                        (base_mod,),
-                                    ).fetchone()
-                                    if lnt_row:
-                                        obj_base = cfg.media_objects_dir if lnt_row["vault"] == "media" else cfg.data_objects_dir
-                                        lnt_obj = fdb.object_path(obj_base, lnt_row["sha256"]) if hasattr(fdb, "object_path") else None
-                                        if lnt_obj is None:
-                                            from m2tw_core.cas import object_path as _obj_path
+                                    if playable_cnt > 17:
+                                        lnt_row = conn.execute(
+                                            "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                            "WHERE f.mod_id = ? AND f.rel_path = 'data/menu/mtw2.lnt' LIMIT 1",
+                                            (base_mod,),
+                                        ).fetchone()
+                                        if lnt_row:
+                                            obj_base = cfg.media_objects_dir if lnt_row["vault"] == "media" else cfg.data_objects_dir
                                             lnt_obj = _obj_path(obj_base, lnt_row["sha256"])
-                                        if lnt_obj.is_file():
-                                            patched_lnt = ensure_campaign_faction_slots(
-                                                lnt_obj.read_text(encoding="utf-8", errors="replace"),
-                                                playable_cnt,
-                                            )
-                                            m_out = data_dir / "menu" / "mtw2.lnt"
-                                            m_out.parent.mkdir(parents=True, exist_ok=True)
-                                            m_out.write_bytes(patched_lnt.encode("utf-8"))
-                                            files_written.append(str(m_out))
+                                            if lnt_obj.is_file():
+                                                patched_lnt = ensure_campaign_faction_slots(
+                                                    lnt_obj.read_text(encoding="utf-8", errors="replace"),
+                                                    playable_cnt,
+                                                )
+                                                m_out = data_dir / "menu" / "mtw2.lnt"
+                                                m_out.parent.mkdir(parents=True, exist_ok=True)
+                                                m_out.write_bytes(patched_lnt.encode("utf-8"))
+                                                files_written.append(str(m_out))
+                                    for nf in new_factions:
+                                        if not isinstance(nf, dict):
+                                            continue
+                                        fname = str(nf.get("faction") or "").strip()
+                                        tpl_name = str(nf.get("template") or "hre").strip()
+                                        if not fname or not tpl_name:
+                                            continue
+                                        sym_pairs = [
+                                            (f"fe_buttons_48/symbol48_{tpl_name}{s}.tga", f"FE_buttons_48/symbol48_{fname}{s}.tga")
+                                            for s in ("", "_grey", "_roll", "_select")
+                                        ] + [
+                                            (f"fe_buttons_24/symbol24_{tpl_name}{s}.tga", f"FE_buttons_24/symbol24_{fname}{s}.tga")
+                                            for s in ("", "_grey", "_roll", "_select")
+                                        ] + [
+                                            (f"fe_symbols_80/{tpl_name}.tga", f"FE_symbols_80/{fname}.tga"),
+                                            (f"fe_faction_units/{tpl_name}.tga", f"FE_faction_units/{fname}.tga"),
+                                        ]
+                                        for src_sub, dst_sub in sym_pairs:
+                                            dst_path = data_dir / "menu" / "symbols" / dst_sub
+                                            if dst_path.is_file():
+                                                continue
+                                            src_rel = f"data/menu/symbols/{src_sub}".lower()
+                                            s_row = conn.execute(
+                                                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                                "WHERE f.mod_id = ? AND LOWER(f.rel_path) = ? LIMIT 1",
+                                                (base_mod, src_rel),
+                                            ).fetchone()
+                                            if not s_row:
+                                                continue
+                                            obj_base = cfg.media_objects_dir if s_row["vault"] == "media" else cfg.data_objects_dir
+                                            s_obj = _obj_path(obj_base, s_row["sha256"])
+                                            if s_obj.is_file():
+                                                dst_path.parent.mkdir(parents=True, exist_ok=True)
+                                                dst_path.write_bytes(s_obj.read_bytes())
+                                                files_written.append(str(dst_path))
                                 finally:
                                     conn.close()
                         except Exception:
