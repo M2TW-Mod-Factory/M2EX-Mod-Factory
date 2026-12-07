@@ -59,8 +59,19 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "        }\n"
         "        if (targetSett == null) continue\n"
         "        fac.status = 0\n"
+        "        fac.isUndiscovered = 0\n"
         '        if ("new_religion_id" in rule) fac.religionId = rule.new_religion_id\n'
         '        if ("ai_label" in rule && rule.ai_label != "") fac.aiLabel = rule.ai_label\n'
+        '        local handedOver = false\n'
+        '        if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
+        "            fac.isPlayerControlled = 1\n"
+        "            oldFac.isPlayerControlled = 0\n"
+        "            if (oldFac.money > 0) {\n"
+        "                fac.money = fac.money + oldFac.money\n"
+        "                oldFac.money = 0\n"
+        "            }\n"
+        "            handedOver = true\n"
+        "        }\n"
         "        if (targetSett.changeOwner(fac, false)) {\n"
         '            if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
         "                local toMove = []\n"
@@ -78,12 +89,8 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "                    army.createUnit(uSpec.type, exp, 0, 0, -1)\n"
         "                }\n"
         "            }\n"
-        '            if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
-        "                fac.isPlayerControlled = 1\n"
-        "                oldFac.isPlayerControlled = 0\n"
-        "            }\n"
         "            trig[key] <- true\n"
-        '            println("[M2EX-Rebirth] Activated " + rule.faction + " at " + rule.settlement)\n'
+        '            println("[M2EX-Rebirth] Activated " + rule.faction + " at " + rule.settlement + (handedOver ? " (player handed over)" : ""))\n'
         "        }\n"
         "    }\n"
         "})\n\n"
