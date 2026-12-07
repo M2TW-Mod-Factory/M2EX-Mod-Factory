@@ -78,6 +78,65 @@ def _len_str(s: str) -> str:
     return f"{len(s)} {s}" if s else "0"
 
 
+def _resolve_region_settlement_tiles(conn, cfg: FactoryConfig, base_mod: str) -> dict[str, tuple[int, int]]:
+    """Resolve ``{region_name: (x, y)}`` settlement coordinates from ``descr_regions.txt`` + ``map_regions.tga``."""
+    import io
+    from PIL import Image
+
+    mods_to_try = [base_mod] if base_mod == "vanilla@m2tw" else [base_mod, "vanilla@m2tw"]
+    reg_txt: str | None = None
+    tga_bytes: bytes | None = None
+    for mid in mods_to_try:
+        if reg_txt is None:
+            r_row = conn.execute(
+                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                "WHERE f.mod_id = ? AND lower(f.rel_path) LIKE '%descr_regions.txt' LIMIT 1",
+                (mid,),
+            ).fetchone()
+            if r_row:
+                reg_txt = _read_vault_text(cfg, r_row[0], r_row[1])
+        if tga_bytes is None:
+            t_row = conn.execute(
+                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                "WHERE f.mod_id = ? AND lower(f.rel_path) LIKE '%map_regions.tga' LIMIT 1",
+                (mid,),
+            ).fetchone()
+            if t_row:
+                tga_bytes = _read_vault_bytes(cfg, t_row[0], t_row[1])
+        if reg_txt and tga_bytes:
+            break
+
+    if not reg_txt or not tga_bytes:
+        return {}
+
+    parsed = parse_descr_regions_text(reg_txt)
+    rgb_to_region: dict[tuple[int, int, int], str] = {}
+    for reg in (parsed.get("regions") or {}).values():
+        rname = str(reg.get("region") or reg.get("region_name") or "").strip()
+        rgb = reg.get("rgb") or {}
+        if rname and isinstance(rgb, dict):
+            key = (int(rgb.get("r", 0)), int(rgb.get("g", 0)), int(rgb.get("b", 0)))
+            if key != (0, 0, 0):
+                rgb_to_region[key] = rname
+
+    im = Image.open(io.BytesIO(tga_bytes)).convert("RGB")
+    w, h = im.size
+    px = im.load()
+    out: dict[str, tuple[int, int]] = {}
+    for iy in range(h):
+        for ix in range(w):
+            if px[ix, iy] != (0, 0, 0):
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = ix + dx, iy + dy
+                if 0 <= nx < w and 0 <= ny < h:
+                    rname = rgb_to_region.get(px[nx, ny])
+                    if rname and rname not in out:
+                        out[rname] = (ix, h - 1 - iy)
+                        break
+    return out
+
+
 def _serialize_modeldb_doc(doc: dict[str, Any], *, is_first: bool = False) -> str:
     """Serialize a structured modeldb record into Boost ``serialization::archive 3`` text."""
     raw_block = str(doc.get("raw_block") or "").strip()
@@ -969,6 +1028,7 @@ def compile_mod_from_spec_json(
             camp_pref = str(spec.get("campaign") or "imperial_campaign").strip()
             factions_map: dict[str, dict[str, Any]] = copy.deepcopy(spec.get("factions") or {})
             strat_doc: dict[str, Any] = copy.deepcopy(spec.get("descr_strat") or {})
+            region_tiles: dict[str, tuple[int, int]] = {}
             try:
                 db_p = fdb.db_path(cfg)
                 if db_p.is_file():
@@ -1000,6 +1060,8 @@ def compile_mod_from_spec_json(
                             ).fetchone()
                             if s_row:
                                 strat_doc = json.loads(s_row[0])
+                        if strat_doc and any(isinstance(nf, dict) and nf.get("starting_settlements") for nf in new_factions):
+                            region_tiles = _resolve_region_settlement_tiles(conn, cfg, base_mod)
                     finally:
                         conn.close()
             except Exception:
@@ -1072,6 +1134,28 @@ def compile_mod_from_spec_json(
                                 ],
                                 "army": list(ld.get("army") or [{"unit": "NE Bodyguard", "exp": 1, "armour": 0, "weapon_lvl": 0}]),
                             })
+                        if want_regions:
+                            moved_tiles: set[tuple[int, int]] = set()
+                            for rname in want_regions:
+                                if rname in region_tiles:
+                                    moved_tiles.add(region_tiles[rname])
+                            for s_item in moved_setts:
+                                if s_item.get("x") is not None and s_item.get("y") is not None:
+                                    moved_tiles.add((int(s_item["x"]), int(s_item["y"])))
+                            for ch in chars:
+                                if ch.get("x") is not None and ch.get("y") is not None:
+                                    moved_tiles.add((int(ch["x"]), int(ch["y"])))
+                            if moved_tiles:
+                                for oname, owner_doc in sf_map.items():
+                                    if oname == fname:
+                                        continue
+                                    kept_chars = []
+                                    for ch in owner_doc.get("characters") or []:
+                                        if ch.get("x") is not None and ch.get("y") is not None:
+                                            if (int(ch["x"]), int(ch["y"])) in moved_tiles:
+                                                continue
+                                        kept_chars.append(ch)
+                                    owner_doc["characters"] = kept_chars
                         raw_lbl = str(nf.get("ai_label") or "default").strip()
                         if raw_lbl == "balanced":
                             raw_lbl = "default"

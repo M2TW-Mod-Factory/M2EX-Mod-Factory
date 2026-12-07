@@ -39,10 +39,11 @@ package m2ex
 
 	// Optional campaign & faction integrity checks (catches M2EX startup/UI pitfalls).
 	campaign_integrity?: {
-		expanded_txt_has_tag_header: bool | *true
-		descr_character_all_factions: bool | *true
-		menu_symbols_all_factions:   bool | *true
-		playable_factions:           int & >=2
+		expanded_txt_has_tag_header:            bool | *true
+		descr_character_all_factions:           bool | *true
+		menu_symbols_all_factions:              bool | *true
+		no_stale_garrison_on_moved_settlements: bool | *true
+		playable_factions:                      int & >=2
 		mtw2_lnt_two_rows:           bool
 		if playable_factions > 17 {
 			mtw2_lnt_two_rows: true
