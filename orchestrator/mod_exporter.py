@@ -898,7 +898,7 @@ def compile_unit_text_and_voices(
         text_dir = out_path / "data" / "text"
         text_dir.mkdir(parents=True, exist_ok=True)
         eu_txt = text_dir / "export_units.txt"
-        body = "\r\n".join(text_lines) + "\r\n"
+        body = "¬\r\n" + "\r\n".join(text_lines) + "\r\n"
         eu_txt.write_bytes(b"\xff\xfe" + body.encode("utf-16-le"))
         written.append(str(eu_txt))
 
@@ -1302,6 +1302,38 @@ def compile_mod_from_spec_json(
                                                 dst_path.parent.mkdir(parents=True, exist_ok=True)
                                                 dst_path.write_bytes(s_obj.read_bytes())
                                                 files_written.append(str(dst_path))
+
+                                        # Copy faction unit cards & unit_info cards: prefer exact faction
+                                        # (e.g. kingdoms_teutonic@official), fall back to template (e.g. hre)
+                                        # so vanilla units don't render as diamond placeholders.
+                                        for folder_kind in ("units", "unit_info"):
+                                            for src_fac in (fname, tpl_name):
+                                                if not src_fac:
+                                                    continue
+                                                prefix_l = f"data/ui/{folder_kind}/{src_fac}/".lower()
+                                                card_rows = conn.execute(
+                                                    "SELECT f.rel_path, f.sha256, b.vault FROM files f "
+                                                    "JOIN blobs b ON f.sha256 = b.sha256 "
+                                                    "WHERE (LOWER(f.rel_path) LIKE ? OR LOWER(f.rel_path) LIKE ?) "
+                                                    "ORDER BY CASE WHEN f.mod_id = ? THEN 0 ELSE 1 END, f.mod_id",
+                                                    (f"{prefix_l}%", f"%/{prefix_l}%", base_mod),
+                                                ).fetchall()
+                                                for c_row in card_rows:
+                                                    rel_l = c_row["rel_path"].replace("\\", "/")
+                                                    idx_sub = rel_l.lower().find(prefix_l)
+                                                    if idx_sub < 0:
+                                                        continue
+                                                    leaf_name = rel_l[idx_sub + len(prefix_l):]
+                                                    if not leaf_name or "/" in leaf_name:
+                                                        continue
+                                                    dst_card = data_dir / "ui" / folder_kind / fname / leaf_name
+                                                    if dst_card.is_file():
+                                                        continue
+                                                    raw_card = _read_vault_bytes(cfg, c_row["sha256"], c_row["vault"])
+                                                    if raw_card is not None:
+                                                        dst_card.parent.mkdir(parents=True, exist_ok=True)
+                                                        dst_card.write_bytes(raw_card)
+                                                        files_written.append(str(dst_card))
 
                                     # Emit supplemental data/text/expanded.txt for added/reserve factions
                                     # (M2EX merges leaf expanded.txt on top of localized.pack, preventing

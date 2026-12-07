@@ -2414,6 +2414,11 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 include_runner=True,
                 include_installer=True,
             )
+            for rel_path, raw_bytes in art_files.items():
+                direct_path = tmp_path / rel_path
+                if not direct_path.exists():
+                    direct_path.parent.mkdir(parents=True, exist_ok=True)
+                    direct_path.write_bytes(raw_bytes)
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for p in sorted(tmp_path.rglob("*")):
