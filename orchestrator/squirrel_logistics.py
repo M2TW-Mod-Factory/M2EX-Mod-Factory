@@ -354,7 +354,7 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         "    local fCount = camp.factionCount\n"
         "    local stObj = _state()\n"
         "    for (local i = 0; i < fCount; i++) {\n"
-        "        local other = camp.faction(i)\n"
+        "        local other = camp.factionByOrder(i)\n"
         "        if (other == null || !other.valid || other.name == faction.name || other.status != 0) continue\n"
         "        if (camp.checkStance(::Enum.DiplomaticRelation.suzerain, other, faction)) {\n"
         "            if (other.settlementCount < DECLINE_REGION_THRESHOLD || other.settlementCount < faction.settlementCount) {\n"
