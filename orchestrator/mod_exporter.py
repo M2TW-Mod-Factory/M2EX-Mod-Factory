@@ -1299,12 +1299,16 @@ def compile_mod_from_spec_json(
                                             else:
                                                 existing_text = raw_e.decode("utf-8", errors="replace")
                                         lines_e = [
-                                            f"{{{k}}} {v}".replace("\r", "").replace("\n", " ")
+                                            f"{{{k}}}\t{v}".replace("\r", "").replace("\n", " ")
                                             for k, v in sorted(exp_entries.items())
                                             if f"{{{k}}}" not in existing_text
                                         ]
                                         if lines_e:
-                                            combined = (existing_text.rstrip() + "\r\n" if existing_text.strip() else "") + "\r\n".join(lines_e) + "\r\n"
+                                            header_e = ""
+                                            stripped_e = existing_text.lstrip("\ufeff \t\r\n")
+                                            if not stripped_e.startswith(("¬", "#")):
+                                                header_e = "¬ M2EX-Mod-Factory supplemental expanded.txt\r\n"
+                                            combined = header_e + (existing_text.rstrip() + "\r\n" if existing_text.strip() else "") + "\r\n".join(lines_e) + "\r\n"
                                             exp_path.write_bytes(b"\xff\xfe" + combined.encode("utf-16-le"))
                                             files_written.append(str(exp_path))
                                 finally:
