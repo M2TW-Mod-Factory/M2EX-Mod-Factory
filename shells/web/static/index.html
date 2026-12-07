@@ -186,28 +186,27 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">⚔ M2EX Mod Factory<small>v0.6 3D & M2EX Converter</small></div>
-    <div class="nav-group">0. 總覽與底座</div>
-    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 總覽 / 魔改與專案精靈</button>
-    <button class="nav-btn" onclick="switchTab('inbox', this)">📦 Inbox 消化與轉 M2EX</button>
-    <button class="nav-btn" onclick="switchTab('layers', this)">📑 圖層與語系 (Layers)</button>
-    <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與雲端備份</button>
+    <div class="brand">⚔ M2EX Mod Factory<small>v0.7 Pontus & HOI Studio</small></div>
+    <div class="nav-group">1. 藍圖與編譯（主流程）</div>
+    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 總覽與快速啟動</button>
+    <button class="nav-btn" id="navCompilerBtn" onclick="switchTab('compiler', this)">⚡ 藍圖 JSON 與一鍵編譯</button>
+    <button class="nav-btn" id="navExportBtn" onclick="switchTab('export', this)">📦 舊式匯出與 Showcase</button>
 
-    <div class="nav-group">1. 戰略層（骨架）</div>
+    <div class="nav-group">2. 兵種與美術工坊</div>
+    <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
+    <a class="nav-btn" href="/texture-painter" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🪣 貼圖油漆桶換色</span><span style="font-size:11px;opacity:.65;">↗</span></a>
+    <a class="nav-btn" href="/ui-art" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🎨 UI 美術與 Loading</span><span style="font-size:11px;opacity:.65;">↗</span></a>
+    <a class="nav-btn" href="/asset-domains" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>📦 次要資產域</span><span style="font-size:11px;opacity:.65;">↗</span></a>
+    <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
+
+    <div class="nav-group">3. 世界與劇本</div>
     <button class="nav-btn" onclick="switchTab('campaign', this)">🗺 戰役地圖 (Campaign)</button>
     <button class="nav-btn" onclick="switchTab('buildings', this)">🏛 建築工坊 (Buildings)</button>
 
-    <div class="nav-group">2. 戰術層（血肉）</div>
-    <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
-    <a class="nav-btn" href="/texture-painter" style="text-decoration:none;display:block;">🪣 貼圖油漆桶換色</a>
-
-    <div class="nav-group">3. 表現層（包裝）</div>
-    <a class="nav-btn" href="/ui-art" style="text-decoration:none;display:block;">🎨 UI 美術與 Loading Screen</a>
-    <a class="nav-btn" href="/asset-domains" style="text-decoration:none;display:block;">📦 次要資產域 (城市/攻城/地形)</a>
-    <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
-
-    <div class="nav-group">4. 打包與匯出（Export）</div>
-    <button class="nav-btn" id="navExportBtn" onclick="switchTab('export', this)">📦 Mod 下載與美術包匯出</button>
+    <div class="nav-group">4. 底座與系統</div>
+    <button class="nav-btn" onclick="switchTab('inbox', this)">📦 Inbox 消化與轉 M2EX</button>
+    <button class="nav-btn" onclick="switchTab('layers', this)">📑 圖層與語系 (Layers)</button>
+    <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與雲端備份</button>
 
     <div class="proj-box">
       <label>目前編輯專案 (Active Project)</label>
@@ -705,24 +704,38 @@
           <div id="chaosRosterList" style="display:grid;gap:6px;max-height:360px;overflow-y:auto;"></div>
           <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
         </div>
+      </section>
 
-        <div class="card" id="hoiSpecCompilerCard" style="border-color:rgba(88,166,255,0.4);">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;">🧠 HOI / M2EX JSON 規格匯入、底座預填與編譯器</h3>
+      <!-- TAB: HOI / M2EX COMPILER -->
+      <section id="tab-compiler" class="tab">
+        <div class="card" id="hoiSpecCompilerCard" style="border-color:rgba(88,166,255,0.45);">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <h3 style="margin:0;">⚡ HOI / M2EX 藍圖 JSON 與一鍵編譯器</h3>
             <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <button class="btn" onclick="loadSampleTeutonicSpec()">📂 載入條頓→普魯士範本</button>
               <button class="btn" onclick="seedHoiSpecJson()">🌱 從底座自動預填 JSON</button>
               <button class="btn btn-primary" onclick="validateHoiSpecJson()">✅ 檢查依賴與契約</button>
               <button class="btn btn-ok" onclick="compileHoiSpecZip()">⚡ 編譯並下載 M2EX Mod (.zip)</button>
             </div>
           </div>
+          <div id="hoiSpecSummaryBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:6px;background:rgba(88,166,255,0.08);border:1px solid rgba(88,166,255,0.22);font-size:12px;color:var(--text);">
+            <span>尚未載入 JSON（可點擊「載入範本」或「從底座自動預填」）</span>
+          </div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
-            <label>底座 Mod：<input id="hoiBaseModId" value="vanilla@m2tw" style="width:180px;padding:3px 6px;" /></label>
+            <label>底座 Mod：<input id="hoiBaseModId" value="vanilla@m2tw" style="width:160px;padding:3px 6px;" /></label>
             <label><input type="checkbox" id="featAorEthnicity" checked /> AOR 民族比例與同化</label>
             <label><input type="checkbox" id="featHoiLogistics" checked /> HOI 工業與雙層 Refit</label>
             <label><input type="checkbox" id="featReserveTag" /> 備用派系改宗換國</label>
             <label><input type="checkbox" id="featVassalTribute" checked /> 附庸供血與衰弱叛變</label>
           </div>
-          <textarea id="hoiSpecJsonInput" rows="10" style="width:100%;font-family:monospace;font-size:12px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px;" placeholder="點擊「從底座自動預填 JSON」或直接貼上 AGY 產生的 mod_spec.json..."></textarea>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:7px 10px;border-radius:6px;background:rgba(212,164,74,0.07);border:1px solid rgba(212,164,74,0.25);font-size:12px;">
+            <strong style="color:var(--accent);">Pontus 引擎參數：</strong>
+            <label>max_factions <input id="pontusMaxFactions" type="number" min="31" max="128" value="35" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
+            <label>自動補員 %/回合 <input id="pontusReplenishRate" type="number" min="0" max="100" step="1" value="15" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
+            <label>補員費倍率 <input id="pontusReplenishCost" type="number" min="0" max="5" step="0.1" value="0.5" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
+            <label><input type="checkbox" id="pontusSiegeSurrender" checked onchange="syncPontusToJson()" /> 圍城懸殊勸降 (siege_surrender)</label>
+          </div>
+          <textarea id="hoiSpecJsonInput" oninput="_syncHoiSpecSummary()" rows="16" style="width:100%;font-family:monospace;font-size:12px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:10px;" placeholder="點擊「載入條頓→普魯士範本」、「從底座自動預填 JSON」，或直接貼上 AGY 產生的 mod_spec.json..."></textarea>
           <div id="hoiSpecStatus" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
         </div>
       </section>
@@ -2711,6 +2724,83 @@ function _readHoiFeatureFlags() {
   };
 }
 
+function _syncHoiSpecSummary() {
+  const bar = document.getElementById("hoiSpecSummaryBar");
+  const ta = document.getElementById("hoiSpecJsonInput");
+  if (!bar || !ta) return;
+  const raw = (ta.value || "").trim();
+  if (!raw) {
+    bar.innerHTML = '<span>尚未載入 JSON（可點擊「載入範本」或「從底座自動預填」）</span>';
+    return;
+  }
+  try {
+    const s = JSON.parse(raw);
+    const units = (s.custom_units || (s.edu && s.edu.units) || []).length;
+    const newF = (s.new_factions || []).length;
+    const resF = (s.reserve_factions || []).length;
+    const evs = (s.hoi_events || []).length;
+    const rls = (s.recruitment_links || []).length;
+    const dex = s.descr_ex || {};
+    const rep = dex.unit_replenish_rate != null ? `${dex.unit_replenish_rate}%` : "關閉";
+    bar.innerHTML = [
+      `<span><b>ID:</b> ${s.mod_id || "-"}</span>`,
+      `<span><b>底座:</b> ${s.base_mod_id || "custom"}</span>`,
+      `<span><b>新建派系:</b> ${newF}</span>`,
+      `<span><b>預備國:</b> ${resF}</span>`,
+      `<span><b>兵種:</b> ${units}</span>`,
+      `<span><b>招募連結:</b> ${rls}</span>`,
+      `<span><b>事件彈窗:</b> ${evs}</span>`,
+      `<span><b>Pontus 補員:</b> ${rep}</span>`,
+    ].join(" · ");
+    if (dex.max_factions != null && document.getElementById("pontusMaxFactions")) {
+      document.getElementById("pontusMaxFactions").value = dex.max_factions;
+    }
+    if (dex.unit_replenish_rate != null && document.getElementById("pontusReplenishRate")) {
+      document.getElementById("pontusReplenishRate").value = dex.unit_replenish_rate;
+    }
+    if (dex.unit_replenish_cost != null && document.getElementById("pontusReplenishCost")) {
+      document.getElementById("pontusReplenishCost").value = dex.unit_replenish_cost;
+    }
+    if (dex.siege_surrender != null && document.getElementById("pontusSiegeSurrender")) {
+      document.getElementById("pontusSiegeSurrender").checked = !!dex.siege_surrender;
+    }
+  } catch (e) {
+    bar.innerHTML = `<span style="color:#f85149;">JSON 語法解析中：${e.message || e}</span>`;
+  }
+}
+
+function syncPontusToJson() {
+  const ta = document.getElementById("hoiSpecJsonInput");
+  if (!ta) return;
+  try {
+    const s = JSON.parse(ta.value || "{}");
+    s.descr_ex = s.descr_ex || {};
+    s.descr_ex.max_factions = Number(document.getElementById("pontusMaxFactions")?.value || 35);
+    s.descr_ex.unit_replenish_rate = Number(document.getElementById("pontusReplenishRate")?.value || 0);
+    s.descr_ex.unit_replenish_cost = Number(document.getElementById("pontusReplenishCost")?.value || 0);
+    s.descr_ex.siege_surrender = !!document.getElementById("pontusSiegeSurrender")?.checked;
+    ta.value = JSON.stringify(s, null, 2);
+    _syncHoiSpecSummary();
+  } catch (_) {}
+}
+
+async function loadSampleTeutonicSpec() {
+  const st = document.getElementById("hoiSpecStatus");
+  const ta = document.getElementById("hoiSpecJsonInput");
+  if (st) st.textContent = "⏳ 正在載入條頓→普魯士實驗範本...";
+  try {
+    const res = await fetch("/api/mod/sample-spec?name=teutonic_prussia_exp");
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+    if (ta) ta.value = JSON.stringify(d.spec, null, 2);
+    _syncHoiSpecSummary();
+    _syncHoiSpecSummary();
+    if (st) st.textContent = "✅ 已載入條頓→普魯士實驗範本，可直接按「檢查」或「編譯下載」！";
+  } catch (e) {
+    if (st) st.textContent = `❌ 載入範本失敗：${e.message || e}`;
+  }
+}
+
 async function seedHoiSpecJson() {
   const st = document.getElementById("hoiSpecStatus");
   const ta = document.getElementById("hoiSpecJsonInput");
@@ -2725,6 +2815,7 @@ async function seedHoiSpecJson() {
     const d = await res.json();
     if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
     if (ta) ta.value = JSON.stringify(d.spec, null, 2);
+    _syncHoiSpecSummary();
     if (st) st.textContent = `✅ 已從 ${base_mod_id} 預填基礎規格，可直接微調或貼入 AGY 產出的 JSON。`;
   } catch (e) {
     if (st) st.textContent = `❌ 預填失敗：${e.message || e}`;

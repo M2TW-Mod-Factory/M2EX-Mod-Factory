@@ -2346,6 +2346,25 @@ def create_app(config_path: str | None = None) -> FastAPI:
             errs.extend(ref_rep.get("errors") or [])
         return {"ok": len(errs) == 0, "errors": errs}
 
+    @app.get("/api/mod/sample-spec")
+    def api_mod_sample_spec(name: str = "teutonic_prussia_exp") -> dict[str, Any]:
+        import json as _json
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") or "teutonic_prussia_exp"
+        sample_path = Path("exports") / f"{safe}.json"
+        if sample_path.is_file():
+            return {"ok": True, "spec": _json.loads(sample_path.read_text(encoding="utf-8"))}
+        return {
+            "ok": True,
+            "spec": {
+                "schema_version": "m2ex.mod_spec.v1",
+                "mod_id": "m2ex_sample_mod",
+                "base_mod_id": "vanilla@m2tw",
+                "export_mode": "m2ex_squirrel",
+                "features": {"hoi_logistics_refit": True, "aor_ethnicity": True, "vassal_tribute_rebellion": True},
+                "descr_ex": {"max_factions": 35, "unit_replenish_rate": 15.0, "unit_replenish_cost": 0.5, "siege_surrender": True},
+            },
+        }
+
     @app.post("/api/mod/compile-spec-zip")
     def api_mod_compile_spec_zip(payload: dict[str, Any]) -> Response:
         import io
