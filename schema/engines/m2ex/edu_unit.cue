@@ -118,6 +118,7 @@ package m2ex
 	stat_pri?:      #EduAttackStat
 	stat_sec?:      #EduAttackStat
 	dismount_pri?:  #EduAttackStat
-	crowd_spacing?: #CrowdSpacing
-	ownership:      [...string] & [_, ...]
+	crowd_spacing?:  #CrowdSpacing
+	replenish_rate?: number & >=0 & <=100
+	ownership:       [...string] & [_, ...]
 }

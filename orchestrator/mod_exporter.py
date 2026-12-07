@@ -294,6 +294,20 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"ownership        {ownership}",
         f"era 0            {ownership}",
     ])
+    if doc.get("replenish_rate") is not None and str(doc.get("replenish_rate")).strip() != "":
+        lines.append(f"replenish_rate   {float(doc['replenish_rate']):g}")
+    for conv in doc.get("convert") or []:
+        if isinstance(conv, str) and conv.strip():
+            lines.append(f"convert          {conv.strip()}")
+        elif isinstance(conv, dict) and str(conv.get("unit") or "").strip():
+            parts = [str(conv["unit"]).strip()]
+            if conv.get("cost") is not None:
+                parts.append(f"cost {int(conv['cost'])}")
+            if conv.get("time") is not None:
+                parts.append(f"time {int(conv['time'])}")
+            if conv.get("xp") is not None:
+                parts.append(f"xp {float(conv['xp']):g}")
+            lines.append("convert          " + " ".join(parts))
     return "\n".join(lines)
 
 

@@ -187,6 +187,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 "spacing_factor": 0.4,
                 "dismount_model": "feudal_knights",
                 "dismount_stat_pri": "14, 4, no, 0, 0, melee, melee_simple, slashing, sword, 25, 1",
+                "replenish_rate": 15,
                 "ownership": ["england"],
             }
         )
@@ -200,6 +201,8 @@ class TestWebAPIAndDeployment(unittest.TestCase):
         self.assertLess(edu.index("attributes"), edu.index("dismount_stat_pri"))
         self.assertLess(edu.index("dismount_stat_pri"), edu.index("formation"))
         self.assertLess(edu.index("ownership"), edu.index("era 0"))
+        self.assertIn("replenish_rate   15", edu)
+        self.assertLess(edu.index("era 0"), edu.index("replenish_rate"))
 
     def test_m2ex_squirrel_incremental_export(self) -> None:
         from orchestrator.mod_exporter import compile_mod_from_spec_json
