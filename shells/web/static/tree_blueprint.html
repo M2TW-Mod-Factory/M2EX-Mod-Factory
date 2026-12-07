@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>M2EX 樹狀藍圖與打磨工坊 — Tree Blueprint Studio</title>
+<title>M2EX 心智圖樹狀藍圖與打磨工坊 — Mind-Map Blueprint Studio</title>
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --panel-2: #1c222b; --border: #2a323d;
@@ -14,7 +14,7 @@
   body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border); z-index: 10;
   }
   .tabs { display: flex; gap: 6px; }
   .tab-btn {
@@ -30,22 +30,42 @@
   .btn:hover { border-color: var(--accent); }
   .btn-primary { background: var(--accent); color: #111; border-color: var(--accent); }
   .btn-ok { background: rgba(63,185,80,0.18); border-color: var(--ok); color: var(--ok); }
-  .workspace { flex: 1; display: grid; grid-template-columns: 1.5fr 1fr; overflow: hidden; }
-  .canvas-pane { padding: 16px; overflow-y: auto; border-right: 1px solid var(--border); background: radial-gradient(circle at 20% 20%, rgba(88,166,255,0.04), transparent 45%); }
+  .workspace { flex: 1; display: grid; grid-template-columns: 1.65fr 1fr; overflow: hidden; }
+  .canvas-pane {
+    position: relative; overflow: hidden; border-right: 1px solid var(--border);
+    background-color: #0b0f14;
+    background-image: radial-gradient(rgba(139,148,158,0.18) 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: grab; user-select: none;
+  }
+  .canvas-pane.grabbing { cursor: grabbing; }
+  .mindmap-stage {
+    position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 4000px; height: 3000px;
+  }
+  .mindmap-svg {
+    position: absolute; top: 0; left: 0; width: 4000px; height: 3000px; pointer-events: none;
+  }
+  .mm-node {
+    position: absolute; min-width: 190px; max-width: 240px; padding: 10px 12px;
+    border-radius: 10px; border: 1px solid var(--border); background: rgba(22,27,34,0.96);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45); cursor: pointer; transition: border-color 0.15s;
+  }
+  .mm-node.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(212,164,74,0.4), 0 8px 22px rgba(0,0,0,0.55); }
+  .mm-node.stub { border-left: 5px solid var(--warn); }
+  .mm-node.done { border-left: 5px solid var(--ok); }
+  .mm-node-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; word-break: break-word; }
+  .mm-node-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; gap: 6px; }
+  .canvas-toolbar {
+    position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between;
+    align-items: center; pointer-events: none; z-index: 5;
+  }
+  .canvas-toolbar > div { pointer-events: auto; display: flex; gap: 6px; align-items: center; background: rgba(22,27,34,0.9); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); }
   .right-pane { display: flex; flex-direction: column; overflow: hidden; background: var(--panel); }
-  .checklist-box { padding: 12px 14px; border-bottom: 1px solid var(--border); max-height: 44%; overflow-y: auto; }
+  .checklist-box { padding: 12px 14px; border-bottom: 1px solid var(--border); max-height: 42%; overflow-y: auto; }
   .editor-box { flex: 1; padding: 14px; overflow-y: auto; }
   .progress-bar { height: 8px; background: #090c10; border-radius: 6px; overflow: hidden; margin: 6px 0 10px; border: 1px solid var(--border); }
   .progress-fill { height: 100%; background: var(--ok); transition: width 0.2s; }
-  .tree-node {
-    margin: 6px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
-    background: var(--panel); display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer;
-  }
-  .tree-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(212,164,74,0.4); }
-  .tree-node.stub { border-left: 4px solid var(--warn); }
-  .tree-node.done { border-left: 4px solid var(--ok); }
-  .tree-children { margin-left: 26px; padding-left: 12px; border-left: 2px dashed #2d3642; }
-  .badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
+  .badge { font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600; }
   .badge.stub { background: rgba(210,153,34,0.18); color: #e3b341; }
   .badge.done { background: rgba(63,185,80,0.18); color: var(--ok); }
   .check-item {
@@ -59,6 +79,7 @@
     width: 100%; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border);
     background: #0d1117; color: var(--text); font-size: 13px;
   }
+  .link-wrap { padding: 60px 18px 18px; overflow-y: auto; height: 100%; cursor: default; }
   .link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .link-card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
   .toast {
@@ -71,7 +92,7 @@
 <header>
   <div style="display:flex;align-items:center;gap:12px;">
     <a href="/" class="btn" style="text-decoration:none;">← 回主控台</a>
-    <strong>🌳 樹狀藍圖與打磨工坊</strong>
+    <strong>🌳 心智圖藍圖與打磨工坊</strong>
     <div class="tabs">
       <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種樹</button>
       <button class="tab-btn" onclick="switchTreeMode('buildings', this)">🏛️ 建築樹</button>
@@ -98,7 +119,7 @@
       <div id="checklistItems"></div>
     </div>
     <div class="editor-box" id="nodeEditor">
-      <div style="color:var(--muted);text-align:center;margin-top:40px;">點選左側畫布或上方打磨清單中的任一節點，逐項填入細節並標記完成。</div>
+      <div style="color:var(--muted);text-align:center;margin-top:40px;">點選心智圖節點或打磨清單項目，即可填入數值。</div>
     </div>
   </div>
 </div>
@@ -106,19 +127,31 @@
 
 <script>
 const STATE = {
-  mode: "units", // units | buildings | events | link
+  mode: "units",
   selectedId: null,
   linkUnitId: null,
   linkBuildingId: null,
+  view: { panX: 40, panY: 70, zoom: 1.0 },
   trees: {
     units: [
       {
-        id: "u_1", label: "Baltic Spearmen", status: "done",
+        id: "u_1", label: "Baltic Spearmen", status: "done", x: 40, y: 120,
         data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia" },
         children: [
           {
-            id: "u_2", label: "Prussian Line Musketeers", status: "stub",
+            id: "u_2", label: "Prussian Line Musketeers", status: "stub", x: 340, y: 60,
             data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia" },
+            children: [
+              {
+                id: "u_3", label: "Prussian Grenadiers", status: "stub", x: 640, y: 60,
+                data: { type: "Prussian Grenadiers", dictionary: "Prussian_Grenadiers", template_unit: "Hand Gunners", category: "infantry", class: "missile", attack: 16, defence: 9, ownership: "prussia" },
+                children: []
+              }
+            ]
+          },
+          {
+            id: "u_4", label: "Teutonic Order Sergeants", status: "done", x: 340, y: 210,
+            data: { type: "Teutonic Order Sergeants", dictionary: "Teutonic_Order_Sergeants", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order, prussia" },
             children: []
           }
         ]
@@ -126,11 +159,11 @@ const STATE = {
     ],
     buildings: [
       {
-        id: "b_1", label: "barracks (兵營線)", status: "done",
+        id: "b_1", label: "barracks (town_watch)", status: "done", x: 40, y: 120,
         data: { building: "barracks", level: "town_watch", cost: 600, turns: 2 },
         children: [
           {
-            id: "b_2", label: "city_barracks (二級兵營)", status: "stub",
+            id: "b_2", label: "barracks (city_barracks)", status: "stub", x: 340, y: 120,
             data: { building: "barracks", level: "city_barracks", cost: 1200, turns: 3 },
             children: []
           }
@@ -139,7 +172,7 @@ const STATE = {
     ],
     events: [
       {
-        id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub",
+        id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub", x: 40, y: 120,
         data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 3, settlement: "Thorn_Province", choice_title: "Secularization of Prussia", choice_body: "Proclaim the Duchy of Prussia?" },
         children: []
       }
@@ -157,9 +190,7 @@ function toast(msg) {
   setTimeout(() => { t.style.display = "none"; }, 2500);
 }
 
-function uid(prefix) {
-  return prefix + "_" + Math.random().toString(36).slice(2, 8);
-}
+function uid(prefix) { return prefix + "_" + Math.random().toString(36).slice(2, 8); }
 
 function flatten(nodes, out = []) {
   for (const n of nodes) {
@@ -189,6 +220,52 @@ function removeNode(nodes, id) {
   return false;
 }
 
+function autoLayoutTree(nodes) {
+  let cursorY = 60;
+  function layout(node, depth) {
+    const kids = node.children || [];
+    node.x = 40 + depth * 290;
+    if (kids.length === 0) {
+      node.y = cursorY;
+      cursorY += 130;
+    } else {
+      const firstY = cursorY;
+      kids.forEach(k => layout(k, depth + 1));
+      const lastY = kids[kids.length - 1].y;
+      node.y = Math.round((firstY + lastY) / 2);
+    }
+  }
+  nodes.forEach(r => layout(r, 0));
+  render();
+  toast("已自動排列心智圖節點");
+}
+
+function resetView() {
+  STATE.view = { panX: 40, panY: 70, zoom: 1.0 };
+  applyTransform();
+}
+
+function zoomBy(delta, cx, cy) {
+  const oldZ = STATE.view.zoom;
+  const newZ = Math.min(2.2, Math.max(0.35, Number((oldZ + delta).toFixed(2))));
+  if (newZ === oldZ) return;
+  if (cx !== undefined && cy !== undefined) {
+    STATE.view.panX = cx - (cx - STATE.view.panX) * (newZ / oldZ);
+    STATE.view.panY = cy - (cy - STATE.view.panY) * (newZ / oldZ);
+  }
+  STATE.view.zoom = newZ;
+  applyTransform();
+}
+
+function applyTransform() {
+  const stage = document.getElementById("mmStage");
+  if (stage) {
+    stage.style.transform = `translate(${STATE.view.panX}px, ${STATE.view.panY}px) scale(${STATE.view.zoom})`;
+  }
+  const zl = document.getElementById("zoomLabel");
+  if (zl) zl.textContent = Math.round(STATE.view.zoom * 100) + "%";
+}
+
 function switchTreeMode(mode, btn) {
   STATE.mode = mode;
   STATE.selectedId = null;
@@ -197,26 +274,28 @@ function switchTreeMode(mode, btn) {
   render();
 }
 
-function defaultNodeFor(mode) {
+function defaultNodeFor(mode, x, y) {
   if (mode === "units") {
     const label = prompt("輸入新兵種節點名稱（草稿骨架）：", "New Custom Unit");
     if (!label) return null;
-    return { id: uid("u"), label, status: "stub", data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia" }, children: [] };
+    return { id: uid("u"), label, status: "stub", x, y, data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia" }, children: [] };
   }
   if (mode === "buildings") {
-    const label = prompt("輸入建築或等級名稱（例：stables -> knights_stables）：", "new_building_level");
+    const label = prompt("輸入建築或等級名稱：", "new_building_level");
     if (!label) return null;
-    return { id: uid("b"), label, status: "stub", data: { building: "barracks", level: label.replace(/\s+/g, "_"), cost: 800, turns: 2 }, children: [] };
+    return { id: uid("b"), label, status: "stub", x, y, data: { building: "barracks", level: label.replace(/\s+/g, "_"), cost: 800, turns: 2 }, children: [] };
   }
   const label = prompt("輸入事件或轉國節點名稱：", "New Campaign Event");
   if (!label) return null;
-  return { id: uid("e"), label, status: "stub", data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
+  return { id: uid("e"), label, status: "stub", x, y, data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
 }
 
 function addRootNode() {
-  const node = defaultNodeFor(STATE.mode);
+  const roots = STATE.trees[STATE.mode];
+  const y = 60 + roots.length * 150;
+  const node = defaultNodeFor(STATE.mode, 40, y);
   if (!node) return;
-  STATE.trees[STATE.mode].push(node);
+  roots.push(node);
   STATE.selectedId = node.id;
   render();
 }
@@ -225,7 +304,8 @@ function addChildNode(parentId, ev) {
   ev.stopPropagation();
   const parent = findNode(STATE.trees[STATE.mode], parentId);
   if (!parent) return;
-  const node = defaultNodeFor(STATE.mode);
+  const idx = (parent.children || []).length;
+  const node = defaultNodeFor(STATE.mode, (parent.x || 40) + 290, (parent.y || 80) + idx * 130);
   if (!node) return;
   parent.children = parent.children || [];
   parent.children.push(node);
@@ -233,66 +313,145 @@ function addChildNode(parentId, ev) {
   render();
 }
 
-function renderNodeHtml(node) {
-  const sel = node.id === STATE.selectedId ? "selected" : "";
-  const stCls = node.status === "done" ? "done" : "stub";
-  const stTxt = node.status === "done" ? "🟢 已打磨" : "🟡 草稿骨架";
-  const kids = (node.children || []).map(renderNodeHtml).join("");
-  return `
-    <div>
-      <div class="tree-node ${sel} ${stCls}" onclick="selectNode('${node.id}')">
-        <div>
-          <strong>${node.label}</strong>
-          <span class="badge ${stCls}" style="margin-left:6px;">${stTxt}</span>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="btn" style="padding:3px 8px;" onclick="addChildNode('${node.id}', event)">＋ 子節點</button>
-        </div>
-      </div>
-      ${kids ? `<div class="tree-children">${kids}</div>` : ""}
-    </div>
-  `;
+function collectEdges(nodes, out = []) {
+  for (const n of nodes) {
+    for (const c of (n.children || [])) {
+      out.push([n, c]);
+    }
+    if (n.children && n.children.length) collectEdges(n.children, out);
+  }
+  return out;
 }
 
-function selectNode(id) {
-  STATE.selectedId = id;
-  render();
+function renderMindMap() {
+  const pane = document.getElementById("canvasPane");
+  const roots = STATE.trees[STATE.mode] || [];
+  const allNodes = flatten(roots);
+  const edges = collectEdges(roots);
+
+  const svgPaths = edges.map(([p, c]) => {
+    const x1 = (p.x || 0) + 210, y1 = (p.y || 0) + 42;
+    const x2 = (c.x || 0), y2 = (c.y || 0) + 42;
+    const cx = Math.round((x1 + x2) / 2);
+    return `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#485668" stroke-width="2.5" />`;
+  }).join("");
+
+  const nodesHtml = allNodes.map(n => {
+    const sel = n.id === STATE.selectedId ? "selected" : "";
+    const stCls = n.status === "done" ? "done" : "stub";
+    const stTxt = n.status === "done" ? "🟢 已打磨" : "🟡 草稿";
+    return `
+      <div class="mm-node ${sel} ${stCls}" data-nid="${n.id}" style="left:${n.x || 40}px;top:${n.y || 60}px;" onmousedown="startNodeDrag(event, '${n.id}')">
+        <div class="mm-node-title">${n.label}</div>
+        <div class="mm-node-actions">
+          <span class="badge ${stCls}">${stTxt}</span>
+          <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addChildNode('${n.id}', event)">＋ 子節點</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  pane.innerHTML = `
+    <div class="canvas-toolbar">
+      <div>
+        <button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>
+        <button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>
+        <span style="font-size:11px;color:var(--muted);">拖曳空白處移動圖面・滾輪縮放・拖曳節點調整位置</span>
+      </div>
+      <div>
+        <button class="btn" onclick="zoomBy(-0.15)">－</button>
+        <span id="zoomLabel" style="font-size:12px;min-width:44px;text-align:center;">${Math.round(STATE.view.zoom * 100)}%</span>
+        <button class="btn" onclick="zoomBy(0.15)">＋</button>
+        <button class="btn" onclick="resetView()">⌖ 復位</button>
+      </div>
+    </div>
+    <div class="mindmap-stage" id="mmStage">
+      <svg class="mindmap-svg">${svgPaths}</svg>
+      ${nodesHtml}
+    </div>
+  `;
+  applyTransform();
 }
+
+let dragInfo = null;
+function startNodeDrag(ev, id) {
+  if (ev.target.tagName === "BUTTON") return;
+  ev.stopPropagation();
+  const n = findNode(STATE.trees[STATE.mode], id);
+  if (!n) return;
+  STATE.selectedId = id;
+  dragInfo = { type: "node", node: n, startX: ev.clientX, startY: ev.clientY, origX: n.x || 0, origY: n.y || 0, moved: false };
+}
+
+(function bindCanvasPanZoom() {
+  const pane = document.getElementById("canvasPane");
+  pane.addEventListener("mousedown", (ev) => {
+    if (STATE.mode === "link" || ev.target.closest(".canvas-toolbar") || ev.target.closest(".mm-node")) return;
+    pane.classList.add("grabbing");
+    dragInfo = { type: "pan", startX: ev.clientX, startY: ev.clientY, origPanX: STATE.view.panX, origPanY: STATE.view.panY };
+  });
+  window.addEventListener("mousemove", (ev) => {
+    if (!dragInfo) return;
+    const dx = ev.clientX - dragInfo.startX;
+    const dy = ev.clientY - dragInfo.startY;
+    if (dragInfo.type === "pan") {
+      STATE.view.panX = dragInfo.origPanX + dx;
+      STATE.view.panY = dragInfo.origPanY + dy;
+      applyTransform();
+    } else if (dragInfo.type === "node") {
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragInfo.moved = true;
+      dragInfo.node.x = Math.round(dragInfo.origX + dx / STATE.view.zoom);
+      dragInfo.node.y = Math.round(dragInfo.origY + dy / STATE.view.zoom);
+      renderMindMap();
+    }
+  });
+  window.addEventListener("mouseup", () => {
+    if (dragInfo && dragInfo.type === "node" && !dragInfo.moved) {
+      render();
+    }
+    dragInfo = null;
+    pane.classList.remove("grabbing");
+  });
+  pane.addEventListener("wheel", (ev) => {
+    if (STATE.mode === "link") return;
+    ev.preventDefault();
+    const rect = pane.getBoundingClientRect();
+    zoomBy(ev.deltaY < 0 ? 0.1 : -0.1, ev.clientX - rect.left, ev.clientY - rect.top);
+  }, { passive: false });
+})();
 
 function renderLinkMode() {
   const units = flatten(STATE.trees.units);
   const blds = flatten(STATE.trees.buildings);
   const pane = document.getElementById("canvasPane");
   pane.innerHTML = `
-    <div style="margin-bottom:12px;">
+    <div class="link-wrap">
       <h3 style="margin:0 0 6px;">🔗 混合連線模式（將兵種樹節點掛載到建築樹節點）</h3>
-      <div style="font-size:12px;color:var(--muted);">左側點選兵種、右側點選建築等級，按下「建立招募連線」即可自動產生 <code>recruitment_links</code>。</div>
-    </div>
-    <div class="link-grid">
-      <div class="link-card">
-        <strong>⚔️ 兵種樹節點</strong>
-        <div style="margin-top:8px;">
-          ${units.map(u => `<div class="tree-node ${STATE.linkUnitId===u.id?'selected':''} ${u.status}" onclick="STATE.linkUnitId='${u.id}';render();">${u.label}</div>`).join("")}
+      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">左側點選兵種、右側點選建築等級，按下「建立招募連線」即可自動產生 <code>recruitment_links</code>。</div>
+      <div class="link-grid">
+        <div class="link-card">
+          <strong>⚔️ 兵種樹節點</strong>
+          <div style="margin-top:8px;">
+            ${units.map(u => `<div class="check-item" style="${STATE.linkUnitId===u.id?'border-color:var(--accent);':''}" onclick="STATE.linkUnitId='${u.id}';render();"><span>${u.status==='done'?'🟢':'🟡'} ${u.label}</span></div>`).join("")}
+          </div>
+        </div>
+        <div class="link-card">
+          <strong>🏛️ 建築樹節點</strong>
+          <div style="margin-top:8px;">
+            ${blds.map(b => `<div class="check-item" style="${STATE.linkBuildingId===b.id?'border-color:var(--accent);':''}" onclick="STATE.linkBuildingId='${b.id}';render();"><span>${b.status==='done'?'🟢':'🟡'} ${b.label}</span></div>`).join("")}
+          </div>
         </div>
       </div>
-      <div class="link-card">
-        <strong>🏛️ 建築樹節點</strong>
+      <div style="margin-top:12px;"><button class="btn btn-primary" onclick="createRecruitmentLink()">🔗 建立招募連線</button></div>
+      <div class="link-card" style="margin-top:14px;">
+        <strong>已建立的招募連線 (${STATE.links.length})</strong>
         <div style="margin-top:8px;">
-          ${blds.map(b => `<div class="tree-node ${STATE.linkBuildingId===b.id?'selected':''} ${b.status}" onclick="STATE.linkBuildingId='${b.id}';render();">${b.label}</div>`).join("")}
+          ${STATE.links.map((lk, idx) => {
+            const u = findNode(STATE.trees.units, lk.unit_id);
+            const b = findNode(STATE.trees.buildings, lk.building_id);
+            return `<div class="check-item"><span>⚔️ ${u ? u.label : lk.unit_id}  ➔  🏛️ ${b ? b.data.building + ' / ' + b.data.level : lk.building_id} (初始:${lk.initial}, 上限:${lk.max})</span><button class="btn" onclick="STATE.links.splice(${idx},1);render();">移除</button></div>`;
+          }).join("") || '<div style="color:var(--muted);font-size:12px;">尚無連線</div>'}
         </div>
-      </div>
-    </div>
-    <div style="margin-top:12px;display:flex;gap:8px;align-items:center;">
-      <button class="btn btn-primary" onclick="createRecruitmentLink()">🔗 建立招募連線</button>
-    </div>
-    <div class="link-card" style="margin-top:14px;">
-      <strong>已建立的招募連線 (${STATE.links.length})</strong>
-      <div style="margin-top:8px;">
-        ${STATE.links.map((lk, idx) => {
-          const u = findNode(STATE.trees.units, lk.unit_id);
-          const b = findNode(STATE.trees.buildings, lk.building_id);
-          return `<div class="check-item"><span>⚔️ ${u ? u.label : lk.unit_id}  ➔  🏛️ ${b ? b.data.building + ' / ' + b.data.level : lk.building_id} (初始:${lk.initial}, 上限:${lk.max})</span><button class="btn" onclick="STATE.links.splice(${idx},1);render();">移除</button></div>`;
-        }).join("") || '<div style="color:var(--muted);font-size:12px;">尚無連線</div>'}
       </div>
     </div>
   `;
@@ -326,7 +485,7 @@ function renderChecklistAndEditor() {
   fill.style.width = `${pct}%`;
 
   ckBox.innerHTML = all.map(n => `
-    <div class="check-item" onclick="selectNode('${n.id}')">
+    <div class="check-item" onclick="STATE.selectedId='${n.id}';render();">
       <span>${n.status === "done" ? "🟢" : "🟡"} ${n.label}</span>
       <span style="color:var(--muted);">${n.status === "done" ? "已完成" : "待打磨 →"}</span>
     </div>
@@ -358,37 +517,19 @@ function renderChecklistAndEditor() {
   `;
 }
 
-function updateNodeLabel(id, val) {
-  const n = findNode(STATE.trees[STATE.mode], id);
-  if (n) { n.label = val; render(); }
-}
-
+function updateNodeLabel(id, val) { const n = findNode(STATE.trees[STATE.mode], id); if (n) { n.label = val; render(); } }
 function updateNodeField(id, key, val) {
   const n = findNode(STATE.trees[STATE.mode], id);
   if (!n) return;
   const num = Number(val);
   n.data[key] = (val !== "" && !Number.isNaN(num) && typeof n.data[key] === "number") ? num : val;
 }
-
-function markNodeStatus(id, st) {
-  const n = findNode(STATE.trees[STATE.mode], id);
-  if (n) { n.status = st; render(); toast(st === "done" ? "已標記完成 🟢" : "已設回草稿 🟡"); }
-}
-
-function deleteCurrentNode(id) {
-  removeNode(STATE.trees[STATE.mode], id);
-  STATE.selectedId = null;
-  render();
-}
+function markNodeStatus(id, st) { const n = findNode(STATE.trees[STATE.mode], id); if (n) { n.status = st; render(); toast(st === "done" ? "已標記完成 🟢" : "已設回草稿 🟡"); } }
+function deleteCurrentNode(id) { removeNode(STATE.trees[STATE.mode], id); STATE.selectedId = null; render(); }
 
 function buildFragmentPayload() {
   if (STATE.mode === "units") {
-    return {
-      custom_units: flatten(STATE.trees.units).map(n => ({
-        ...n.data,
-        ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean),
-      }))
-    };
+    return { custom_units: flatten(STATE.trees.units).map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })) };
   }
   if (STATE.mode === "buildings") {
     const bmap = {};
@@ -451,19 +592,8 @@ async function loadProjects() {
 }
 
 function render() {
-  if (STATE.mode === "link") {
-    renderLinkMode();
-  } else {
-    const pane = document.getElementById("canvasPane");
-    const roots = STATE.trees[STATE.mode] || [];
-    pane.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <strong style="font-size:14px;">樹狀框架畫布（先放草稿節點，再點右側清單逐項打磨）</strong>
-        <button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>
-      </div>
-      ${roots.map(renderNodeHtml).join("") || '<div style="color:var(--muted);">尚無節點，請點擊右上角「＋ 新增根節點」。</div>'}
-    `;
-  }
+  if (STATE.mode === "link") renderLinkMode();
+  else renderMindMap();
   renderChecklistAndEditor();
 }
 
