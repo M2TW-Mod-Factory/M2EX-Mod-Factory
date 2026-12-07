@@ -344,7 +344,29 @@ def serialize_descr_strat_text(doc: dict[str, Any]) -> str:
     if "timescale" in doc:
         lines.append(f"timescale\t{doc['timescale']}")
 
-    for ok, ov in (doc.get("options") or {}).items():
+    opts = dict(doc.get("options") or {})
+    script_entry = opts.pop("script", None)
+    if opts.pop("campaign_script.txt", None):
+        script_entry = script_entry or "campaign_script.txt"
+    opt_order = [
+        "random_persona_weights",
+        "marian_reforms_activated",
+        "marian_reforms_disabled",
+        "rebelling_characters_active",
+        "gladiator_uprising_disabled",
+        "night_battles_enabled",
+        "show_date_as_turns",
+        "brigand_spawn_value",
+        "pirate_spawn_value",
+        "restrict_autoresolve",
+        "free_upkeep_forts",
+        "free_upkeep_forts_permanent",
+        "unit_upkeep_multiplier",
+        "unit_cost_multiplier",
+        "building_cost_multiplier",
+    ]
+    for ok in _ordered_keys(opts, opt_order):
+        ov = opts[ok]
         if ov is True:
             lines.append(str(ok))
         else:

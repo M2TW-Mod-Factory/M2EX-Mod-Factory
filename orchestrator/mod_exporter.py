@@ -1138,7 +1138,7 @@ def compile_mod_from_spec_json(
                     s_out.write_bytes(serialize_descr_strat_text(strat_doc).encode("utf-8"))
                     files_written.append(str(s_out))
                     playable_cnt = len(strat_doc.get("playable") or [])
-                    if playable_cnt > 21:
+                    if playable_cnt > 17:
                         try:
                             from m2tw_indexer.parsers.menu_lnt import ensure_campaign_faction_slots
 
