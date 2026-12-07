@@ -705,6 +705,26 @@
           <div id="chaosRosterList" style="display:grid;gap:6px;max-height:360px;overflow-y:auto;"></div>
           <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
         </div>
+
+        <div class="card" id="hoiSpecCompilerCard" style="border-color:rgba(88,166,255,0.4);">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <h3 style="margin:0;">🧠 HOI / M2EX JSON 規格匯入、底座預填與編譯器</h3>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <button class="btn" onclick="seedHoiSpecJson()">🌱 從底座自動預填 JSON</button>
+              <button class="btn btn-primary" onclick="validateHoiSpecJson()">✅ 檢查依賴與契約</button>
+              <button class="btn btn-ok" onclick="compileHoiSpecZip()">⚡ 編譯並下載 M2EX Mod (.zip)</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
+            <label>底座 Mod：<input id="hoiBaseModId" value="vanilla@m2tw" style="width:180px;padding:3px 6px;" /></label>
+            <label><input type="checkbox" id="featAorEthnicity" checked /> AOR 民族比例與同化</label>
+            <label><input type="checkbox" id="featHoiLogistics" checked /> HOI 工業與雙層 Refit</label>
+            <label><input type="checkbox" id="featReserveTag" /> 備用派系改宗換國</label>
+            <label><input type="checkbox" id="featVassalTribute" checked /> 附庸供血與衰弱叛變</label>
+          </div>
+          <textarea id="hoiSpecJsonInput" rows="10" style="width:100%;font-family:monospace;font-size:12px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:8px;" placeholder="點擊「從底座自動預填 JSON」或直接貼上 AGY 產生的 mod_spec.json..."></textarea>
+          <div id="hoiSpecStatus" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
+        </div>
       </section>
     </div>
   </main>
@@ -2679,6 +2699,86 @@ async function exportChaosModZip() {
     if (st) st.textContent = `✅ 已下載 ${mod_name}.zip（${(blob.size / 1024).toFixed(1)} KB）！解壓後雙擊 install_mod.bat 即可安裝遊玩。`;
   } catch (e) {
     if (st) st.textContent = "⚠️ 匯出失敗：" + e.message;
+  }
+}
+
+function _readHoiFeatureFlags() {
+  return {
+    aor_ethnicity: !!document.getElementById("featAorEthnicity")?.checked,
+    hoi_logistics_refit: !!document.getElementById("featHoiLogistics")?.checked,
+    reserve_tag_switch: !!document.getElementById("featReserveTag")?.checked,
+    vassal_tribute_rebellion: !!document.getElementById("featVassalTribute")?.checked,
+  };
+}
+
+async function seedHoiSpecJson() {
+  const st = document.getElementById("hoiSpecStatus");
+  const ta = document.getElementById("hoiSpecJsonInput");
+  const base_mod_id = (document.getElementById("hoiBaseModId")?.value || "vanilla@m2tw").trim();
+  if (st) st.textContent = "⏳ 正在從底座自動預填預設 JSON...";
+  try {
+    const res = await fetch("/api/mod/seed-features", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base_mod_id, features: _readHoiFeatureFlags() }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
+    if (ta) ta.value = JSON.stringify(d.spec, null, 2);
+    if (st) st.textContent = `✅ 已從 ${base_mod_id} 預填基礎規格，可直接微調或貼入 AGY 產出的 JSON。`;
+  } catch (e) {
+    if (st) st.textContent = `❌ 預填失敗：${e.message || e}`;
+  }
+}
+
+async function validateHoiSpecJson() {
+  const st = document.getElementById("hoiSpecStatus");
+  const ta = document.getElementById("hoiSpecJsonInput");
+  try {
+    const spec = JSON.parse(ta?.value || "{}");
+    const res = await fetch("/api/mod/validate-spec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(spec),
+    });
+    const d = await res.json();
+    if (d.ok) {
+      if (st) st.textContent = "✅ 依賴契約與跨表檢查全數通過！";
+    } else {
+      if (st) st.textContent = `⚠️ 檢查未通過：${(d.errors || []).join(" | ")}`;
+    }
+  } catch (e) {
+    if (st) st.textContent = `❌ JSON 格式或檢查失敗：${e.message || e}`;
+  }
+}
+
+async function compileHoiSpecZip() {
+  const st = document.getElementById("hoiSpecStatus");
+  const ta = document.getElementById("hoiSpecJsonInput");
+  if (st) st.textContent = "⏳ 正在執行 CUE + sq_check 檢查並編譯 Mod...";
+  try {
+    const spec = JSON.parse(ta?.value || "{}");
+    const res = await fetch("/api/mod/compile-spec-zip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(spec),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${spec.mod_id || "m2ex_custom_mod"}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    if (st) st.textContent = "✅ 編譯通過 sq_check 並已下載 .zip！";
+  } catch (e) {
+    if (st) st.textContent = `❌ 編譯失敗：${e.message || e}`;
   }
 }
 </script>

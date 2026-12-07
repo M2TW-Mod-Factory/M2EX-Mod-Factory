@@ -178,12 +178,100 @@ def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> s
     )
 
 
+def render_hoi_events_module_nut(events: list[dict[str, Any]]) -> str:
+    """Render `script/modules/m2ex_events.nut` using M2EX `Campaign.raiseEvent` (supports Accept/Decline)."""
+    return (
+        "// Auto-loaded M2EX HOI Event Engine (script/modules/m2ex_events.nut)\n"
+        "// Uses M2EX Campaign.raiseEvent(name, title, body, isChoice, x, y, factionIds) & ::persistent.\n"
+        'local logi = require("lib/m2ex_logistics_runtime")\n'
+        f"local HOI_EVENTS = {_sq_literal(events)}\n"
+        "local fallbackEvState = { fired = {}, resolved = {} }\n\n"
+        "local function _evState() {\n"
+        '    if ("persistent" in getroottable() && ::persistent != null) {\n'
+        '        if (!("m2ex_events" in ::persistent)) {\n'
+        '            ::persistent["m2ex_events"] <- { fired = {}, resolved = {} }\n'
+        "        }\n"
+        '        return ::persistent["m2ex_events"]\n'
+        "    }\n"
+        "    return fallbackEvState\n"
+        "}\n\n"
+        "local function _applyOutcome(fac, outcome) {\n"
+        "    if (outcome == null || fac == null || !fac.valid) return\n"
+        '    if ("money_delta" in outcome) fac.money = fac.money + outcome.money_delta\n'
+        '    if ("ai_label" in outcome && outcome.ai_label != "") fac.aiLabel = outcome.ai_label\n'
+        '    if ("religion_id" in outcome) fac.religionId = outcome.religion_id\n'
+        '    if ("add_royal_goods" in outcome) {\n'
+        "        local royal = logi.getFactionRoyalStock(fac.name)\n"
+        "        foreach (g, amt in outcome.add_royal_goods) {\n"
+        "            local cur = (g in royal) ? royal[g].tofloat() : 0.0\n"
+        "            royal[g] <- cur + amt.tofloat()\n"
+        "        }\n"
+        "    }\n"
+        '    if ("settlement_policy" in outcome) {\n'
+        "        local sp = outcome.settlement_policy\n"
+        "        logi.setSettlementPolicy(sp.settlement, sp.policy)\n"
+        "    }\n"
+        '    if ("unlock_refit" in outcome) {\n'
+        "        foreach (src, tgts in outcome.unlock_refit) {\n"
+        "            logi.REFIT_CHAINS[src] <- tgts\n"
+        "        }\n"
+        "    }\n"
+        "}\n\n"
+        '::events.on("FactionTurnStart", function(e) {\n'
+        '    local fac = ("faction" in e) ? e.faction : null\n'
+        "    if (fac == null || !fac.valid || fac.status != 0) return\n"
+        "    local camp = ::game.campaign()\n"
+        "    if (camp == null) return\n"
+        "    local turn = camp.turnNumber\n"
+        "    local st = _evState()\n"
+        "    local counterText = camp.counters()\n\n"
+        "    foreach (ev in HOI_EVENTS) {\n"
+        "        local id = ev.id\n"
+        "        if (id in st.resolved) continue\n"
+        '        if ("faction" in ev && ev.faction != "*" && ev.faction != fac.name) continue\n'
+        '        local isChoice = ("is_choice" in ev) ? ev.is_choice : false\n\n'
+        "        if (id in st.fired) {\n"
+        "            if (isChoice && fac.isPlayerControlled != 0) {\n"
+        '                if (counterText.find(id + "_accepted = 1") != null) {\n'
+        '                    if ("on_accept" in ev) _applyOutcome(fac, ev.on_accept)\n'
+        "                    st.resolved[id] <- true\n"
+        '                } else if (counterText.find(id + "_declined = 1") != null) {\n'
+        '                    if ("on_decline" in ev) _applyOutcome(fac, ev.on_decline)\n'
+        "                    st.resolved[id] <- true\n"
+        "                }\n"
+        "            }\n"
+        "            continue\n"
+        "        }\n\n"
+        '        local minT = ("min_turn" in ev) ? ev.min_turn : 1\n'
+        "        if (turn < minT) continue\n"
+        '        if ("max_turn" in ev && turn > ev.max_turn) continue\n'
+        '        if ("min_settlements" in ev && fac.settlementCount < ev.min_settlements) continue\n'
+        '        if ("requires_religion_id" in ev && fac.religionId != ev.requires_religion_id) continue\n\n'
+        "        st.fired[id] <- true\n"
+        "        if (isChoice && fac.isPlayerControlled != 0) {\n"
+        '            local pic = ("picture" in ev && ev.picture != "") ? ev.picture : id\n'
+        "            camp.raiseEvent(pic, ev.title, ev.body, true, -1, -1, [fac.index])\n"
+        "        } else {\n"
+        '            if ("on_accept" in ev) _applyOutcome(fac, ev.on_accept)\n'
+        "            st.resolved[id] <- true\n"
+        "            if (fac.isPlayerControlled != 0) {\n"
+        '                local pic = ("picture" in ev && ev.picture != "") ? ev.picture : id\n'
+        "                camp.raiseEvent(pic, ev.title, ev.body, false, -1, -1, [fac.index])\n"
+        "            }\n"
+        "        }\n"
+        "    }\n"
+        "})\n\n"
+        "return { HOI_EVENTS = HOI_EVENTS }\n"
+    )
+
+
 def emit_campaign_squirrel_modules(
     out_dir: str | Path,
     *,
     reincarnation_rules: list[dict[str, Any]] | None = None,
     mongol_invasion: dict[str, Any] | None = None,
     ai_refit_chains: dict[str, list[str]] | None = None,
+    hoi_events: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Write selected campaign gameplay `.nut` modules under `script/modules/`."""
     out_path = Path(out_dir)
@@ -204,6 +292,11 @@ def emit_campaign_squirrel_modules(
     if ai_refit_chains:
         p = mod_dir / "m2ex_ai_refit_rotation.nut"
         p.write_bytes(render_ai_refit_rotation_module_nut(ai_refit_chains).encode("utf-8"))
+        written.append(str(p))
+
+    if hoi_events:
+        p = mod_dir / "m2ex_events.nut"
+        p.write_bytes(render_hoi_events_module_nut(hoi_events).encode("utf-8"))
         written.append(str(p))
 
     return written

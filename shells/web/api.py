@@ -186,6 +186,9 @@ def create_app(config_path: str | None = None) -> FastAPI:
         "/api/texture/flood-recolor",
         "/api/texture/stamp-emblem",
         "/api/mod/debug-json",
+        "/api/mod/seed-features",
+        "/api/mod/validate-spec",
+        "/api/mod/compile-spec-zip",
         "/api/voice/preview",
         "/api/buildings/validate",
         "/api/buildings/cities/check",
@@ -2290,6 +2293,67 @@ def create_app(config_path: str | None = None) -> FastAPI:
             with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for p in sorted(tmp_path.rglob("*")):
                     if p.is_file() and "_cfg" not in p.parts:
+                        zf.write(p, p.relative_to(tmp_path).as_posix())
+            buf.seek(0)
+            return Response(
+                content=buf.getvalue(),
+                media_type="application/zip",
+                headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'},
+            )
+
+    @app.post("/api/mod/seed-features")
+    def api_mod_seed_features(payload: dict[str, Any]) -> dict[str, Any]:
+        from orchestrator.feature_preset_builder import seed_feature_defaults_from_base
+
+        base_mod_id = str(payload.get("base_mod_id") or "vanilla@m2tw").strip()
+        features = dict(payload.get("features") or {})
+        seeded = seed_feature_defaults_from_base(_cfg(), base_mod_id, features)
+        return {"ok": True, "spec": seeded}
+
+    @app.post("/api/mod/validate-spec")
+    def api_mod_validate_spec(payload: dict[str, Any]) -> dict[str, Any]:
+        from orchestrator.feature_preset_builder import validate_enabled_features
+        from orchestrator.mod_exporter import verify_edu_modeldb_refs
+
+        errs = validate_enabled_features(payload)
+        ref_rep = verify_edu_modeldb_refs(payload, Path("."))
+        if not ref_rep.get("ok", True):
+            errs.extend(ref_rep.get("errors") or [])
+        return {"ok": len(errs) == 0, "errors": errs}
+
+    @app.post("/api/mod/compile-spec-zip")
+    def api_mod_compile_spec_zip(payload: dict[str, Any]) -> Response:
+        import io
+        import re
+        import tempfile
+        import zipfile
+        from orchestrator.mod_exporter import compile_mod_from_spec_json
+        from orchestrator.recipe_builder import export_recipe_bundle
+
+        spec = dict(payload)
+        spec.setdefault("schema_version", "m2ex.mod_spec.v1")
+        spec.setdefault("export_mode", "m2ex_squirrel")
+        raw_name = str(spec.get("mod_id") or spec.get("mod_name") or "m2ex_custom_mod")
+        safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_name).strip("_") or "m2ex_custom_mod"
+        spec["mod_id"] = safe_name
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            try:
+                compile_mod_from_spec_json(_cfg(), spec, tmp_path, check_lint=True)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            export_recipe_bundle(
+                None,
+                spec,
+                tmp_path,
+                include_runner=True,
+                include_installer=True,
+            )
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for p in sorted(tmp_path.rglob("*")):
+                    if p.is_file():
                         zf.write(p, p.relative_to(tmp_path).as_posix())
             buf.seek(0)
             return Response(

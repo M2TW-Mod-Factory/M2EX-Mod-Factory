@@ -261,6 +261,24 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     "waves": [{"turn": 20, "x": 180, "y": 90, "leader_unit": "Mongol_Bodyguard", "units": [{"type": "Squirrel Guard", "exp": 3}]}],
                     "fort_nodes": [{"x": 175, "y": 88, "min_turn": 21}],
                 },
+                "hoi_events": [
+                    {
+                        "id": "prussia_reform",
+                        "faction": "england",
+                        "min_turn": 5,
+                        "title": "Royal Military Reform",
+                        "body": "Adopt standardized firearms and armor stockpiles?",
+                        "is_choice": True,
+                        "on_accept": {
+                            "money_delta": -1500,
+                            "add_royal_goods": {"firearm": 80.0, "armor": 60.0},
+                            "settlement_policy": {"settlement": "London", "policy": "forced"},
+                        },
+                        "on_decline": {"money_delta": 500},
+                    }
+                ],
+                "descr_ex": {"max_factions": 48},
+                "clear_legacy_campaign_script": "imperial_campaign",
                 "ai_refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
             }
             rep = compile_mod_from_spec_json(cfg, spec, tmp_path / "out", check_lint=False)
@@ -288,6 +306,16 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             reinc_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_reincarnation.nut").read_text(encoding="utf-8")
             self.assertIn("isPlayerControlled", reinc_txt)
             self.assertIn("trigger_religion_id", reinc_txt)
+
+            ev_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_events.nut").read_text(encoding="utf-8")
+            self.assertIn("camp.raiseEvent", ev_txt)
+            self.assertIn("prussia_reform", ev_txt)
+
+            self.assertIn("max_factions 48", (tmp_path / "out" / "data" / "descr_ex.txt").read_text(encoding="utf-8"))
+            self.assertEqual(
+                (tmp_path / "out" / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "campaign_script.txt").read_text(encoding="utf-8"),
+                "script\nend_script\n",
+            )
 
             logi_mod_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_logistics_turn.nut").read_text(encoding="utf-8")
             self.assertIn('::events.on("FactionTurnStart"', logi_mod_txt)
@@ -325,6 +353,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_reincarnation.nut"),
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_mongol_invasion.nut"),
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_ai_refit_rotation.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_events.nut"),
                         str(tmp_path / "out" / "script" / "main.nut"),
                     ],
                     capture_output=True,
@@ -345,6 +374,27 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 self.assertIn("script/manifest.nut", names)
                 self.assertIn("script/main.nut", names)
                 self.assertTrue(any(n.startswith("data/custom_units/") and n.endswith(".txt") for n in names))
+
+                r_seed = client.post("/api/mod/seed-features", json={"base_mod_id": "vanilla@m2tw", "features": {"hoi_logistics_refit": True}})
+                self.assertEqual(r_seed.status_code, 200)
+                self.assertTrue(r_seed.json()["ok"])
+
+                r_val = client.post("/api/mod/validate-spec", json={"features": {"hoi_logistics_refit": True}, "logistics": {}})
+                self.assertEqual(r_val.status_code, 200)
+                self.assertFalse(r_val.json()["ok"])
+
+                r_zip = client.post(
+                    "/api/mod/compile-spec-zip",
+                    json={
+                        "mod_id": "api_spec_test",
+                        "edu": {"units": [{"type": "API Guard", "dictionary": "API_Guard", "category": "infantry", "class": "heavy", "soldier_model": "feudal_knights", "ownership": ["england"]}]},
+                        "hoi_events": [{"id": "ev_1", "faction": "england", "min_turn": 2, "title": "Reform", "body": "Go?", "is_choice": True}],
+                    },
+                )
+                self.assertEqual(r_zip.status_code, 200)
+                azf = zipfile.ZipFile(io.BytesIO(r_zip.content), "r")
+                self.assertIn("script/modules/m2ex_events.nut", azf.namelist())
+                self.assertIn("install_mod.bat", azf.namelist())
 
     def test_legacy_campaign_script_transpiler(self) -> None:
         from orchestrator.script_transpiler import render_empty_campaign_script_stub, transpile_campaign_script
