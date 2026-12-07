@@ -186,27 +186,24 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">⚔ M2EX Mod Factory<small>v0.7 Pontus & HOI Studio</small></div>
-    <div class="nav-group">1. 藍圖與編譯（主流程）</div>
-    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 總覽與快速啟動</button>
-    <button class="nav-btn" id="navCompilerBtn" onclick="switchTab('compiler', this)">⚡ 藍圖 JSON 與一鍵編譯</button>
-    <button class="nav-btn" id="navExportBtn" onclick="switchTab('export', this)">📦 舊式匯出與 Showcase</button>
+    <div class="brand">⚔ M2EX Mod Factory<small>v0.8 DB-First & JSON Studio</small></div>
+    <div class="nav-group">1. 初始化與專案 DB</div>
+    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 初始化與匯入</button>
+    <button class="nav-btn" id="navCompilerBtn" onclick="switchTab('compiler', this)">⚡ 專案 JSON 合併與編譯</button>
 
-    <div class="nav-group">2. 兵種與美術工坊</div>
+    <div class="nav-group">2. 單一加工工坊（可匯出局部 JSON）</div>
     <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
     <a class="nav-btn" href="/texture-painter" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🪣 貼圖油漆桶換色</span><span style="font-size:11px;opacity:.65;">↗</span></a>
     <a class="nav-btn" href="/ui-art" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🎨 UI 美術與 Loading</span><span style="font-size:11px;opacity:.65;">↗</span></a>
     <a class="nav-btn" href="/asset-domains" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>📦 次要資產域</span><span style="font-size:11px;opacity:.65;">↗</span></a>
     <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
 
-    <div class="nav-group">3. 世界與劇本</div>
+    <div class="nav-group">3. 世界與劇本（可匯出局部 JSON）</div>
     <button class="nav-btn" onclick="switchTab('campaign', this)">🗺 戰役地圖 (Campaign)</button>
     <button class="nav-btn" onclick="switchTab('buildings', this)">🏛 建築工坊 (Buildings)</button>
 
-    <div class="nav-group">4. 底座與系統</div>
-    <button class="nav-btn" onclick="switchTab('inbox', this)">📦 Inbox 消化與轉 M2EX</button>
-    <button class="nav-btn" onclick="switchTab('layers', this)">📑 圖層與語系 (Layers)</button>
-    <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與雲端備份</button>
+    <div class="nav-group">4. 系統與環境</div>
+    <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與環境設定</button>
 
     <div class="proj-box">
       <label>目前編輯專案 (Active Project)</label>
@@ -238,73 +235,65 @@
       <div id="showcaseBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;border:1px solid rgba(212,164,74,0.45);background:rgba(212,164,74,0.12);color:var(--accent);font-size:13px;font-weight:600;">
         👁 Demo 模式僅供 Showcase 展示，要實際測試請 git clone 到本機進行
       </div>
-      <!-- TAB 1: DASHBOARD -->
+      <!-- TAB 1: INITIALIZE, IMPORT & PROJECT DB -->
       <section id="tab-dashboard" class="tab active">
         <div class="grid-4">
           <div class="stat-card"><div class="k">已索引 Mod / 官方包</div><div class="v" id="st-indexes">-</div></div>
           <div class="stat-card"><div class="k">素材庫兵種總數</div><div class="v" id="st-units">-</div></div>
           <div class="stat-card"><div class="k">3D 高精細素體 (Mesh S+A)</div><div class="v" id="st-meshSA">-</div></div>
-          <div class="stat-card"><div class="k">💎 優質換皮素體 / 專案數</div><div class="v" id="st-reskin">-</div></div>
+          <div class="stat-card"><div class="k">運行環境 / 專案數</div><div class="v" id="st-reskin">-</div></div>
         </div>
 
-        <div class="card" id="chaosDashboardShortcut" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
-          <div class="row" style="justify-content:space-between;align-items:center;">
-            <div>
-              <strong style="color:var(--ok);">📦 最終 Mod 下載與美術包匯出已獨立成專屬頁面</strong>
-              <div style="font-size:12px;color:var(--muted);margin-top:4px;">可在「Mod 下載與美術包匯出」分頁自由混搭跨 DLC 兵種並下載 <code>.zip</code> + <code>install_mod.bat</code>。</div>
-            </div>
-            <button class="btn btn-ok" onclick="switchTab('export', document.getElementById('navExportBtn'))">📦 前往匯出頁面 →</button>
+        <div class="card" style="border-color:rgba(88,166,255,0.4);">
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">🚀 Step 1：初始化（抓取原版 + DLC + 自動下載 M2EX）</h3>
+            <span id="runtimeEnvBadge" class="badge" style="background:rgba(88,166,255,0.16);color:#79c0ff;padding:4px 10px;border-radius:12px;font-size:12px;">偵測環境中...</span>
           </div>
-        </div>
-
-        <div class="card" style="border-color:rgba(212,164,74,0.35);">
-          <h3>🔧 魔改既有 Mod 模式（Remix Mode：直接載入想改的 Mod，改完即可匯出）</h3>
-          <div style="display:grid;grid-template-columns:1.5fr 1.2fr auto;gap:10px;align-items:end;">
-            <div class="field"><label>選擇欲魔改的已索引 Mod（先於 Inbox 掃描或選取原版/DLC）</label><select id="remixModSel"></select></div>
-            <div class="field"><label>魔改輸出專案名稱（留空自動命名）</label><input id="remixProjName" placeholder="例：remix_tsardoms" /></div>
-            <button class="btn btn-primary" onclick="startModRemix()">📥 載入此 Mod 進入魔改</button>
+          <div style="display:grid;grid-template-columns:1.8fr auto auto;gap:10px;align-items:end;">
+            <div class="field"><label>M2TW 原版安裝目錄（自動掃描 <code>data/</code> 與 <code>mods/*</code> DLC）</label><input id="initGameRoot" placeholder="/path/to/Medieval II Total War" /></div>
+            <button class="btn btn-primary" onclick="runFactoryInitialize(false)">⚡ 初始化原版與 M2EX</button>
+            <button class="btn" onclick="checkRuntimeUpdates()">🔄 檢查 GitHub 更新</button>
           </div>
-          <div style="font-size:12px;color:var(--muted);margin-top:8px;">載入後只需在「戰役 / 建築 / 紙娃娃 / 貼圖換色 / UI 美術」修改想調整的項目，再點右上角「🔨 建置並防呆校驗」即可直接匯出補丁 Mod。</div>
+          <div id="updateStatusBox" style="font-size:12px;color:var(--muted);margin-top:8px;">初始化完成後，主流程僅保留「匯入其他 Mod / 美術包」與「專案 DB -> JSON 合併編譯」。</div>
         </div>
 
         <div class="card">
-          <h3>＋ 3 步驟新建魔改專案（自動繼承基底全部勢力與兵種）</h3>
-          <div style="display:grid;grid-template-columns:1.2fr 1.4fr 1fr 1fr auto;gap:10px;align-items:end;">
-            <div class="field"><label>專案名稱</label><input id="newProjName" placeholder="例如: rocss-30yw" /></div>
-            <div class="field"><label>Step 1：選擇基底索引 (Base)</label><select id="newProjBase"></select></div>
-            <div class="field"><label>Step 2：詳情 i18n 語系</label>
-              <select id="newProjLang">
-                <option value="zh-TW">繁體中文 (zh-TW)</option>
-                <option value="en">English (en)</option>
-                <option value="ja">日本語 (ja)</option>
-              </select>
+          <h3>📥 Step 2：匯入其他 Mod 包 / 美術包（Import）</h3>
+          <div style="display:grid;grid-template-columns:1.6fr 1fr 0.8fr auto;gap:10px;align-items:end;">
+            <div class="field"><label>Mod 資料夾或壓縮包路徑（.zip / 目錄）</label><input id="simpleImportSource" placeholder="例：/inbox/StainlessSteel 或 C:/mods/art_pack.zip" /></div>
+            <div class="field"><label>Mod ID（例：my_art_pack@local）</label><input id="simpleImportId" placeholder="art_pack@local" /></div>
+            <div class="field"><label>類型</label>
+              <select id="simpleImportTier"><option value="mod">Mod 包</option><option value="art_pack">美術包</option><option value="dlc">DLC</option></select>
             </div>
-            <div class="field"><label>標題顯示模式</label>
-              <select id="newProjTitleMode">
-                <option value="native">母語標題 + i18n 詳情</option>
-                <option value="localized">純 i18n 標題 + 詳情附母語</option>
-              </select>
-            </div>
-            <button class="btn btn-primary" onclick="createProject()">建立專案</button>
+            <button class="btn btn-ok" onclick="runSimpleImport()">📥 匯入至 Vault</button>
           </div>
         </div>
 
-        <div class="card">
-          <h3>已消化索引清冊（m2ex-data-vault/indexes）</h3>
-          <table>
-            <thead><tr><th>Mod ID</th><th>類型</th><th>總檔數</th><th>資料 / 二進位</th><th>去重節省</th><th>父版本</th><th>重組輸出 (原始 / M2EX 標準化)</th></tr></thead>
-            <tbody id="indexesTableBody"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h3>建置 / 校驗輸出 & 即時 M2EX 日誌</h3>
-          <div class="row" style="margin-bottom:8px;">
-            <button class="btn" onclick="loadLogTail()">📄 讀取 system.log.txt</button>
-            <button class="btn" onclick="enrichCatalog()">✨ 補全兵卡與數值目錄</button>
+        <div class="card" style="border-color:rgba(212,164,74,0.45);">
+          <h3>🗄️ Step 3：專案 DB（基座預填 → 局部 JSON 合併 → SHA256 缺漏檢查 → 匯出 Mod）</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr auto 1fr auto;gap:10px;align-items:end;margin-bottom:10px;">
+            <div class="field"><label>新建專案 DB ID</label><input id="pdbNewId" placeholder="例：prussia_campaign" /></div>
+            <div class="field"><label>預先塞滿基座 (Base Mod)</label><select id="newProjBase"></select></div>
+            <button class="btn btn-primary" onclick="initProjectDb()">🗄️ 建立專案 DB</button>
+            <div class="field"><label>切換目前專案 DB</label><select id="pdbActiveSelect"></select></div>
+            <button class="btn" onclick="refreshProjectDbList()">↻ 重新整理</button>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <label class="btn" style="cursor:pointer;">➕ 匯入局部 JSON 合併進 DB <input type="file" accept=".json" multiple style="display:none;" onchange="mergeJsonFilesIntoDb(this.files)" /></label>
+            <button class="btn" onclick="checkProjectDbAssets()">🔍 比對 SHA256 缺漏資源</button>
+            <button class="btn" onclick="exportProjectDbJson()">📄 從 DB 匯出完整 JSON</button>
+            <button class="btn btn-ok" onclick="compileProjectDbZip()">📦 直接由 DB 匯出 Mod (.zip)</button>
             <button class="btn btn-primary" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
           </div>
-          <div class="log-box" id="dashLog">就緒。建立或選擇專案後即可一鍵建置與校驗。</div>
+          <div class="log-box" id="dashLog">就緒。請先初始化原版/M2EX，或建立/選擇專案 DB 後匯入局部 JSON 合併編譯。</div>
+        </div>
+
+        <div class="card">
+          <h3>已消化索引清冊（Vault Indexes）</h3>
+          <table>
+            <thead><tr><th>Mod ID</th><th>類型</th><th>總檔數</th><th>資料 / 二進位</th><th>去重節省</th><th>父版本</th><th>重組輸出</th></tr></thead>
+            <tbody id="indexesTableBody"></tbody>
+          </table>
         </div>
       </section>
 
@@ -2872,6 +2861,190 @@ async function compileHoiSpecZip() {
     if (st) st.textContent = `❌ 編譯失敗：${e.message || e}`;
   }
 }
+
+async function checkRuntimeUpdates() {
+  const badge = document.getElementById("runtimeEnvBadge");
+  const box = document.getElementById("updateStatusBox");
+  try {
+    const r = await api("/api/system/runtime-and-updates");
+    if (badge) {
+      badge.textContent = r.in_docker ? `🐳 Docker (${r.local_commit})` : `💻 Raw Repo (${r.local_commit})`;
+    }
+    if (box) {
+      if (!r.has_update) {
+        box.textContent = `✅ 已是最新版本 (${r.local_commit})｜運行模式：${r.runtime}`;
+      } else if (r.core_code_update && r.in_docker) {
+        box.innerHTML = `<span style="color:var(--warn);">⚠️ 偵測到本體 Code 更新（${r.local_commit} → ${r.remote_commit}），目前為 Docker 環境，請重新建置 Docker Image：<code>docker compose build --no-cache</code></span>`;
+      } else if (r.asset_script_update && !r.core_code_update) {
+        box.innerHTML = `<span style="color:var(--ok);">✨ 偵測到腳本/資產更新（${r.local_commit} → ${r.remote_commit}），無需重建映像即可線上更新。</span>`;
+      } else {
+        box.textContent = `⬆️ GitHub 有更新 (${r.local_commit} → ${r.remote_commit})：${r.recommendation}`;
+      }
+    }
+  } catch (e) {
+    if (badge) badge.textContent = "環境偵測失敗";
+  }
+}
+
+async function runFactoryInitialize(force) {
+  const log = document.getElementById("dashLog");
+  const game_root = (document.getElementById("initGameRoot")?.value || document.getElementById("cfgGameRoot")?.value || "").trim();
+  if (!game_root) { alert("請輸入 M2TW 原版安裝目錄"); return; }
+  log.textContent = "⏳ 初始化中：正在掃描原版 + DLC 並檢查/下載 M2EX...";
+  try {
+    const r = await api("/api/factory/initialize", {
+      method: "POST",
+      body: JSON.stringify({ game_root, force: !!force }),
+    });
+    log.textContent = JSON.stringify(r, null, 2);
+    if (typeof loadDashboard === "function") loadDashboard();
+    toast("初始化完成");
+  } catch (e) {
+    log.textContent = "❌ 初始化失敗：" + e.message;
+  }
+}
+
+async function runSimpleImport() {
+  const log = document.getElementById("dashLog");
+  const source = (document.getElementById("simpleImportSource")?.value || "").trim();
+  const mod_id = (document.getElementById("simpleImportId")?.value || "").trim();
+  const source_tier = document.getElementById("simpleImportTier")?.value || "mod";
+  if (!source || !mod_id) { alert("請填寫來源路徑與 Mod ID"); return; }
+  log.textContent = "⏳ 正在匯入至 Vault...";
+  try {
+    const r = await api("/api/inbox/ingest", {
+      method: "POST",
+      body: JSON.stringify({ source, mod_id, source_tier }),
+    });
+    log.textContent = JSON.stringify(r, null, 2);
+    if (typeof loadDashboard === "function") loadDashboard();
+    toast("匯入完成：" + mod_id);
+  } catch (e) {
+    log.textContent = "❌ 匯入失敗：" + e.message;
+  }
+}
+
+async function refreshProjectDbList() {
+  const sel = document.getElementById("pdbActiveSelect");
+  if (!sel) return;
+  try {
+    const r = await api("/api/project-db/list");
+    const cur = sel.value;
+    sel.innerHTML = (r.projects || []).map(p => `<option value="${p.mod_id}">${p.mod_id}</option>`).join("") || `<option value="">(尚未建立專案 DB)</option>`;
+    if (cur && (r.projects || []).some(p => p.mod_id === cur)) sel.value = cur;
+  } catch {}
+}
+
+async function initProjectDb() {
+  const log = document.getElementById("dashLog");
+  const mod_id = (document.getElementById("pdbNewId")?.value || "").trim();
+  const base_mod_id = document.getElementById("newProjBase")?.value || "vanilla@m2tw";
+  if (!mod_id) { alert("請輸入專案 DB ID"); return; }
+  log.textContent = `⏳ 正在建立專案 DB (${mod_id}) 並預填基座 ${base_mod_id}...`;
+  try {
+    const r = await api("/api/project-db/init", {
+      method: "POST",
+      body: JSON.stringify({ mod_id, base_mod_id }),
+    });
+    log.textContent = JSON.stringify(r, null, 2);
+    await refreshProjectDbList();
+    const sel = document.getElementById("pdbActiveSelect");
+    if (sel) sel.value = r.mod_id;
+    toast("專案 DB 已建立：" + r.mod_id);
+  } catch (e) {
+    log.textContent = "❌ 建立失敗：" + e.message;
+  }
+}
+
+async function mergeJsonFilesIntoDb(fileList) {
+  const log = document.getElementById("dashLog");
+  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
+  if (!mod_id) { alert("請先建立或選擇一個專案 DB"); return; }
+  const results = [];
+  for (const f of Array.from(fileList || [])) {
+    try {
+      const frag = JSON.parse(await f.text());
+      const r = await api("/api/project-db/merge", {
+        method: "POST",
+        body: JSON.stringify({ mod_id, fragment: frag }),
+      });
+      results.push({ file: f.name, ...r });
+    } catch (e) {
+      results.push({ file: f.name, ok: false, error: e.message });
+    }
+  }
+  log.textContent = JSON.stringify(results, null, 2);
+  toast(`已合併 ${results.length} 份 JSON 至 ${mod_id}`);
+}
+
+async function checkProjectDbAssets() {
+  const log = document.getElementById("dashLog");
+  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
+  if (!mod_id) { alert("請先選擇專案 DB"); return; }
+  try {
+    const r = await api("/api/project-db/check-assets", {
+      method: "POST",
+      body: JSON.stringify({ mod_id }),
+    });
+    if (r.ok) {
+      log.textContent = `✅ SHA256 檢查通過！共 ${r.total_refs} 筆資源皆存在於本地 Vault。`;
+    } else {
+      log.textContent = `⚠️ 缺少 ${r.missing_count} 個 SHA256 資源！\n建議下載並匯入以下 Mod 包 / 美術包：\n` +
+        JSON.stringify(r.recommended_packs, null, 2) + "\n\n缺漏明細：\n" + JSON.stringify(r.missing.slice(0, 50), null, 2);
+    }
+  } catch (e) {
+    log.textContent = "❌ 檢查失敗：" + e.message;
+  }
+}
+
+async function exportProjectDbJson() {
+  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
+  if (!mod_id) { alert("請先選擇專案 DB"); return; }
+  const r = await api(`/api/project-db/export?mod_id=${encodeURIComponent(mod_id)}`);
+  const blob = new Blob([JSON.stringify(r.spec, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${mod_id}_mod_spec.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  const ta = document.getElementById("compilerSpecText");
+  if (ta) ta.value = JSON.stringify(r.spec, null, 2);
+  toast(`已從 DB 匯出 ${mod_id}_mod_spec.json`);
+}
+
+async function compileProjectDbZip() {
+  const log = document.getElementById("dashLog");
+  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
+  if (!mod_id) { alert("請先選擇專案 DB"); return; }
+  log.textContent = `⏳ 正在從專案 DB (${mod_id}) 匯出並編譯 Mod .zip...`;
+  try {
+    const res = await fetch("/api/project-db/compile-zip", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mod_id }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `HTTP ${res.status}`);
+    }
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${mod_id}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    log.textContent = `✅ 已從專案 DB (${mod_id}) 成功編譯並下載 ${mod_id}.zip！`;
+  } catch (e) {
+    log.textContent = `❌ 編譯失敗：${e.message}`;
+  }
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  checkRuntimeUpdates();
+  refreshProjectDbList();
+});
 </script>
 <script src="/static/i18n.js"></script>
 <script>
