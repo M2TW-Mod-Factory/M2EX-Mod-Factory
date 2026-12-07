@@ -268,8 +268,22 @@ def serialize_edb_building(b_doc: dict[str, Any]) -> str:
             for fcap in lvl["faction_capabilities"]:
                 lines.append(f"                {fcap}")
             lines.append("            }")
+        prop_order = [
+            "material",
+            "destroy_on_conquest",
+            "downgrade_on_conquest",
+            "construction",
+            "cost",
+            "settlement_min",
+        ]
+        seen_props: set[str] = set()
+        for pk in prop_order:
+            if pk in props:
+                seen_props.add(pk)
+                lines.append(f"            {pk} {props[pk]}")
         for pk, pv in props.items():
-            lines.append(f"            {pk} {pv}")
+            if pk not in seen_props:
+                lines.append(f"            {pk} {pv}")
         if lvl.get("upgrades"):
             lines.append("            upgrades")
             lines.append("            {")

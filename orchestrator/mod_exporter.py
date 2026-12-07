@@ -205,7 +205,8 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"banner faction   {doc.get('banner_faction', 'main_missile' if u_cls == 'missile' else 'main_cavalry' if cat == 'cavalry' else 'main_infantry')}",
         f"banner holy      {doc.get('banner_holy', 'crusade')}",
     ]
-    if len(soldier_variants) > 1 or armour_variants:
+    uses_soldiers_block = len(soldier_variants) > 1 or bool(armour_variants)
+    if uses_soldiers_block:
         pool = soldier_variants or [soldier_model]
         skel_model = str(doc.get("soldier_skeleton_model") or soldier_model).strip()
         lines.extend([
@@ -289,9 +290,12 @@ def _serialize_edu_doc(doc: dict[str, Any]) -> str:
         f"stat_fire_delay  {doc.get('stat_fire_delay', 0)}",
         f"stat_food        {doc.get('stat_food', '60, 300')}",
         f"stat_cost        1, {stats.get('cost', 600)}, {stats.get('upkeep', 150)}, 90, 70, {stats.get('cost', 600)}, 4, 150",
-        f"armour_ug_levels {doc.get('armour_ug_levels', '0')}",
-        f"armour_ug_models {doc.get('armour_ug_models', soldier_model)}",
     ])
+    if not uses_soldiers_block:
+        lines.extend([
+            f"armour_ug_levels {doc.get('armour_ug_levels', '0')}",
+            f"armour_ug_models {doc.get('armour_ug_models', soldier_model)}",
+        ])
     for spacing_key in ("spacing_factor", "status_spacing", "fatigue_spacing", "morale_spacing"):
         sval = doc.get(spacing_key)
         if sval is not None and str(sval).strip() != "":
@@ -1195,8 +1199,13 @@ def compile_mod_from_spec_json(
         if recruitment_links:
             merge_unit_recruits_into_edb(buildings, recruitment_links)
         edb_blocks = [serialize_edb_building(b_doc) for b_doc in buildings.values()]
+        hr_set: set[str] = {str(x).strip() for x in (spec.get("hidden_resources") or []) if str(x).strip()}
+        for blk in edb_blocks:
+            for m in re.findall(r"hidden_resource\s+([A-Za-z0-9_]+)", blk):
+                hr_set.add(m)
+        hr_header = f"hidden_resources {' '.join(sorted(hr_set))}\n\n" if hr_set else ""
         edb_out = data_dir / "export_descr_buildings.txt"
-        edb_out.write_text("\n".join(edb_blocks), encoding="utf-8")
+        edb_out.write_text(hr_header + "\n".join(edb_blocks), encoding="utf-8")
         files_written.append(str(edb_out))
 
     # 3. Compile battle_models.modeldb
