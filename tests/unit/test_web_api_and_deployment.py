@@ -278,6 +278,23 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     }
                 ],
                 "descr_ex": {"max_factions": 48},
+                "factions": {
+                    "england": {
+                        "faction": "england",
+                        "culture": "northern_european",
+                        "primary_colour": {"r": 180, "g": 20, "b": 20},
+                        "secondary_colour": {"r": 240, "g": 240, "b": 240},
+                    }
+                },
+                "descr_strat": {
+                    "campaign": "imperial_campaign",
+                    "playable": ["england"],
+                    "nonplayable": [],
+                    "factions": {},
+                },
+                "reserve_factions": [
+                    {"faction": "prussia", "template": "england", "culture": "northern_european"}
+                ],
                 "clear_legacy_campaign_script": "imperial_campaign",
                 "ai_refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
             }
@@ -312,6 +329,12 @@ class TestWebAPIAndDeployment(unittest.TestCase):
             self.assertIn("prussia_reform", ev_txt)
 
             self.assertIn("max_factions 48", (tmp_path / "out" / "data" / "descr_ex.txt").read_text(encoding="utf-8"))
+            self.assertIn("prussia", (tmp_path / "out" / "data" / "descr_sm_factions.txt").read_text(encoding="utf-8"))
+            strat_txt = (
+                tmp_path / "out" / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_strat.txt"
+            ).read_text(encoding="utf-8")
+            self.assertIn("dead_until_resurrected", strat_txt)
+            self.assertIn("prussia", strat_txt)
             self.assertEqual(
                 (tmp_path / "out" / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "campaign_script.txt").read_text(encoding="utf-8"),
                 "script\nend_script\n",
@@ -354,6 +377,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_mongol_invasion.nut"),
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_ai_refit_rotation.nut"),
                         str(tmp_path / "out" / "script" / "modules" / "m2ex_events.nut"),
+                        str(tmp_path / "out" / "script" / "modules" / "m2ex_player_actions.nut"),
                         str(tmp_path / "out" / "script" / "main.nut"),
                     ],
                     capture_output=True,
@@ -394,6 +418,7 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 self.assertEqual(r_zip.status_code, 200)
                 azf = zipfile.ZipFile(io.BytesIO(r_zip.content), "r")
                 self.assertIn("script/modules/m2ex_events.nut", azf.namelist())
+                self.assertIn("art_pack/data/ui/units/england/#API_Guard.tga", azf.namelist())
                 self.assertIn("install_mod.bat", azf.namelist())
 
     def test_legacy_campaign_script_transpiler(self) -> None:

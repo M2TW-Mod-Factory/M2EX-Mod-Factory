@@ -880,7 +880,8 @@ def compile_mod_from_spec_json(
         ai_refit_chains = spec.get("ai_refit_chains") or (
             spec.get("refit_chains") if (spec.get("logistics") or {}).get("ai_auto_refit") else None
         )
-        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events:
+        include_player_actions = bool(spec.get("logistics") or spec.get("refit_chains"))
+        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events or include_player_actions:
             from orchestrator.squirrel_campaigns import emit_campaign_squirrel_modules
 
             files_written.extend(
@@ -890,6 +891,7 @@ def compile_mod_from_spec_json(
                     mongol_invasion=mongol_cfg,
                     ai_refit_chains=ai_refit_chains,
                     hoi_events=hoi_events,
+                    include_player_actions=include_player_actions,
                 )
             )
         if spec.get("transpile_campaign_script"):
@@ -912,9 +914,105 @@ def compile_mod_from_spec_json(
                 cs_path.parent.mkdir(parents=True, exist_ok=True)
                 cs_path.write_bytes(stub)
                 files_written.append(str(cs_path))
-        if spec.get("descr_ex") and isinstance(spec["descr_ex"], dict):
+        dex_overrides = dict(spec.get("descr_ex") or {}) if isinstance(spec.get("descr_ex"), dict) else {}
+        reserve_factions = list(spec.get("reserve_factions") or [])
+        if reserve_factions:
+            base_mod = str(spec.get("base_mod_id") or "vanilla@m2tw").strip()
+            factions_map: dict[str, dict[str, Any]] = copy.deepcopy(spec.get("factions") or {})
+            strat_doc: dict[str, Any] = copy.deepcopy(spec.get("descr_strat") or {})
+            try:
+                db_p = fdb.db_path(cfg)
+                if db_p.is_file():
+                    conn = fdb.connect(cfg, readonly=True)
+                    try:
+                        if not factions_map:
+                            f_rows = conn.execute(
+                                "SELECT cr.doc_json FROM config_records cr "
+                                "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                                "WHERE mr.mod_id = ? AND cr.kind = 'faction' ORDER BY mr.rowid",
+                                (base_mod,),
+                            ).fetchall()
+                            for (f_str,) in f_rows:
+                                f_doc = json.loads(f_str)
+                                fn = str(f_doc.get("faction") or "").strip()
+                                if fn:
+                                    factions_map[fn] = f_doc
+                        if not strat_doc:
+                            s_row = conn.execute(
+                                "SELECT cr.doc_json FROM config_records cr "
+                                "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                                "WHERE mr.mod_id = ? AND cr.kind = 'descr_strat' ORDER BY mr.rowid LIMIT 1",
+                                (base_mod,),
+                            ).fetchone()
+                            if s_row:
+                                strat_doc = json.loads(s_row[0])
+                    finally:
+                        conn.close()
+            except Exception:
+                pass
+
+            if factions_map:
+                for rf in reserve_factions:
+                    if not isinstance(rf, dict):
+                        continue
+                    fname = str(rf.get("faction") or "").strip()
+                    if not fname:
+                        continue
+                    tpl_name = str(rf.get("template") or "england")
+                    tpl = copy.deepcopy(factions_map.get(tpl_name) or next(iter(factions_map.values())))
+                    tpl["faction"] = fname
+                    if rf.get("culture"):
+                        tpl["culture"] = rf["culture"]
+                    if rf.get("primary_colour"):
+                        tpl["primary_colour"] = rf["primary_colour"]
+                    if rf.get("secondary_colour"):
+                        tpl["secondary_colour"] = rf["secondary_colour"]
+                    if rf.get("custom_battle_availability") is not None:
+                        tpl["custom_battle_availability"] = bool(rf["custom_battle_availability"])
+                    factions_map[fname] = tpl
+
+                    if strat_doc:
+                        nonplay = list(strat_doc.get("nonplayable") or [])
+                        if fname not in nonplay and fname not in (strat_doc.get("playable") or []):
+                            nonplay.append(fname)
+                            strat_doc["nonplayable"] = nonplay
+                        sf_raw = strat_doc.get("factions") or {}
+                        if isinstance(sf_raw, list):
+                            sf_map = {
+                                str(x.get("faction") or ""): x
+                                for x in sf_raw
+                                if isinstance(x, dict) and str(x.get("faction") or "").strip()
+                            }
+                        else:
+                            sf_map = dict(sf_raw)
+                        if fname not in sf_map:
+                            sf_map[fname] = {
+                                "faction": fname,
+                                "ai_label": str(rf.get("ai_label") or "balanced"),
+                                "dead_until_resurrected": True,
+                                "denari": int(rf.get("denari", 5000)),
+                                "denari_kings_purse": int(rf.get("denari_kings_purse", 1000)),
+                                "settlements": [],
+                                "characters": [],
+                            }
+                        strat_doc["factions"] = sf_map
+
+                f_out = data_dir / "descr_sm_factions.txt"
+                f_out.write_bytes(serialize_descr_sm_factions_text(factions_map).encode("utf-8"))
+                files_written.append(str(f_out))
+                if strat_doc:
+                    camp_name = str(strat_doc.get("campaign") or "imperial_campaign").strip()
+                    s_out = data_dir / "world" / "maps" / "campaign" / camp_name / "descr_strat.txt"
+                    s_out.parent.mkdir(parents=True, exist_ok=True)
+                    s_out.write_bytes(serialize_descr_strat_text(strat_doc).encode("utf-8"))
+                    files_written.append(str(s_out))
+                cur_max = int(dex_overrides.get("max_factions", 31))
+                if len(factions_map) > cur_max:
+                    dex_overrides["max_factions"] = len(factions_map)
+
+        if dex_overrides:
             dex_lines = ["; M2EX descr_ex overrides (auto-generated by M2EX-Mod-Factory)"]
-            for dk, dv in spec["descr_ex"].items():
+            for dk, dv in dex_overrides.items():
                 val_s = ("true" if dv else "false") if isinstance(dv, bool) else str(dv)
                 dex_lines.append(f"{dk} {val_s}")
             dex_path = data_dir / "descr_ex.txt"

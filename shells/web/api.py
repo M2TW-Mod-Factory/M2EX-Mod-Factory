@@ -2250,34 +2250,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
             compile_mod_from_spec_json(tmp_cfg, mod_spec, tmp_path, check_lint=False)
 
             # Generate procedural RGBA TGA unit card + unit_info card per custom unit
-            art_files: dict[str, bytes] = {}
-            try:
-                import hashlib
-                from PIL import Image, ImageDraw
-
-                for udoc in edu_units:
-                    udict = str(udoc["dictionary"])
-                    seed = hashlib.sha256(
-                        f"{faction}:{udict}:{udoc.get('soldier_model')}:{udoc.get('mount')}".encode("utf-8")
-                    ).digest()
-                    bg = (40 + seed[0] % 120, 30 + seed[1] % 90, 35 + seed[2] % 110, 255)
-                    accent = (180 + seed[3] % 70, 120 + seed[4] % 110, 40 + seed[5] % 100, 255)
-                    for rel, sz in (
-                        (f"data/ui/units/{faction}/#{udict}.tga", (48, 64)),
-                        (f"data/ui/unit_info/{faction}/{udict}_info.tga", (160, 210)),
-                    ):
-                        im = Image.new("RGBA", sz, bg)
-                        dr = ImageDraw.Draw(im)
-                        w_px, h_px = sz
-                        dr.rectangle([2, 2, w_px - 3, h_px - 3], outline=accent, width=max(2, w_px // 24))
-                        dr.polygon([(w_px // 2, h_px // 5), (w_px * 3 // 4, h_px // 2), (w_px // 2, h_px * 4 // 5), (w_px // 4, h_px // 2)], fill=accent)
-                        if udoc.get("mount"):
-                            dr.rectangle([4, h_px - max(8, h_px // 8), w_px - 5, h_px - 4], fill=(220, 180, 70, 255))
-                        tga_buf = io.BytesIO()
-                        im.save(tga_buf, format="TGA")
-                        art_files[rel] = tga_buf.getvalue()
-            except Exception:
-                pass
+            art_files = _generate_procedural_unit_cards(edu_units, default_faction=faction)
 
             export_recipe_bundle(
                 None,
@@ -2300,6 +2273,58 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 media_type="application/zip",
                 headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'},
             )
+
+    def _generate_procedural_unit_cards(
+        units: list[dict[str, Any]],
+        default_faction: str = "england",
+    ) -> dict[str, bytes]:
+        """Generate deterministic RGBA TGA unit + unit_info cards for custom EDU units."""
+        art_files: dict[str, bytes] = {}
+        if not units:
+            return art_files
+        try:
+            import hashlib
+            import io
+            from PIL import Image, ImageDraw
+
+            for udoc in units:
+                udict = str(udoc.get("dictionary") or "").strip()
+                if not udict:
+                    continue
+                owners = [
+                    str(f).strip() for f in (udoc.get("ownership") or []) if str(f).strip()
+                ] or [str(udoc.get("faction") or default_faction).strip() or default_faction]
+                for fac in owners:
+                    seed = hashlib.sha256(
+                        f"{fac}:{udict}:{udoc.get('soldier_model')}:{udoc.get('mount')}".encode("utf-8")
+                    ).digest()
+                    bg = (40 + seed[0] % 120, 30 + seed[1] % 90, 35 + seed[2] % 110, 255)
+                    accent = (180 + seed[3] % 70, 120 + seed[4] % 110, 40 + seed[5] % 100, 255)
+                    for rel, sz in (
+                        (f"data/ui/units/{fac}/#{udict}.tga", (48, 64)),
+                        (f"data/ui/unit_info/{fac}/{udict}_info.tga", (160, 210)),
+                    ):
+                        im = Image.new("RGBA", sz, bg)
+                        dr = ImageDraw.Draw(im)
+                        w_px, h_px = sz
+                        dr.rectangle([2, 2, w_px - 3, h_px - 3], outline=accent, width=max(2, w_px // 24))
+                        dr.polygon(
+                            [
+                                (w_px // 2, h_px // 5),
+                                (w_px * 3 // 4, h_px // 2),
+                                (w_px // 2, h_px * 4 // 5),
+                                (w_px // 4, h_px // 2),
+                            ],
+                            fill=accent,
+                        )
+                        if udoc.get("mount"):
+                            dr.rectangle([4, h_px - max(8, h_px // 8), w_px - 5, h_px - 4], fill=(220, 180, 70, 255))
+                        tga_buf = io.BytesIO()
+                        im.save(tga_buf, format="TGA")
+                        art_files[rel] = tga_buf.getvalue()
+        except Exception:
+            pass
+        return art_files
 
     @app.post("/api/mod/seed-features")
     def api_mod_seed_features(payload: dict[str, Any]) -> dict[str, Any]:
@@ -2337,6 +2362,22 @@ def create_app(config_path: str | None = None) -> FastAPI:
         safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", raw_name).strip("_") or "m2ex_custom_mod"
         spec["mod_id"] = safe_name
 
+        custom_units = list(spec.get("custom_units") or [])
+        edu_units = list((spec.get("edu") or {}).get("units") or [])
+        seen_dicts: set[str] = set()
+        card_units: list[dict[str, Any]] = []
+        for udoc in custom_units + edu_units:
+            udict = str(udoc.get("dictionary") or "").strip()
+            if udict and udict not in seen_dicts:
+                seen_dicts.add(udict)
+                card_units.append(udoc)
+        art_files = _generate_procedural_unit_cards(
+            card_units,
+            default_faction=str(spec.get("default_faction") or "england"),
+        )
+        extra_vanilla_assets = list(spec.get("extra_vanilla_assets") or [])
+        mesh_syntheses = list(spec.get("mesh_syntheses") or [])
+
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             try:
@@ -2347,6 +2388,9 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 None,
                 spec,
                 tmp_path,
+                art_files=art_files,
+                extra_vanilla_assets=extra_vanilla_assets,
+                mesh_syntheses=mesh_syntheses,
                 include_runner=True,
                 include_installer=True,
             )

@@ -265,6 +265,52 @@ def render_hoi_events_module_nut(events: list[dict[str, Any]]) -> str:
     )
 
 
+def render_player_actions_module_nut() -> str:
+    """Render `script/modules/m2ex_player_actions.nut` exposing in-game Refit/Upgrade/Policy actions."""
+    return (
+        "// Auto-loaded M2EX Player Actions Module (script/modules/m2ex_player_actions.nut)\n"
+        "// Provides in-game console / UI helpers: ::m2ex_actions.refit(sett, slot, targetEdu),\n"
+        "// ::m2ex_actions.upgrade(sett, slot), ::m2ex_actions.setPolicy(settName, policy)\n"
+        'local logi = require("lib/m2ex_logistics_runtime")\n\n'
+        "local function _findOwnSettlement(settName) {\n"
+        "    local fac = ::game.localFaction()\n"
+        "    if (fac == null || !fac.valid) return null\n"
+        "    for (local i = 0; i < fac.settlementCount; i++) {\n"
+        "        local s = fac.settlement(i)\n"
+        "        if (s != null && s.valid && s.name == settName) return s\n"
+        "    }\n"
+        "    return null\n"
+        "}\n\n"
+        "local actions = {\n"
+        "    refit = function(settName, unitSlot, targetEdu) {\n"
+        "        local s = _findOwnSettlement(settName)\n"
+        "        if (s == null || s.army == null) return false\n"
+        "        local u = s.army.unit(unitSlot)\n"
+        "        local res = logi.attemptUnitRefit(u, targetEdu, null, true)\n"
+        '        println("[M2EX-Actions] refit -> " + res.code)\n'
+        "        return res.ok\n"
+        "    },\n"
+        "    upgrade = function(settName, unitSlot) {\n"
+        "        local s = _findOwnSettlement(settName)\n"
+        "        if (s == null || s.army == null) return false\n"
+        "        local u = s.army.unit(unitSlot)\n"
+        "        local ok = logi.attemptEquipmentUpgrade(u, null, true, true)\n"
+        '        println("[M2EX-Actions] upgrade -> " + (ok ? "OK" : "INSUFFICIENT_GOODS"))\n'
+        "        return ok\n"
+        "    },\n"
+        "    setPolicy = function(settName, policy) {\n"
+        "        local s = _findOwnSettlement(settName)\n"
+        "        if (s == null) return false\n"
+        "        logi.setSettlementPolicy(s.name, policy)\n"
+        '        println("[M2EX-Actions] policy(" + s.name + ") = " + policy)\n'
+        "        return true\n"
+        "    },\n"
+        "}\n\n"
+        "::m2ex_actions <- actions\n"
+        "return actions\n"
+    )
+
+
 def emit_campaign_squirrel_modules(
     out_dir: str | Path,
     *,
@@ -272,6 +318,7 @@ def emit_campaign_squirrel_modules(
     mongol_invasion: dict[str, Any] | None = None,
     ai_refit_chains: dict[str, list[str]] | None = None,
     hoi_events: list[dict[str, Any]] | None = None,
+    include_player_actions: bool = False,
 ) -> list[str]:
     """Write selected campaign gameplay `.nut` modules under `script/modules/`."""
     out_path = Path(out_dir)
@@ -297,6 +344,11 @@ def emit_campaign_squirrel_modules(
     if hoi_events:
         p = mod_dir / "m2ex_events.nut"
         p.write_bytes(render_hoi_events_module_nut(hoi_events).encode("utf-8"))
+        written.append(str(p))
+
+    if include_player_actions:
+        p = mod_dir / "m2ex_player_actions.nut"
+        p.write_bytes(render_player_actions_module_nut().encode("utf-8"))
         written.append(str(p))
 
     return written
