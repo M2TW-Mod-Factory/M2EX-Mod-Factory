@@ -9,28 +9,45 @@ from orchestrator.squirrel_modules import _sq_literal
 
 
 def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
-    """Render `script/modules/m2ex_reincarnation.nut` for dormant/dead faction rebirth."""
+    """Render `script/modules/m2ex_reincarnation.nut` for reserve faction rebirth & HOI Tag-Switch."""
     return (
-        "// Auto-loaded M2EX Faction Reincarnation Module (script/modules/m2ex_reincarnation.nut)\n"
-        "// Verified against M2EX Squirrel API (Faction.md, Settlement.md, Campaign.md, Army.md)\n\n"
+        "// Auto-loaded M2EX Faction Reincarnation & Tag-Switch Module (script/modules/m2ex_reincarnation.nut)\n"
+        "// Supports reserve faction wake-up, religion-triggered regime change, and player handover.\n\n"
         f"local REBIRTH_RULES = {_sq_literal(rules)}\n"
-        "local triggered = {}\n\n"
+        "local fallbackTriggered = {}\n\n"
+        "local function _triggeredMap() {\n"
+        '    if ("persistent" in getroottable() && ::persistent != null) {\n'
+        '        if (!("m2ex_rebirth" in ::persistent)) {\n'
+        '            ::persistent["m2ex_rebirth"] <- {}\n'
+        "        }\n"
+        '        return ::persistent["m2ex_rebirth"]\n'
+        "    }\n"
+        "    return fallbackTriggered\n"
+        "}\n\n"
         '::events.on("FactionTurnStart", function(e) {\n'
         "    local camp = ::game.campaign()\n"
         "    if (camp == null) return\n"
         "    local turn = camp.turnNumber\n"
+        "    local trig = _triggeredMap()\n"
         "    foreach (idx, rule in REBIRTH_RULES) {\n"
-        "        if (idx in triggered) continue\n"
+        "        local key = idx.tostring()\n"
+        "        if (key in trig) continue\n"
         '        local minTurn = ("min_turn" in rule) ? rule.min_turn : 1\n'
         "        if (turn < minTurn) continue\n"
         "        local fac = camp.factionByName(rule.faction)\n"
         "        if (fac == null || !fac.valid) continue\n"
         "        if (fac.status == 0) {\n"
-        "            triggered[idx] <- true\n"
+        "            trig[key] <- true\n"
         "            continue\n"
         "        }\n"
+        "        local oldFac = null\n"
+        '        if ("source_faction" in rule && rule.source_faction != "") {\n'
+        "            oldFac = camp.factionByName(rule.source_faction)\n"
+        "            if (oldFac == null || !oldFac.valid || oldFac.status != 0) continue\n"
+        '            if ("trigger_religion_id" in rule && oldFac.religionId != rule.trigger_religion_id) continue\n'
+        "        }\n"
         "        local targetSett = null\n"
-        '        local sCount = camp.settlementCount\n'
+        "        local sCount = camp.settlementCount\n"
         "        for (local i = 0; i < sCount; i++) {\n"
         "            local s = camp.settlement(i)\n"
         "            if (s != null && s.valid && s.name == rule.settlement) {\n"
@@ -40,7 +57,17 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "        }\n"
         "        if (targetSett == null) continue\n"
         "        fac.status = 0\n"
+        '        if ("new_religion_id" in rule) fac.religionId = rule.new_religion_id\n'
+        '        if ("ai_label" in rule && rule.ai_label != "") fac.aiLabel = rule.ai_label\n'
         "        if (targetSett.changeOwner(fac, false)) {\n"
+        '            if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
+        "                local toMove = []\n"
+        "                for (local k = 0; k < oldFac.settlementCount; k++) {\n"
+        "                    local os = oldFac.settlement(k)\n"
+        "                    if (os != null && os.valid) toMove.append(os)\n"
+        "                }\n"
+        "                foreach (os in toMove) os.changeOwner(fac, true)\n"
+        "            }\n"
         "            local army = targetSett.createGarrisonArmy()\n"
         '            if (army != null && ("units" in rule)) {\n'
         "                foreach (uSpec in rule.units) {\n"
@@ -49,8 +76,12 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "                    army.createUnit(uSpec.type, exp, 0, 0, -1)\n"
         "                }\n"
         "            }\n"
-        "            triggered[idx] <- true\n"
-        '            println("[M2EX-Rebirth] Revived " + rule.faction + " at " + rule.settlement)\n'
+        '            if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
+        "                fac.isPlayerControlled = 1\n"
+        "                oldFac.isPlayerControlled = 0\n"
+        "            }\n"
+        "            trig[key] <- true\n"
+        '            println("[M2EX-Rebirth] Activated " + rule.faction + " at " + rule.settlement)\n'
         "        }\n"
         "    }\n"
         "})\n\n"
@@ -128,10 +159,12 @@ def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> s
         "        if (sett == null || !sett.valid) continue\n"
         "        local army = sett.army\n"
         "        if (army == null || !army.valid) continue\n"
+        "        army.automerge()\n"
         "        local uCount = army.unitCount\n"
         "        for (local j = 0; j < uCount; j++) {\n"
         "            local u = army.unit(j)\n"
         "            if (u == null || !u.valid || u.isGeneralUnit || u.type == null) continue\n"
+        "            logi.attemptEquipmentUpgrade(u, null, true, true)\n"
         "            local tName = u.type.name\n"
         "            if (tName in CHAINS && CHAINS[tName].len() > 0) {\n"
         "                local nextEdu = CHAINS[tName][0]\n"

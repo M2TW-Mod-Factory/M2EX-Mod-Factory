@@ -234,9 +234,27 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                     "base_cap": 250,
                     "ai_auto_refit": True,
                     "refit_chains": {"Peasant_Archers": ["Squirrel Guard"]},
+                    "equip_gated_units": {"Squirrel Guard": {"firearm": 20.0}},
+                    "settlement_ethnicity": {"London": {"saxon": 0.65, "norman": 0.35}},
+                    "faction_ethnicity": {"england": "norman"},
+                    "aor_units": {"Saxon_Huscarls": "saxon"},
+                    "aor_to_standard_map": {"Saxon_Huscarls": "Squirrel Guard"},
+                    "vassal_tribute_ratio": 0.25,
+                    "decline_region_threshold": 4,
                 },
                 "reincarnation_rules": [
-                    {"faction": "saxons", "settlement": "London", "min_turn": 5, "units": [{"type": "Squirrel Guard", "exp": 2}]}
+                    {
+                        "faction": "saxons",
+                        "source_faction": "england",
+                        "trigger_religion_id": 2,
+                        "new_religion_id": 2,
+                        "settlement": "London",
+                        "min_turn": 5,
+                        "transfer_all_settlements": True,
+                        "handover_player": True,
+                        "ai_label": "balanced",
+                        "units": [{"type": "Squirrel Guard", "exp": 2}],
+                    }
                 ],
                 "mongol_invasion": {
                     "faction": "mongols",
@@ -260,7 +278,16 @@ class TestWebAPIAndDeployment(unittest.TestCase):
 
             logi_lib_txt = (tmp_path / "out" / "script" / "lib" / "m2ex_logistics_runtime.nut").read_text(encoding="utf-8")
             self.assertIn("attemptUnitRefit", logi_lib_txt)
+            self.assertIn("attemptEquipmentUpgrade", logi_lib_txt)
+            self.assertIn("stepSettlementDemographics", logi_lib_txt)
+            self.assertIn("stepVassalRelations", logi_lib_txt)
+            self.assertIn("getReligionMultiplier", logi_lib_txt)
             self.assertIn("unit.type = targetType", logi_lib_txt)
+            self.assertIn('::persistent["m2ex_factory"]', logi_lib_txt)
+
+            reinc_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_reincarnation.nut").read_text(encoding="utf-8")
+            self.assertIn("isPlayerControlled", reinc_txt)
+            self.assertIn("trigger_religion_id", reinc_txt)
 
             logi_mod_txt = (tmp_path / "out" / "script" / "modules" / "m2ex_logistics_turn.nut").read_text(encoding="utf-8")
             self.assertIn('::events.on("FactionTurnStart"', logi_mod_txt)

@@ -20,8 +20,8 @@ static void on_compile_error(
 
 static void register_m2ex_globals(HSQUIRRELVM vm) {
     static const char* kGlobals[] = {
-        "require", "println", "print", "assert", "format",
-        "events", "units", "game", "scripting",
+        "require", "println", "print", "assert", "format", "getroottable",
+        "events", "units", "game", "scripting", "persistent", "Enum",
         "campaignVoice", "unitAudio",
         "settlements", "factions", "armies", "characters",
         "buildings", "regions", "diplomacy", "religion",
@@ -38,7 +38,7 @@ static void register_m2ex_globals(HSQUIRRELVM vm) {
     }
     sq_poptop(vm);
     static const char* kConstBuiltins[] = {
-        "require", "println", "print", "assert", "format",
+        "require", "println", "print", "assert", "format", "getroottable",
         "abs", "min", "max", "clamp", "sqrt", "sin", "cos", "atan2",
         "floor", "ceil", "round", "rand", "srand",
         nullptr
