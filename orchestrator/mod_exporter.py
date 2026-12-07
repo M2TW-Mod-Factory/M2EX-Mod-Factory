@@ -857,6 +857,27 @@ def compile_mod_from_spec_json(
         raise ValueError(
             "Invalid mod spec: top-level 'units' is not supported; nest unit records under 'edu.units'."
         )
+    if spec.get("features") and spec.get("base_mod_id") and spec.get("auto_seed_features", True):
+        from orchestrator.feature_preset_builder import seed_feature_defaults_from_base
+
+        seeded = seed_feature_defaults_from_base(
+            cfg,
+            str(spec["base_mod_id"]),
+            dict(spec["features"]),
+        )
+        merged = copy.deepcopy(seeded)
+        for k, v in spec.items():
+            if isinstance(v, dict) and isinstance(merged.get(k), dict):
+                base_d = copy.deepcopy(merged[k])
+                for sk, sv in v.items():
+                    if isinstance(sv, dict) and isinstance(base_d.get(sk), dict):
+                        base_d[sk].update(sv)
+                    else:
+                        base_d[sk] = copy.deepcopy(sv)
+                merged[k] = base_d
+            else:
+                merged[k] = copy.deepcopy(v)
+        spec = merged
     out_path = Path(out_dir)
     data_dir = out_path / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -929,9 +950,11 @@ def compile_mod_from_spec_json(
                 cs_path.write_bytes(stub)
                 files_written.append(str(cs_path))
         dex_overrides = dict(spec.get("descr_ex") or {}) if isinstance(spec.get("descr_ex"), dict) else {}
+        new_factions = list(spec.get("new_factions") or [])
         reserve_factions = list(spec.get("reserve_factions") or [])
-        if reserve_factions:
+        if new_factions or reserve_factions:
             base_mod = str(spec.get("base_mod_id") or "vanilla@m2tw").strip()
+            camp_pref = str(spec.get("campaign") or "imperial_campaign").strip()
             factions_map: dict[str, dict[str, Any]] = copy.deepcopy(spec.get("factions") or {})
             strat_doc: dict[str, Any] = copy.deepcopy(spec.get("descr_strat") or {})
             try:
@@ -955,6 +978,11 @@ def compile_mod_from_spec_json(
                             s_row = conn.execute(
                                 "SELECT cr.doc_json FROM config_records cr "
                                 "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                                "WHERE mr.mod_id = ? AND cr.kind = 'descr_strat' AND mr.record_key = ? LIMIT 1",
+                                (base_mod, camp_pref),
+                            ).fetchone() or conn.execute(
+                                "SELECT cr.doc_json FROM config_records cr "
+                                "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
                                 "WHERE mr.mod_id = ? AND cr.kind = 'descr_strat' ORDER BY mr.rowid LIMIT 1",
                                 (base_mod,),
                             ).fetchone()
@@ -966,6 +994,83 @@ def compile_mod_from_spec_json(
                 pass
 
             if factions_map:
+                for nf in new_factions:
+                    if not isinstance(nf, dict):
+                        continue
+                    fname = str(nf.get("faction") or "").strip()
+                    if not fname:
+                        continue
+                    tpl_name = str(nf.get("template") or "hre")
+                    tpl = copy.deepcopy(factions_map.get(tpl_name) or next(iter(factions_map.values())))
+                    tpl["faction"] = fname
+                    if nf.get("culture"):
+                        tpl["culture"] = nf["culture"]
+                    if nf.get("religion"):
+                        tpl["religion"] = nf["religion"]
+                    if nf.get("primary_colour"):
+                        tpl["primary_colour"] = nf["primary_colour"]
+                    if nf.get("secondary_colour"):
+                        tpl["secondary_colour"] = nf["secondary_colour"]
+                    factions_map[fname] = tpl
+
+                    if strat_doc:
+                        play = list(strat_doc.get("playable") or [])
+                        nonplay = list(strat_doc.get("nonplayable") or [])
+                        if nf.get("playable", True):
+                            if fname not in play:
+                                play.append(fname)
+                            strat_doc["playable"] = play
+                        else:
+                            if fname not in nonplay and fname not in play:
+                                nonplay.append(fname)
+                            strat_doc["nonplayable"] = nonplay
+
+                        sf_map = dict(strat_doc.get("factions") or {})
+                        want_regions = {str(r).strip() for r in (nf.get("starting_settlements") or []) if str(r).strip()}
+                        moved_setts = []
+                        if want_regions:
+                            for owner_doc in sf_map.values():
+                                kept = []
+                                for s_item in owner_doc.get("settlements") or []:
+                                    if str(s_item.get("region") or "").strip() in want_regions:
+                                        moved_setts.append(s_item)
+                                    else:
+                                        kept.append(s_item)
+                                owner_doc["settlements"] = kept
+                        chars = list(nf.get("characters") or [])
+                        if not chars and isinstance(nf.get("leader"), dict):
+                            ld = nf["leader"]
+                            chars.append({
+                                "name": str(ld.get("name") or "Grand Master"),
+                                "type": "named character",
+                                "age": int(ld.get("age", 40)),
+                                "gender": "male",
+                                "is_leader": True,
+                                "is_heir": False,
+                                "x": int(ld.get("x", 155)),
+                                "y": int(ld.get("y", 155)),
+                                "label": "",
+                                "portrait": "",
+                                "sub_faction": "",
+                                "ancillaries": [],
+                                "traits": [
+                                    {"trait": "Factionleader", "level": 1},
+                                    {"trait": "GoodCommander", "level": 2},
+                                    {"trait": "ReligionStarter", "level": 1},
+                                ],
+                                "army": list(ld.get("army") or [{"unit": "NE Bodyguard", "exp": 1, "armour": 0, "weapon_lvl": 0}]),
+                            })
+                        sf_map[fname] = {
+                            "faction": fname,
+                            "ai_label": str(nf.get("ai_label") or "balanced"),
+                            "denari": int(nf.get("denari", 10000)),
+                            "denari_kings_purse": int(nf.get("denari_kings_purse", 2000)),
+                            "settlements": moved_setts,
+                            "characters": chars,
+                            "character_records": [],
+                        }
+                        strat_doc["factions"] = sf_map
+
                 for rf in reserve_factions:
                     if not isinstance(rf, dict):
                         continue
