@@ -1203,6 +1203,34 @@ def compile_mod_from_spec_json(
         for blk in edb_blocks:
             for m in re.findall(r"hidden_resource\s+([A-Za-z0-9_]+)", blk):
                 hr_set.add(m)
+        try:
+            db_p = fdb.db_path(cfg)
+            if db_p.is_file():
+                conn = fdb.connect(cfg, readonly=True)
+                try:
+                    trade_res = {
+                        r[0].lower()
+                        for r in conn.execute(
+                            "SELECT mr.record_key FROM mod_record_refs mr "
+                            "JOIN config_records cr ON mr.record_sha256 = cr.record_sha256 "
+                            "WHERE mr.mod_id = ? AND cr.kind = 'resource'",
+                            (base_mod,),
+                        ).fetchall()
+                    }
+                    for (r_str,) in conn.execute(
+                        "SELECT cr.doc_json FROM config_records cr "
+                        "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                        "WHERE mr.mod_id = ? AND cr.kind = 'region'",
+                        (base_mod,),
+                    ).fetchall():
+                        rdoc = json.loads(r_str)
+                        for tok in rdoc.get("resources") or []:
+                            if isinstance(tok, str) and tok.strip() and tok.lower() not in trade_res:
+                                hr_set.add(tok.strip())
+                finally:
+                    conn.close()
+        except Exception:
+            pass
         hr_header = f"hidden_resources {' '.join(sorted(hr_set))}\n\n" if hr_set else ""
         edb_out = data_dir / "export_descr_buildings.txt"
         edb_out.write_text(hr_header + "\n".join(edb_blocks), encoding="utf-8")
