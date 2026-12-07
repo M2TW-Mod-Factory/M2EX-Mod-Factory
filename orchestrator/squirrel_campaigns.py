@@ -76,6 +76,12 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "            handedOver = true\n"
         "        }\n"
         "        if (targetSett.changeOwner(fac, false)) {\n"
+        "            if (fac.leader == null) {\n"
+        '                local ch = fac.createCharacter("named character", 32, "Friedrich", "Friedrich von Hohenzollern", -1, "", targetSett.tileX, targetSett.tileY)\n'
+        "                if (ch != null && ch.record != null) {\n"
+        "                    fac.setLeader(ch.record, true)\n"
+        "                }\n"
+        "            }\n"
         '            if (oldFac != null && ("transfer_all_settlements" in rule) && rule.transfer_all_settlements) {\n'
         "                local toMove = []\n"
         "                for (local k = 0; k < oldFac.settlementCount; k++) {\n"
