@@ -1028,17 +1028,10 @@ def compile_mod_from_spec_json(
                     if strat_doc:
                         play = list(strat_doc.get("playable") or [])
                         nonplay = list(strat_doc.get("nonplayable") or [])
-                        unlock = list(strat_doc.get("unlockable") or [])
                         if nf.get("playable", True):
                             if fname not in play:
-                                max_slots = int(spec.get("max_playable_slots", 17))
-                                while len(play) >= max_slots and play:
-                                    demoted = play.pop()
-                                    if demoted not in unlock and demoted not in nonplay:
-                                        unlock.append(demoted)
                                 play.append(fname)
                             strat_doc["playable"] = play
-                            strat_doc["unlockable"] = unlock
                         else:
                             if fname not in nonplay and fname not in play:
                                 nonplay.append(fname)
@@ -1144,6 +1137,39 @@ def compile_mod_from_spec_json(
                     s_out.parent.mkdir(parents=True, exist_ok=True)
                     s_out.write_bytes(serialize_descr_strat_text(strat_doc).encode("utf-8"))
                     files_written.append(str(s_out))
+                    playable_cnt = len(strat_doc.get("playable") or [])
+                    if playable_cnt > 21:
+                        try:
+                            from m2tw_indexer.parsers.menu_lnt import ensure_campaign_faction_slots
+
+                            db_p = fdb.db_path(cfg)
+                            if db_p.is_file():
+                                conn = fdb.connect(cfg, readonly=True)
+                                try:
+                                    lnt_row = conn.execute(
+                                        "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                        "WHERE f.mod_id = ? AND f.rel_path = 'data/menu/mtw2.lnt' LIMIT 1",
+                                        (base_mod,),
+                                    ).fetchone()
+                                    if lnt_row:
+                                        obj_base = cfg.media_objects_dir if lnt_row["vault"] == "media" else cfg.data_objects_dir
+                                        lnt_obj = fdb.object_path(obj_base, lnt_row["sha256"]) if hasattr(fdb, "object_path") else None
+                                        if lnt_obj is None:
+                                            from m2tw_core.cas import object_path as _obj_path
+                                            lnt_obj = _obj_path(obj_base, lnt_row["sha256"])
+                                        if lnt_obj.is_file():
+                                            patched_lnt = ensure_campaign_faction_slots(
+                                                lnt_obj.read_text(encoding="utf-8", errors="replace"),
+                                                playable_cnt,
+                                            )
+                                            m_out = data_dir / "menu" / "mtw2.lnt"
+                                            m_out.parent.mkdir(parents=True, exist_ok=True)
+                                            m_out.write_bytes(patched_lnt.encode("utf-8"))
+                                            files_written.append(str(m_out))
+                                finally:
+                                    conn.close()
+                        except Exception:
+                            pass
                 cur_max = int(dex_overrides.get("max_factions", 31))
                 if len(factions_map) > cur_max:
                     dex_overrides["max_factions"] = len(factions_map)
