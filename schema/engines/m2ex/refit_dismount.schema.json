@@ -12,7 +12,18 @@
       "additionalProperties": false,
       "properties": {
         "allow_outside_settlement": { "type": "boolean" },
-        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 }
+        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 },
+        "native_edu_dismount": { "type": "boolean" }
+      }
+    },
+    "equipment_upgrade": {
+      "type": "object",
+      "required": ["native_engine", "preserve_experience", "uses_custom_logistics_resources"],
+      "additionalProperties": false,
+      "properties": {
+        "native_engine": { "type": "boolean", "const": true },
+        "preserve_experience": { "type": "boolean" },
+        "uses_custom_logistics_resources": { "type": "boolean" }
       }
     },
     "refit": {
@@ -21,7 +32,9 @@
       "additionalProperties": false,
       "properties": {
         "requires_settlement": { "type": "boolean", "const": true },
-        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 }
+        "exp_delta": { "type": "integer", "minimum": -9, "maximum": 0 },
+        "retype_via_squirrel_unit_type": { "type": "boolean", "const": true },
+        "uses_custom_logistics_resources": { "type": "boolean" }
       }
     },
     "dismount_pairs": {
