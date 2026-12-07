@@ -64,12 +64,15 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         '        if ("ai_label" in rule && rule.ai_label != "") fac.aiLabel = rule.ai_label\n'
         '        local handedOver = false\n'
         '        if (oldFac != null && ("handover_player" in rule) && rule.handover_player && oldFac.isPlayerControlled != 0) {\n'
-        "            fac.isPlayerControlled = 1\n"
-        "            oldFac.isPlayerControlled = 0\n"
         "            if (oldFac.money > 0) {\n"
         "                fac.money = fac.money + oldFac.money\n"
         "                oldFac.money = 0\n"
         "            }\n"
+        '            if (fac.isPlayerControlled == 0) {\n'
+        '                ::game.runConsoleCommand("control", rule.faction)\n'
+        "            }\n"
+        "            if (fac.isPlayerControlled == 0) fac.isPlayerControlled = 1\n"
+        "            if (oldFac.isPlayerControlled != 0) oldFac.isPlayerControlled = 0\n"
         "            handedOver = true\n"
         "        }\n"
         "        if (targetSett.changeOwner(fac, false)) {\n"
