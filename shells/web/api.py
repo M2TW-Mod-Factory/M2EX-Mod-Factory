@@ -2349,7 +2349,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
     @app.get("/api/mod/sample-spec")
     def api_mod_sample_spec(name: str = "teutonic_prussia_exp") -> dict[str, Any]:
         import json as _json
-        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") or "teutonic_prussia_exp"
+        import re as _re
+        safe = _re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") or "teutonic_prussia_exp"
         sample_path = Path("exports") / f"{safe}.json"
         if sample_path.is_file():
             return {"ok": True, "spec": _json.loads(sample_path.read_text(encoding="utf-8"))}

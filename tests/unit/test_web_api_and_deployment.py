@@ -406,6 +406,10 @@ class TestWebAPIAndDeployment(unittest.TestCase):
                 self.assertEqual(r_seed.status_code, 200)
                 self.assertTrue(r_seed.json()["ok"])
 
+                r_sample = client.get("/api/mod/sample-spec?name=teutonic_prussia_exp")
+                self.assertEqual(r_sample.status_code, 200)
+                self.assertTrue(r_sample.json()["ok"])
+
                 r_val = client.post("/api/mod/validate-spec", json={"features": {"hoi_logistics_refit": True}, "logistics": {}})
                 self.assertEqual(r_val.status_code, 200)
                 self.assertFalse(r_val.json()["ok"])
