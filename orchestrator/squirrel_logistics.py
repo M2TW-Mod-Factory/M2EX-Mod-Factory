@@ -151,8 +151,10 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         "local function attemptEquipmentUpgrade(unit, goodsCost = null, raiseArmour = true, raiseWeapon = true) {\n"
         "    if (unit == null || !unit.valid) return false\n"
         "    local army = unit.army\n"
-        "    if (army == null || !army.valid || army.settlement == null) return false\n"
-        "    local st = _ensureStock(_state().settlements, army.settlement.name)\n"
+        "    if (army == null || !army.valid) return false\n"
+        "    local sett = army.inSettlement()\n"
+        "    if (sett == null) return false\n"
+        "    local st = _ensureStock(_state().settlements, sett.name)\n"
         '    local costMap = (goodsCost != null) ? goodsCost : { armor = 15.0, melee = 10.0 }\n'
         "    foreach (g, amt in costMap) {\n"
         "        if (_stockGet(st, g) < amt.tofloat()) return false\n"
@@ -172,14 +174,17 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         '        return { ok = false, code = "E205_GENERAL_FROZEN" }\n'
         "    }\n"
         "    local army = unit.army\n"
-        "    if (army == null || !army.valid || army.settlement == null) {\n"
+        "    if (army == null || !army.valid) {\n"
+        '        return { ok = false, code = "E201_NOT_IN_SETTLEMENT" }\n'
+        "    }\n"
+        "    local sett = army.inSettlement()\n"
+        "    if (sett == null) {\n"
         '        return { ok = false, code = "E201_NOT_IN_SETTLEMENT" }\n'
         "    }\n"
         "    local targetType = ::units.get(targetEduName)\n"
         "    if (targetType == null) {\n"
         '        return { ok = false, code = "E204_UNKNOWN_TARGET_EDU" }\n'
         "    }\n"
-        "    local sett = army.settlement\n"
         "    local st = _ensureStock(_state().settlements, sett.name)\n"
         "    local costMap = (goodsCost != null) ? goodsCost : DEFAULT_REFIT_COST\n"
         "    foreach (g, amt in costMap) {\n"

@@ -293,3 +293,124 @@ def parse_modeldb_text(text: str) -> dict[str, dict[str, Any]]:
 def parse_modeldb_file(path: Path) -> dict[str, dict[str, Any]]:
     """Read and parse battle_models.modeldb."""
     return parse_modeldb_text(path.read_text(encoding="latin-1", errors="ignore"))
+
+
+def _fmt_boost_len_str(val: str) -> str:
+    return f"{len(val)} {val}" if val else "0"
+
+
+def patch_modeldb_for_added_factions(
+    raw_text: str,
+    added_factions: list[tuple[str, str]],
+) -> str:
+    """Losslessly clone template faction texture/attachment entries in Boost modeldb for added factions."""
+    pairs = [(nf.strip(), (tf or "hre").strip()) for nf, tf in added_factions if nf and nf.strip()]
+    if not pairs or not raw_text:
+        return raw_text
+
+    headers = list(_MODEL_START_RE.finditer(raw_text))
+    if not headers:
+        return raw_text
+
+    edits: list[tuple[int, int, str]] = []
+    for idx_h, m in enumerate(headers):
+        if len(m.group(2)) != int(m.group(1)):
+            continue
+        block_end = headers[idx_h + 1].start() if idx_h + 1 < len(headers) else len(raw_text)
+        c = _BoostCursor(raw_text, m.end(2), block_end)
+        try:
+            float(c.read_token())
+            c.peek_two_zeros()
+            lod_count = c.read_int()
+            if lod_count <= 0 or lod_count > 16:
+                continue
+            c.peek_two_zeros()
+            for _ in range(lod_count):
+                c.read_len_str()
+                c.read_token()
+            c.peek_two_zeros()
+            c.skip_ws()
+            tc_start = c.pos
+            tex_count = c.read_int()
+            tc_end = c.pos
+            if tex_count < 0 or tex_count > 256:
+                continue
+            c.peek_two_zeros()
+            ftex: list[tuple[str, str, str, str]] = []
+            for _ in range(tex_count):
+                ftex.append((
+                    c.read_len_str().strip(),
+                    c.read_len_str().strip(),
+                    c.read_len_str().strip(),
+                    c.read_len_str().strip(),
+                ))
+            tex_insert_pos = c.pos
+
+            c.peek_two_zeros()
+            c.skip_ws()
+            ac_start = c.pos
+            att_count = c.read_int()
+            ac_end = c.pos
+            if att_count < 0 or att_count > 256:
+                continue
+            c.peek_two_zeros()
+            fatt: list[tuple[str, str, str, int]] = []
+            for _ in range(att_count):
+                fatt.append((
+                    c.read_len_str().strip(),
+                    c.read_len_str().strip(),
+                    c.read_len_str().strip(),
+                    c.read_int(),
+                ))
+            att_insert_pos = c.pos
+
+            if ftex:
+                by_fac = {x[0].lower(): x for x in ftex}
+                add_tex_parts: list[str] = []
+                for nf, tf in pairs:
+                    if nf.lower() in by_fac:
+                        continue
+                    tpl = (
+                        by_fac.get(tf.lower())
+                        or by_fac.get("hre")
+                        or by_fac.get("england")
+                        or by_fac.get("france")
+                        or next((x for x in ftex if x[0].lower() != "slave"), ftex[0])
+                    )
+                    add_tex_parts.append(
+                        f" {_fmt_boost_len_str(nf)} {_fmt_boost_len_str(tpl[1])} "
+                        f"{_fmt_boost_len_str(tpl[2])} {_fmt_boost_len_str(tpl[3])}"
+                    )
+                if add_tex_parts:
+                    edits.append((tc_start, tc_end, str(tex_count + len(add_tex_parts))))
+                    edits.append((tex_insert_pos, tex_insert_pos, "".join(add_tex_parts)))
+
+            if fatt:
+                by_fac_a = {x[0].lower(): x for x in fatt}
+                add_att_parts: list[str] = []
+                for nf, tf in pairs:
+                    if nf.lower() in by_fac_a:
+                        continue
+                    tpl = (
+                        by_fac_a.get(tf.lower())
+                        or by_fac_a.get("hre")
+                        or by_fac_a.get("england")
+                        or by_fac_a.get("france")
+                        or next((x for x in fatt if x[0].lower() != "slave"), fatt[0])
+                    )
+                    add_att_parts.append(
+                        f" {_fmt_boost_len_str(nf)} {_fmt_boost_len_str(tpl[1])} "
+                        f"{_fmt_boost_len_str(tpl[2])} {tpl[3]}"
+                    )
+                if add_att_parts:
+                    edits.append((ac_start, ac_end, str(att_count + len(add_att_parts))))
+                    edits.append((att_insert_pos, att_insert_pos, "".join(add_att_parts)))
+        except Exception:
+            continue
+
+    if not edits:
+        return raw_text
+    out = raw_text
+    for s, e, rep in sorted(edits, key=lambda x: (x[0], x[1]), reverse=True):
+        out = out[:s] + rep + out[e:]
+    return out

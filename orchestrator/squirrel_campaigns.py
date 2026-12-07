@@ -47,10 +47,12 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         '            if ("trigger_religion_id" in rule && oldFac.religionId != rule.trigger_religion_id) continue\n'
         "        }\n"
         "        local targetSett = null\n"
+        '        local rName = rule.settlement\n'
+        '        local sNameShort = (rName.len() > 9 && rName.slice(rName.len() - 9) == "_Province") ? rName.slice(0, rName.len() - 9) : rName\n'
         "        local sCount = camp.settlementCount\n"
         "        for (local i = 0; i < sCount; i++) {\n"
         "            local s = camp.settlement(i)\n"
-        "            if (s != null && s.valid && s.name == rule.settlement) {\n"
+        "            if (s != null && s.valid && (s.name == rName || s.name == sNameShort)) {\n"
         "                targetSett = s\n"
         "                break\n"
         "            }\n"
@@ -68,7 +70,7 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "                }\n"
         "                foreach (os in toMove) os.changeOwner(fac, true)\n"
         "            }\n"
-        "            local army = targetSett.createGarrisonArmy()\n"
+        "            local army = (targetSett.army != null) ? targetSett.army : targetSett.createGarrisonArmy()\n"
         '            if (army != null && ("units" in rule)) {\n'
         "                foreach (uSpec in rule.units) {\n"
         "                    if (army.unitCount >= 20) break\n"
@@ -159,7 +161,7 @@ def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> s
         "        if (sett == null || !sett.valid) continue\n"
         "        local army = sett.army\n"
         "        if (army == null || !army.valid) continue\n"
-        "        army.automerge()\n"
+        "        army.mergeUnits()\n"
         "        local uCount = army.unitCount\n"
         "        for (local j = 0; j < uCount; j++) {\n"
         "            local u = army.unit(j)\n"
@@ -223,8 +225,7 @@ def render_hoi_events_module_nut(events: list[dict[str, Any]]) -> str:
         "    local camp = ::game.campaign()\n"
         "    if (camp == null) return\n"
         "    local turn = camp.turnNumber\n"
-        "    local st = _evState()\n"
-        "    local counterText = camp.counters()\n\n"
+        "    local st = _evState()\n\n"
         "    foreach (ev in HOI_EVENTS) {\n"
         "        local id = ev.id\n"
         "        if (id in st.resolved) continue\n"
@@ -232,10 +233,10 @@ def render_hoi_events_module_nut(events: list[dict[str, Any]]) -> str:
         '        local isChoice = ("is_choice" in ev) ? ev.is_choice : false\n\n'
         "        if (id in st.fired) {\n"
         "            if (isChoice && fac.isPlayerControlled != 0) {\n"
-        '                if (counterText.find(id + "_accepted = 1") != null) {\n'
+        '                if (camp.getCounter(id + "_accepted") == 1) {\n'
         '                    if ("on_accept" in ev) _applyOutcome(fac, ev.on_accept)\n'
         "                    st.resolved[id] <- true\n"
-        '                } else if (counterText.find(id + "_declined = 1") != null) {\n'
+        '                } else if (camp.getCounter(id + "_declined") == 1) {\n'
         '                    if ("on_decline" in ev) _applyOutcome(fac, ev.on_decline)\n'
         "                    st.resolved[id] <- true\n"
         "                }\n"

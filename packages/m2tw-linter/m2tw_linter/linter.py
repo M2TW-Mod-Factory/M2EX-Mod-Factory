@@ -43,6 +43,10 @@ def lint_modeldb_char_counts(text: str, source_file: str = "data/unit_models/bat
         stripped = raw.strip()
         if not stripped:
             continue
+        # Single-line vanilla Boost serialization::archive dumps contain all models on line 1;
+        # line-oriented <len> <token> checks only apply to multi-line / synthesized modeldb files.
+        if stripped.startswith("22 serialization::archive") and len(stripped) > 1000:
+            continue
         m = _MODELDB_LEN_RE.match(stripped)
         if not m:
             continue

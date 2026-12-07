@@ -1485,6 +1485,96 @@ def compile_mod_from_spec_json(
                                                     dc_out = data_dir / "descr_character.txt"
                                                     dc_out.write_bytes(("\n".join(dc_lines) + "\n").encode("utf-8"))
                                                     files_written.append(str(dc_out))
+
+                                    # Patch data/descr_names.txt so added/reserve factions can generate names
+                                    # for new characters/spouses/candidates (prevents character_db.cpp:1352 assert).
+                                    dn_base_row = conn.execute(
+                                        "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                        "WHERE f.mod_id = ? AND LOWER(f.rel_path) = 'data/descr_names.txt' LIMIT 1",
+                                        (base_mod,),
+                                    ).fetchone()
+                                    if dn_base_row:
+                                        dn_raw = _read_vault_text(cfg, dn_base_row["sha256"], dn_base_row["vault"])
+                                        if dn_raw:
+                                            def _extract_name_blocks(txt_in: str) -> dict[str, list[str]]:
+                                                blocks: dict[str, list[str]] = {}
+                                                cur_fac: str | None = None
+                                                cur_lines: list[str] = []
+                                                for raw_ln in txt_in.splitlines():
+                                                    m_fn = re.match(r"^\s*faction:\s*([A-Za-z0-9_]+)\b", raw_ln, re.IGNORECASE)
+                                                    if m_fn:
+                                                        if cur_fac is not None:
+                                                            blocks[cur_fac] = cur_lines
+                                                        cur_fac = m_fn.group(1).lower()
+                                                        cur_lines = [raw_ln]
+                                                    elif cur_fac is not None:
+                                                        cur_lines.append(raw_ln)
+                                                if cur_fac is not None:
+                                                    blocks[cur_fac] = cur_lines
+                                                return blocks
+
+                                            base_blocks = _extract_name_blocks(dn_raw)
+                                            dlc_blocks: dict[str, list[str]] = {}
+                                            for dn_r in conn.execute(
+                                                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                                "WHERE (LOWER(f.rel_path) LIKE '%/data/descr_names.txt' OR LOWER(f.rel_path) = 'data/descr_names.txt') "
+                                                "AND f.mod_id != ? ORDER BY f.mod_id",
+                                                (base_mod,),
+                                            ).fetchall():
+                                                d_txt = _read_vault_text(cfg, dn_r["sha256"], dn_r["vault"])
+                                                if d_txt:
+                                                    for k_f, v_b in _extract_name_blocks(d_txt).items():
+                                                        dlc_blocks.setdefault(k_f, v_b)
+
+                                            dn_lines = dn_raw.splitlines()
+                                            dn_changed = False
+                                            for nf in all_added_factions:
+                                                if not isinstance(nf, dict):
+                                                    continue
+                                                fname = str(nf.get("faction") or "").strip().lower()
+                                                tpl_name = str(nf.get("template") or "hre").strip().lower()
+                                                if not fname or fname in base_blocks:
+                                                    continue
+                                                src_b = dlc_blocks.get(fname) or base_blocks.get(tpl_name) or dlc_blocks.get(tpl_name)
+                                                if src_b:
+                                                    dn_lines.append("")
+                                                    dn_lines.append(f"faction: {fname}")
+                                                    dn_lines.extend(src_b[1:])
+                                                    base_blocks[fname] = src_b
+                                                    dn_changed = True
+                                            if dn_changed:
+                                                dn_out = data_dir / "descr_names.txt"
+                                                dn_out.write_bytes(("\n".join(dn_lines) + "\n").encode("utf-8"))
+                                                files_written.append(str(dn_out))
+
+                                        # Patch data/unit_models/battle_models.modeldb so added factions have 3D unit textures in battle
+                                        if not ((spec.get("modeldb") or {}).get("models")):
+                                            mdb_row = conn.execute(
+                                                "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                                "WHERE f.mod_id = ? AND LOWER(f.rel_path) = 'data/unit_models/battle_models.modeldb' LIMIT 1",
+                                                (base_mod,),
+                                            ).fetchone()
+                                            if mdb_row:
+                                                mdb_bytes = _read_vault_bytes(cfg, mdb_row["sha256"], mdb_row["vault"])
+                                                if mdb_bytes:
+                                                    from m2tw_modeldb.modeldb import patch_modeldb_for_added_factions
+
+                                                    added_pairs = [
+                                                        (
+                                                            str(nf.get("faction") or "").strip(),
+                                                            str(nf.get("template") or "hre").strip(),
+                                                        )
+                                                        for nf in all_added_factions
+                                                        if isinstance(nf, dict) and str(nf.get("faction") or "").strip()
+                                                    ]
+                                                    mdb_raw = mdb_bytes.decode("latin-1", errors="ignore")
+                                                    mdb_patched = patch_modeldb_for_added_factions(mdb_raw, added_pairs)
+                                                    if mdb_patched != mdb_raw:
+                                                        mdb_dir = data_dir / "unit_models"
+                                                        mdb_dir.mkdir(parents=True, exist_ok=True)
+                                                        mdb_out = mdb_dir / "battle_models.modeldb"
+                                                        mdb_out.write_bytes(mdb_patched.encode("latin-1", errors="ignore"))
+                                                        files_written.append(str(mdb_out))
                                 finally:
                                     conn.close()
                         except Exception:
