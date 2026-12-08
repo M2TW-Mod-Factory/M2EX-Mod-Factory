@@ -2,50 +2,18 @@
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 import os
-import re
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
-from m2tw_core.backup import load_backup_manifest, pack_cloud_backup
-from m2tw_core.cas import object_path
-from m2tw_indexer.catalog import enrich_units_catalog_from_cas, list_base_factions_and_mounts
 from m2tw_core.config import FactoryConfig
-from orchestrator.convert import convert_mod_to_m2ex
-from m2tw_core.doctor import run_doctor
-from m2tw_indexer.fetch_url import FetchJobManager, get_fetch_job, list_fetch_jobs, start_fetch_and_ingest_job
-from m2tw_core.fonts import list_fonts_status, setup_fonts
-from m2tw_indexer.gc import gc_orphaned_objects, remove_mod_index
-from m2tw_indexer.ingest import ingest_mod
-from m2tw_indexer.parsers.edu import parse_edu_text
-from orchestrator.project import build_project, init_project
-from m2tw_indexer.reconstruct import load_mod_index, reconstruct_mod
-from m2tw_atlas.material_upgrade import upgrade_normal_image
-from m2tw_atlas.reskin import (
-    generate_ug_reskin_bundle,
-    list_unit_textures_from_cas,
-)
-from m2tw_studio.composer_service import (
-    get_mesh3d_bundle,
-    get_unit_mesh3d_bundle,
-    list_anim_slots,
-    list_composer_parts,
-    list_composer_skeletons,
-    load_skeleton_anim,
-    preview_composed_3d,
-    render_composer_envmap_png,
-    render_texture_preview_png as _render_texture_preview_png,
-    render_tga_to_png as _render_tga_to_png,
-)
-from m2tw_linter.validate import validate_mod_dir
+from m2tw_indexer.fetch_url import FetchJobManager
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 logger = logging.getLogger(__name__)
@@ -299,7 +267,10 @@ def create_app(config_path: str | None = None) -> FastAPI:
         return HTMLResponse(p.read_text(encoding="utf-8"))
 
     from .mod_compiler_api import api_mod_compile_spec_zip, router as mod_compiler_router
+    from .showcase_api import router as showcase_router
     from .ui_art_api import router as ui_art_router
+    from .asset_domains_api import router as asset_domains_router
+    from .texture_api import router as texture_router
     from .composer_api import router as composer_router
     from .catalog_vault_api import FETCH_JOBS, router as catalog_vault_router
     from .legacy_projects_api import router as legacy_projects_router
@@ -320,7 +291,10 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
     for r in (
         mod_compiler_router,
+        showcase_router,
         ui_art_router,
+        asset_domains_router,
+        texture_router,
         composer_router,
         catalog_vault_router,
         legacy_projects_router,

@@ -2,45 +2,25 @@
 from __future__ import annotations
 
 import io
-import json
 import logging
-import os
-import re
-import subprocess
-from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from m2tw_core.backup import load_backup_manifest, pack_cloud_backup
 from m2tw_core.cas import object_path
-from m2tw_core.config import FactoryConfig
 from m2tw_indexer.catalog import enrich_units_catalog_from_cas, list_base_factions_and_mounts
 from m2tw_indexer.fetch_url import FetchJobManager, get_fetch_job, list_fetch_jobs, start_fetch_and_ingest_job
 from m2tw_indexer.gc import gc_orphaned_objects, remove_mod_index
 from m2tw_indexer.ingest import ingest_mod
-from m2tw_indexer.parsers.edu import parse_edu_text
-from m2tw_indexer.reconstruct import load_mod_index, reconstruct_mod
+from m2tw_indexer.reconstruct import reconstruct_mod
 from m2tw_atlas.material_upgrade import upgrade_normal_image
-from m2tw_atlas.reskin import generate_ug_reskin_bundle, list_unit_textures_from_cas
-from m2tw_linter.validate import validate_mod_dir
-from m2tw_studio.composer_service import (
-    get_mesh3d_bundle,
-    get_unit_mesh3d_bundle,
-    list_anim_slots,
-    list_composer_parts,
-    list_composer_skeletons,
-    load_skeleton_anim,
-    preview_composed_3d,
-    render_composer_envmap_png,
-    render_texture_preview_png as _render_texture_preview_png,
-    render_tga_to_png as _render_tga_to_png,
-)
+from m2tw_atlas.reskin import list_unit_textures_from_cas
+from m2tw_studio.composer_service import get_unit_mesh3d_bundle, render_texture_preview_png as _render_texture_preview_png, render_tga_to_png as _render_tga_to_png
 from orchestrator.convert import convert_mod_to_m2ex
-from orchestrator.project import build_project, init_project
-from shells.web.deps import STATIC_DIR, get_cfg as _cfg, load_catalog as _load_catalog
+from shells.web.deps import get_cfg as _cfg, load_catalog as _load_catalog
 
 logger = logging.getLogger(__name__)
 
