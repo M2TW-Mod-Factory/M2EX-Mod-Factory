@@ -9,6 +9,7 @@ edits, audited for missing SHA256 vault assets, and exported to a complete
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -63,9 +64,33 @@ def connect_project_db(db_path: Path | str) -> sqlite3.Connection:
             updated_count INTEGER NOT NULL DEFAULT 0,
             summary_json TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS bom_items (
+            logical_key TEXT PRIMARY KEY,
+            pn TEXT NOT NULL,
+            section TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            source_name TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
     return conn
+
+
+def compute_bom_pn(obj: Any) -> str:
+    """Compute deterministic 256-bit SHA256 Part Number (PN) for any BOM item or fragment."""
+    canonical = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _item_identity(item: Any) -> str | None:
+    if isinstance(item, dict):
+        if item.get("pn"):
+            return f"pn:{item['pn']}"
+        for k in ("type", "dictionary", "faction", "id", "model_name", "rel_path", "building", "unit"):
+            if item.get(k):
+                return f"{k}:{item[k]}"
+    return None
 
 
 def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
@@ -74,10 +99,20 @@ def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
         if isinstance(v, dict) and isinstance(out.get(k), dict):
             out[k] = _deep_merge(out[k], v)
         elif isinstance(v, list) and isinstance(out.get(k), list):
-            # Merge list of dicts by common identity keys if possible, else append unique
+            # Identity-aware BOM merge: update matching logical_key/PN in-place instead of duplicating
             existing = list(out[k])
+            id_to_idx: dict[str, int] = {}
+            for idx, ex in enumerate(existing):
+                ident = _item_identity(ex)
+                if ident:
+                    id_to_idx[ident] = idx
             for item in v:
-                if item not in existing:
+                ident = _item_identity(item)
+                if ident and ident in id_to_idx:
+                    existing[id_to_idx[ident]] = copy.deepcopy(item)
+                elif item not in existing:
+                    if ident:
+                        id_to_idx[ident] = len(existing)
                     existing.append(copy.deepcopy(item))
             out[k] = existing
         else:
@@ -228,14 +263,6 @@ def _classify_fragment(fragment: dict[str, Any]) -> tuple[dict[str, Any], dict[s
     return meta_patch, sec_patches
 
 
-def _item_identity(item: Any) -> str | None:
-    if isinstance(item, dict):
-        for k in ("type", "dictionary", "faction", "id", "model_name", "rel_path", "building", "unit"):
-            if item.get(k):
-                return f"{k}:{item[k]}"
-    return None
-
-
 def diff_fragment_against_db(db_path: Path | str, fragment: dict[str, Any]) -> dict[str, Any]:
     """Compare an incoming JSON fragment against ``project.db``, ignoring untouched pre-seeded baseline defaults."""
     conn = connect_project_db(db_path)
@@ -350,6 +377,28 @@ def merge_fragment_into_db(
                 )
                 added_refs += 1
 
+            # Record BOM Part Numbers (PN = sha256) for items in this section
+            for k, v in patch.items():
+                if isinstance(v, list):
+                    for item in v:
+                        ident = _item_identity(item) or compute_bom_pn(item)[:16]
+                        lkey = f"{sec}:{k}:{ident}"
+                        pn = compute_bom_pn(item)
+                        conn.execute(
+                            "INSERT OR REPLACE INTO bom_items(logical_key, pn, section, payload_json, source_name, updated_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (lkey, pn, sec, json.dumps(item, ensure_ascii=False), source_name, now),
+                        )
+                elif isinstance(v, dict) and k == "buildings":
+                    for bname, bdoc in v.items():
+                        lkey = f"{sec}:building:{bname}"
+                        pn = compute_bom_pn(bdoc)
+                        conn.execute(
+                            "INSERT OR REPLACE INTO bom_items(logical_key, pn, section, payload_json, source_name, updated_at) "
+                            "VALUES (?, ?, ?, ?, ?, ?)",
+                            (lkey, pn, sec, json.dumps(bdoc, ensure_ascii=False), source_name, now),
+                        )
+
         conn.execute(
             "INSERT INTO merge_changelog(merged_at, source_name, sections_json, added_count, updated_count, summary_json) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -425,6 +474,8 @@ def export_full_spec_json(db_path: Path | str) -> dict[str, Any]:
 
         for row in conn.execute("SELECT section, payload_json FROM project_sections").fetchall():
             sec = row["section"]
+            if sec == "tree_state":
+                continue
             payload = json.loads(row["payload_json"])
             if sec == "edb":
                 if payload.get("buildings"):
@@ -491,3 +542,137 @@ def audit_missing_sha256(cfg: FactoryConfig, spec_or_db: dict[str, Any] | Path |
         "missing": missing,
         "recommended_packs": sorted(recommended_packs),
     }
+
+
+def get_bom_manifest(db_path: Path | str) -> list[dict[str, Any]]:
+    """List all BOM items with their deterministic SHA256 Part Numbers (PN)."""
+    conn = connect_project_db(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT logical_key, pn, section, source_name, updated_at FROM bom_items ORDER BY section, logical_key"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def save_tree_state(
+    db_path: Path | str,
+    tree_state: dict[str, Any],
+    *,
+    source_name: str = "tree_blueprint_ui",
+) -> dict[str, Any]:
+    """Persist Mind-Map graph state (`trees`, `links`) into `project.db`."""
+    conn = connect_project_db(db_path)
+    now = _utc_now()
+    try:
+        pn = compute_bom_pn(tree_state)
+        conn.execute(
+            "INSERT OR REPLACE INTO project_sections(section, payload_json, updated_at) VALUES ('tree_state', ?, ?)",
+            (json.dumps(tree_state, ensure_ascii=False), now),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO bom_items(logical_key, pn, section, payload_json, source_name, updated_at) "
+            "VALUES ('tree_state:graph', ?, 'tree_state', ?, ?, ?)",
+            (pn, json.dumps(tree_state, ensure_ascii=False), source_name, now),
+        )
+        conn.commit()
+        return {"ok": True, "pn": pn, "updated_at": now}
+    finally:
+        conn.close()
+
+
+def load_tree_state(db_path: Path | str) -> dict[str, Any]:
+    """Load persisted Mind-Map graph from `project.db`, or hydrate one from existing DB sections."""
+    conn = connect_project_db(db_path)
+    try:
+        row = conn.execute("SELECT payload_json FROM project_sections WHERE section = 'tree_state'").fetchone()
+        if row:
+            return {"ok": True, "hydrated_from_db": False, "tree_state": json.loads(row["payload_json"])}
+
+        # Hydrate mind-map nodes & swimlane links from existing project sections
+        sec_units = json.loads(
+            (conn.execute("SELECT payload_json FROM project_sections WHERE section = 'custom_units'").fetchone() or {"payload_json": "{}"})["payload_json"]
+        )
+        sec_camp = json.loads(
+            (conn.execute("SELECT payload_json FROM project_sections WHERE section = 'campaign'").fetchone() or {"payload_json": "{}"})["payload_json"]
+        )
+
+        units_nodes = []
+        for idx, u in enumerate(sec_units.get("custom_units") or []):
+            uname = str(u.get("type") or u.get("dictionary") or f"unit_{idx + 1}")
+            units_nodes.append({
+                "id": f"u_{idx + 1}",
+                "label": uname,
+                "status": "done",
+                "x": 40 + (idx % 3) * 290,
+                "y": 60 + (idx // 3) * 140,
+                "data": {
+                    "type": uname,
+                    "dictionary": str(u.get("dictionary") or uname.replace(" ", "_")),
+                    "template_unit": str(u.get("soldier_model") or u.get("template_unit") or "Spear Militia"),
+                    "category": str(u.get("category") or "infantry"),
+                    "class": str(u.get("class") or "light"),
+                    "ownership": ", ".join(u.get("ownership") or []) if isinstance(u.get("ownership"), list) else str(u.get("ownership") or ""),
+                    "edge_type": "rearm",
+                },
+                "children": [],
+            })
+
+        bldg_nodes = []
+        seen_b: dict[str, str] = {}
+        links = []
+        for idx, lk in enumerate(sec_units.get("recruitment_links") or []):
+            bkey = f"{lk.get('building', 'barracks')}:{lk.get('level', 'town_watch')}"
+            if bkey not in seen_b:
+                bid = f"b_{len(bldg_nodes) + 1}"
+                seen_b[bkey] = bid
+                bldg_nodes.append({
+                    "id": bid,
+                    "label": f"{lk.get('building', 'barracks')} ({lk.get('level', 'town_watch')})",
+                    "status": "done",
+                    "x": 40,
+                    "y": 60 + len(bldg_nodes) * 130,
+                    "data": {"building": lk.get("building", "barracks"), "level": lk.get("level", "town_watch"), "cost": 800, "turns": 2},
+                    "children": [],
+                })
+            u_match = next((un for un in units_nodes if un["data"]["type"] == lk.get("unit")), None)
+            if u_match:
+                links.append({
+                    "kind": "recruit",
+                    "from_id": seen_b[bkey],
+                    "to_id": u_match["id"],
+                    "initial": lk.get("initial", 1),
+                    "max": lk.get("max", 3),
+                    "replenish": lk.get("replenish", 0.4),
+                    "factions": ", ".join(lk.get("factions") or []) if isinstance(lk.get("factions"), list) else str(lk.get("factions") or ""),
+                    "requires_religion": str(lk.get("requires_religion") or ""),
+                })
+
+        ev_nodes = []
+        for idx, r in enumerate(sec_camp.get("reincarnation_rules") or []):
+            ev_nodes.append({
+                "id": f"e_{idx + 1}",
+                "label": f"{r.get('source_faction', '')} → {r.get('faction', '')} (Turn {r.get('min_turn', 1)})",
+                "status": "done",
+                "x": 40,
+                "y": 60 + idx * 140,
+                "data": dict(r),
+                "children": [],
+            })
+
+        return {
+            "ok": True,
+            "hydrated_from_db": True,
+            "tree_state": {
+                "trees": {
+                    "units": units_nodes,
+                    "buildings": bldg_nodes,
+                    "culture_religion": [],
+                    "events": ev_nodes,
+                },
+                "links": links,
+            },
+        }
+    finally:
+        conn.close()

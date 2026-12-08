@@ -122,7 +122,8 @@
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:8px;">
-    <select id="pdbSelect" style="padding:6px 8px;border-radius:6px;background:#0d1117;color:var(--text);border:1px solid var(--border);font-size:12px;"></select>
+    <select id="pdbSelect" onchange="loadFromProjectDb()" style="padding:6px 8px;border-radius:6px;background:#0d1117;color:var(--text);border:1px solid var(--border);font-size:12px;"></select>
+    <span id="dbSyncBadge" style="font-size:11px;color:var(--muted);">未連結 DB</span>
     <button class="btn" onclick="exportCurrentFragment()">📄 匯出本分樹局部 JSON</button>
     <button class="btn btn-ok" onclick="pushToProjectDb()">🗄️ 寫入專案 DB</button>
   </div>
@@ -813,10 +814,57 @@ async function pushToProjectDb() {
   const res = await fetch("/api/project-db/merge", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mod_id, fragment }),
+    body: JSON.stringify({ mod_id, fragment, source_name: `tree_${STATE.mode}.json` }),
   });
   if (!res.ok) { alert("寫入失敗"); return; }
-  toast(`已將 ${STATE.mode} 寫入專案 DB (${mod_id})`);
+  await syncTreeGraphToDb();
+  toast(`已將 ${STATE.mode} 與畫布狀態寫入專案 DB (${mod_id})`);
+}
+
+let _syncTimer = null;
+function scheduleTreeSync() {
+  clearTimeout(_syncTimer);
+  _syncTimer = setTimeout(syncTreeGraphToDb, 700);
+}
+
+async function syncTreeGraphToDb() {
+  const mod_id = document.getElementById("pdbSelect")?.value || "";
+  const badge = document.getElementById("dbSyncBadge");
+  if (!mod_id) return;
+  try {
+    const res = await fetch("/api/project-db/tree", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mod_id, tree_state: { trees: STATE.trees, links: STATE.links } }),
+    });
+    if (res.ok) {
+      const r = await res.json();
+      if (badge) badge.textContent = `💾 DB PN:${(r.pn || "").slice(0, 8)}`;
+    }
+  } catch {}
+}
+
+async function loadFromProjectDb() {
+  const mod_id = document.getElementById("pdbSelect")?.value || "";
+  const badge = document.getElementById("dbSyncBadge");
+  if (!mod_id) { if (badge) badge.textContent = "未連結 DB"; return; }
+  try {
+    const r = await (await fetch(`/api/project-db/tree?mod_id=${encodeURIComponent(mod_id)}`)).json();
+    if (r.ok && r.tree_state && r.tree_state.trees) {
+      const t = r.tree_state.trees;
+      const hasAny = Object.values(t).some(arr => Array.isArray(arr) && arr.length > 0);
+      if (hasAny) {
+        STATE.trees = t;
+        STATE.links = r.tree_state.links || [];
+        STATE.selectedId = null;
+        STATE.selectedEdgeIdx = null;
+        render();
+        if (badge) badge.textContent = r.hydrated_from_db ? "🔄 已從 DB 重建" : "💾 已從 DB 載入";
+        return;
+      }
+    }
+    if (badge) badge.textContent = "🟡 DB 尚無畫布(使用範本)";
+  } catch {}
 }
 
 async function loadProjects() {
@@ -824,12 +872,14 @@ async function loadProjects() {
   try {
     const r = await (await fetch("/api/project-db/list")).json();
     sel.innerHTML = (r.projects || []).map(p => `<option value="${p.mod_id}">${p.mod_id}</option>`).join("") || `<option value="">(無專案 DB)</option>`;
+    if (sel.value) await loadFromProjectDb();
   } catch {}
 }
 
 function render() {
   renderCanvas();
   renderChecklistAndEditor();
+  scheduleTreeSync();
 }
 
 loadProjects();

@@ -2631,6 +2631,42 @@ def create_app(config_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"project.db not found for {safe}")
         return {"ok": True, "mod_id": safe, "entries": get_project_changelog(db_file, limit=limit)}
 
+    @app.get("/api/project-db/bom")
+    def api_project_db_bom(mod_id: str) -> dict[str, Any]:
+        from orchestrator.project_db import get_bom_manifest
+
+        cfg = _cfg()
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", mod_id).strip("_") or "custom_project"
+        db_file = cfg.projects_dir / safe / "project.db"
+        if not db_file.is_file():
+            raise HTTPException(status_code=404, detail=f"project.db not found for {safe}")
+        return {"ok": True, "mod_id": safe, "bom": get_bom_manifest(db_file)}
+
+    @app.get("/api/project-db/tree")
+    def api_project_db_get_tree(mod_id: str) -> dict[str, Any]:
+        from orchestrator.project_db import load_tree_state
+
+        cfg = _cfg()
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", mod_id).strip("_") or "custom_project"
+        db_file = cfg.projects_dir / safe / "project.db"
+        if not db_file.is_file():
+            raise HTTPException(status_code=404, detail=f"project.db not found for {safe}")
+        return load_tree_state(db_file)
+
+    @app.post("/api/project-db/tree")
+    def api_project_db_save_tree(payload: dict[str, Any]) -> dict[str, Any]:
+        from orchestrator.project_db import save_tree_state
+
+        cfg = _cfg()
+        mod_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(payload.get("mod_id") or "")).strip("_")
+        tree_state = payload.get("tree_state")
+        if not mod_id or not isinstance(tree_state, dict):
+            raise HTTPException(status_code=400, detail="mod_id and tree_state dict are required")
+        db_file = cfg.projects_dir / mod_id / "project.db"
+        if not db_file.is_file():
+            raise HTTPException(status_code=404, detail=f"project.db not found for {mod_id}")
+        return save_tree_state(db_file, tree_state)
+
     @app.get("/api/project-db/export")
     def api_project_db_export(mod_id: str, section: str = "") -> dict[str, Any]:
         from orchestrator.project_db import export_full_spec_json, export_section_json

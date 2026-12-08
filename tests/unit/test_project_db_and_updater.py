@@ -10,12 +10,16 @@ from m2tw_core.cas import store_object
 from m2tw_core.config import FactoryConfig
 from orchestrator.project_db import (
     audit_missing_sha256,
+    compute_bom_pn,
     diff_fragment_against_db,
     export_full_spec_json,
     export_section_json,
+    get_bom_manifest,
     get_project_changelog,
     init_project_db,
+    load_tree_state,
     merge_fragment_into_db,
+    save_tree_state,
 )
 from orchestrator.updater import detect_runtime_env
 
@@ -112,6 +116,42 @@ class TestProjectDbAndUpdater(unittest.TestCase):
             self.assertEqual(audit["missing_count"], 1)
             self.assertEqual(audit["missing"][0]["sha256"], missing_sha)
             self.assertEqual(audit["recommended_packs"], ["my_art_pack@local"])
+
+            # Verify auto-hydration of mind-map from DB contents before explicit tree_state save
+            hydrated = load_tree_state(db_path)
+            self.assertTrue(hydrated["hydrated_from_db"])
+            self.assertEqual(len(hydrated["tree_state"]["trees"]["units"]), 1)
+
+            # Verify identity-aware BOM merge replaces matching unit instead of duplicating
+            pn_before = compute_bom_pn(full_spec["custom_units"][0])
+            merge_fragment_into_db(
+                db_path,
+                {
+                    "custom_units": [
+                        {
+                            "type": "Prussian Line Musketeers",
+                            "dictionary": "Prussian_Line_Musketeers",
+                            "unit_card_sha256": present_sha,
+                            "attack": 18,
+                        }
+                    ]
+                },
+                source_name="units_v2.json",
+            )
+            after_units = export_section_json(db_path, "custom_units")["custom_units"]
+            self.assertEqual(len(after_units), 1)
+            self.assertEqual(after_units[0]["attack"], 18)
+            pn_after = compute_bom_pn(after_units[0])
+            self.assertNotEqual(pn_before, pn_after)
+            bom = get_bom_manifest(db_path)
+            self.assertTrue(any(item["pn"] == pn_after for item in bom))
+
+            # Verify explicit tree_state persistence
+            save_rep = save_tree_state(db_path, {"trees": {"units": [{"id": "u_1", "x": 120, "y": 240}]}, "links": []})
+            self.assertTrue(save_rep["ok"])
+            loaded = load_tree_state(db_path)
+            self.assertFalse(loaded["hydrated_from_db"])
+            self.assertEqual(loaded["tree_state"]["trees"]["units"][0]["x"], 120)
 
     def test_detect_runtime_env(self) -> None:
         env = detect_runtime_env(Path(__file__).resolve().parents[2])
