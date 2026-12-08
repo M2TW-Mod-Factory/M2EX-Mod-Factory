@@ -2489,6 +2489,9 @@ def create_app(config_path: str | None = None) -> FastAPI:
                 if not direct_path.exists():
                     direct_path.parent.mkdir(parents=True, exist_ok=True)
                     direct_path.write_bytes(raw_bytes)
+            from orchestrator.acceptance_trace import generate_acceptance_test_plan
+            plan_rep = generate_acceptance_test_plan(spec)
+            (tmp_path / "TEST_PLAN.md").write_text(plan_rep["markdown"], encoding="utf-8")
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for p in sorted(tmp_path.rglob("*")):
@@ -2692,6 +2695,39 @@ def create_app(config_path: str | None = None) -> FastAPI:
         if not mod_id or not db_file.is_file():
             raise HTTPException(status_code=404, detail="Provide spec or valid mod_id")
         return audit_missing_sha256(cfg, db_file)
+
+    @app.post("/api/acceptance/test-plan")
+    def api_acceptance_test_plan(payload: dict[str, Any]) -> dict[str, Any]:
+        """Generate a mod-specific in-game acceptance test plan from spec or project_db."""
+        from orchestrator.acceptance_trace import generate_acceptance_test_plan
+        from orchestrator.project_db import export_full_spec_json
+
+        spec = payload.get("spec")
+        if not isinstance(spec, dict):
+            mod_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(payload.get("mod_id") or "")).strip("_")
+            db_file = _cfg().projects_dir / mod_id / "project.db"
+            if mod_id and db_file.is_file():
+                spec = export_full_spec_json(db_file)
+            else:
+                spec = payload
+        return generate_acceptance_test_plan(spec)
+
+    @app.post("/api/acceptance/trace-log")
+    def api_acceptance_trace_log(payload: dict[str, Any]) -> dict[str, Any]:
+        """Trace and verify a submitted system.log.txt against the mod's acceptance plan."""
+        from orchestrator.acceptance_trace import analyze_system_log
+        from orchestrator.project_db import export_full_spec_json
+
+        log_text = str(payload.get("log_text") or "")
+        if not log_text.strip():
+            raise HTTPException(status_code=400, detail="log_text is required")
+        spec = payload.get("spec")
+        if not isinstance(spec, dict):
+            mod_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(payload.get("mod_id") or "")).strip("_")
+            db_file = _cfg().projects_dir / mod_id / "project.db"
+            if mod_id and db_file.is_file():
+                spec = export_full_spec_json(db_file)
+        return analyze_system_log(log_text, spec)
 
     @app.post("/api/project-db/compile-zip")
     def api_project_db_compile_zip(payload: dict[str, Any]) -> Response:
