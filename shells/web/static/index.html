@@ -1,3086 +1,486 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>M2EX-Mod-Factory</title>
-<script src="/static/layout_mode.js"></script>
+<title>M2EX Mod Factory — DB-First Studio</title>
 <style>
   :root {
-    --bg: #0e1117;
-    --panel: #161b24;
-    --panel-2: #1d2431;
-    --border: #2b3547;
-    --accent: #d4a44a;
-    --accent-soft: rgba(212, 164, 74, 0.16);
-    --text: #e8ecf4;
-    --muted: #8f9bb3;
-    --ok: #3fb950;
-    --warn: #e3b341;
-    --err: #f85149;
-    --blue: #58a6ff;
+    --bg: #0d1117; --panel: #161b22; --panel-2: #1c222b; --border: #2a323d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #d4a44a; --accent-soft: rgba(212,164,74,0.16);
+    --ok: #3fb950; --warn: #d29922; --danger: #f85149; --blue: #58a6ff;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: "Segoe UI", "Microsoft JhengHei UI", sans-serif;
-    display: flex; height: 100vh; overflow: hidden; font-size: 14px;
-  }
-  /* Sidebar */
-  .sidebar {
-    width: 230px; background: var(--panel); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; padding: 16px 12px; gap: 6px;
-  }
-  .brand {
-    font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: 0.4px;
-    padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 8px;
-  }
-  .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+  .sidebar { width: 256px; background: var(--panel); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 14px 12px; gap: 6px; overflow-y: auto; }
+  .brand { font-size: 16px; font-weight: 800; color: var(--accent); padding: 4px 6px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+  .brand small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+  .nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 10px 6px 2px; }
   .nav-btn {
-    background: transparent; border: 1px solid transparent; color: var(--muted);
-    padding: 8px 12px; border-radius: 8px; text-align: left; cursor: pointer;
-    font-size: 13.5px; transition: 0.15s;
+    width: 100%; text-align: left; padding: 9px 11px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--text); cursor: pointer; font-size: 13px; text-decoration: none; display: flex; justify-content: space-between; align-items: center;
   }
-  .nav-group {
-    font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.6px;
-    padding: 8px 10px 2px; text-transform: uppercase; opacity: 0.8;
-  }
-  .nav-btn:hover { background: var(--panel-2); color: var(--text); }
-  .nav-btn.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(212,164,74,0.4); font-weight: 600; }
-  .proj-box {
-    margin-top: auto; padding: 10px; background: var(--panel-2); border-radius: 8px; border: 1px solid var(--border);
-  }
-  .proj-box label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; }
-  select, input, textarea {
-    background: #0b0e14; color: var(--text); border: 1px solid var(--border);
-    border-radius: 6px; padding: 7px 10px; font-size: 13px; width: 100%;
-  }
-  select:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
-
-  /* Main Area */
+  .nav-btn:hover { background: var(--panel-2); }
+  .nav-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .proj-box { margin-top: auto; padding: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+  .proj-box label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
   .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-  .topbar {
-    min-height: 56px; height: auto; background: var(--panel); border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; padding: 8px 20px; gap: 12px; flex-wrap: wrap;
-  }
-  .topbar-title { font-size: 16px; font-weight: 600; white-space: nowrap; }
-  .btn {
-    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-    padding: 7px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.15s;
-  }
-  .btn:hover { border-color: var(--accent); color: var(--accent); }
-  .btn-primary { background: var(--accent); color: #121212; border-color: var(--accent); }
-  .btn-primary:hover { background: #e3b760; color: #121212; }
-  .btn-danger { background: rgba(248,81,73,0.14); color: var(--err); border-color: rgba(248,81,73,0.45); }
-  .btn-ok { background: rgba(63,185,80,0.16); color: var(--ok); border-color: rgba(63,185,80,0.45); }
-
-  .content { flex: 1; overflow-y: auto; padding: 20px; }
+  .topbar { padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .content { flex: 1; padding: 18px; overflow-y: auto; }
   .tab { display: none; }
   .tab.active { display: block; }
-
-  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
-  .stat-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .stat-card .k { font-size: 11px; color: var(--muted); }
+  .stat-card .v { font-size: 22px; font-weight: 800; color: var(--accent); margin-top: 4px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
+    background: #0d1117; color: var(--text); font-size: 13px;
   }
-  .stat-card .k { font-size: 12px; color: var(--muted); }
-  .stat-card .v { font-size: 24px; font-weight: 700; color: var(--accent); margin-top: 4px; }
-  .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px;
+  .btn {
+    padding: 8px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+    color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
   }
-  .card h3 { margin: 0 0 12px; font-size: 15px; color: var(--accent); }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-
-  /* Unit Studio Layout */
-  .studio-wrap { display: grid; grid-template-columns: 1fr 440px; gap: 16px; height: calc(100vh - 104px); }
-  .studio-left { display: flex; flex-direction: column; overflow: hidden; }
-  .filters { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-  .unit-grid {
-    flex: 1; overflow-y: auto; display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding-right: 4px; align-content: start;
-  }
-  .unit-tile {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
-    padding: 8px; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; align-items: center; text-align: center;
-  }
-  .unit-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
-  .unit-tile.selected { border-color: var(--accent); background: var(--accent-soft); }
-  .unit-tile img { width: 64px; height: 84px; object-fit: contain; background: #0a0c10; border-radius: 5px; margin-bottom: 6px; }
-  .unit-tile .u-name { font-size: 12px; font-weight: 600; line-height: 1.25; max-height: 30px; overflow: hidden; }
-  .unit-tile .u-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
-  .badge {
-    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700;
-  }
-  .badge-S { background: rgba(163,113,247,0.24); color: #c297ff; }
-  .badge-A { background: rgba(63,185,80,0.2); color: var(--ok); }
-  .badge-B { background: rgba(227,179,65,0.2); color: var(--warn); }
-  .badge-C { background: rgba(248,81,73,0.2); color: var(--err); }
-  .badge-reskin { background: rgba(88,166,255,0.2); color: var(--blue); }
-
-  /* Tablet / Mobile & Auto-Switch Responsive */
-  html[data-layout="mobile"] body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
-  html[data-layout="mobile"] .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; gap: 6px; }
-  html[data-layout="mobile"] .brand { width: 100%; border-bottom: none; padding: 4px 10px; margin: 0; }
-  html[data-layout="mobile"] .nav-group { width: 100%; padding: 6px 4px 2px; }
-  html[data-layout="mobile"] .nav-btn { padding: 8px 10px; font-size: 13px; }
-  html[data-layout="mobile"] .proj-box { margin-top: 0; margin-left: auto; min-width: 200px; }
-  html[data-layout="mobile"] .main { overflow: visible; }
-  html[data-layout="mobile"] .topbar { height: auto; min-height: 52px; padding: 8px 12px; flex-wrap: wrap; }
-  html[data-layout="mobile"] .content { overflow: visible; padding: 12px; }
-  html[data-layout="mobile"] .studio-wrap { grid-template-columns: 1fr; height: auto; }
-  html[data-layout="mobile"] .studio-left { max-height: 62vh; }
-  html[data-layout="mobile"] .filters { grid-template-columns: 1fr 1fr !important; }
-  html[data-layout="mobile"] .grid-4 { grid-template-columns: repeat(2, 1fr); }
-  html[data-layout="mobile"] .card [style*="grid-template-columns"] { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important; }
-  html[data-layout="mobile"] .btn,
-  html[data-layout="mobile"] select,
-  html[data-layout="mobile"] input { min-height: 36px; }
-  @media (max-width: 1080px) {
-    html:not([data-layout="pc"]) body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
-    html:not([data-layout="pc"]) .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
-    html:not([data-layout="pc"]) .brand { border-bottom: none; padding: 4px 10px; margin: 0; }
-    html:not([data-layout="pc"]) .proj-box { margin-top: 0; margin-left: auto; min-width: 200px; }
-    html:not([data-layout="pc"]) .main { overflow: visible; }
-    html:not([data-layout="pc"]) .topbar { height: auto; min-height: 52px; padding: 8px 12px; flex-wrap: wrap; }
-    html:not([data-layout="pc"]) .content { overflow: visible; }
-    html:not([data-layout="pc"]) .studio-wrap { grid-template-columns: 1fr; height: auto; }
-    html:not([data-layout="pc"]) .studio-left { max-height: 62vh; }
-    html:not([data-layout="pc"]) .filters { grid-template-columns: 1fr 1fr !important; }
-    html:not([data-layout="pc"]) .grid-4 { grid-template-columns: repeat(2, 1fr); }
-  }
-
-  /* Right Editor Drawer */
-  .studio-right {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
-  }
-  .alert-warn {
-    background: rgba(227,179,65,0.14); border: 1px solid rgba(227,179,65,0.5); color: #f6d365;
-    padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.45;
-  }
-  .faction-chips {
-    display: flex; flex-wrap: wrap; gap: 6px; max-height: 140px; overflow-y: auto;
-    background: #0b0e14; padding: 8px; border-radius: 8px; border: 1px solid var(--border);
-  }
-  .chip {
-    padding: 4px 8px; border-radius: 6px; font-size: 12px; cursor: pointer;
-    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); user-select: none;
-  }
-  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
-  .per-fac-box {
-    background: #0b0e14; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 6px;
-  }
+  .btn:hover { border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #111; border-color: var(--accent); }
+  .btn-ok { background: rgba(63,185,80,0.18); border-color: var(--ok); color: var(--ok); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .log-box {
     background: #090b10; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
-    font-family: Consolas, monospace; font-size: 12px; max-height: 240px; overflow-y: auto; white-space: pre-wrap; color: #c9d1d9;
+    font-family: Consolas, monospace; font-size: 12px; max-height: 280px; overflow-y: auto; white-space: pre-wrap; color: #c9d1d9;
   }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
   th { color: var(--muted); font-weight: 600; }
-  .toast {
-    position: fixed; bottom: 18px; right: 22px; background: var(--panel-2); border: 1px solid var(--accent);
-    color: var(--text); padding: 10px 16px; border-radius: 8px; display: none; z-index: 99; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 12px; background: rgba(88,166,255,0.16); color: #79c0ff; }
+  .mockup-parchment {
+    background: linear-gradient(180deg, #e8d8b5 0%, #d4be8e 100%); color: #2b1d0e;
+    border: 4px solid #6e4f28; border-radius: 10px; padding: 18px; max-width: 520px; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
   }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; align-items: center; justify-content: center; z-index: 80; }
+  .modal-bg.open { display: flex; }
+  .modal-card { width: 680px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .toast { position: fixed; bottom: 18px; right: 20px; background: var(--panel-2); border: 1px solid var(--accent); padding: 10px 14px; border-radius: 8px; display: none; z-index: 99; }
 </style>
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">⚔ M2EX Mod Factory<small>v0.8 DB-First & JSON Studio</small></div>
-    <div class="nav-group">1. 初始化與專案 DB</div>
-    <button class="nav-btn active" onclick="switchTab('dashboard', this)">🏠 初始化與匯入</button>
-    <a class="nav-btn" href="/tree-blueprint" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🌳 樹狀藍圖與打磨清單</span><span style="font-size:11px;opacity:.65;">↗</span></a>
-    <button class="nav-btn" id="navCompilerBtn" onclick="switchTab('compiler', this)">⚡ 專案 JSON 合併與編譯</button>
-
-    <div class="nav-group">2. 單一加工工坊（可匯出局部 JSON）</div>
-    <button class="nav-btn" onclick="switchTab('reskin', this)">🧩 紙娃娃 3D 合成與換皮</button>
-    <a class="nav-btn" href="/texture-painter" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🪣 貼圖油漆桶換色</span><span style="font-size:11px;opacity:.65;">↗</span></a>
-    <a class="nav-btn" href="/ui-art" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>🎨 UI 美術與 Loading</span><span style="font-size:11px;opacity:.65;">↗</span></a>
-    <a class="nav-btn" href="/asset-domains" style="text-decoration:none;display:flex;justify-content:space-between;align-items:center;"><span>📦 次要資產域</span><span style="font-size:11px;opacity:.65;">↗</span></a>
-    <button class="nav-btn" onclick="switchTab('voice', this)">🔊 語音工坊 (Voice TTS)</button>
-
-    <div class="nav-group">3. 世界與劇本（可匯出局部 JSON）</div>
-    <button class="nav-btn" onclick="switchTab('campaign', this)">🗺 戰役地圖 (Campaign)</button>
-    <button class="nav-btn" onclick="switchTab('buildings', this)">🏛 建築工坊 (Buildings)</button>
-
-    <div class="nav-group">4. 系統與環境</div>
-    <button class="nav-btn" onclick="switchTab('settings', this)">⚙ 路徑、字型與環境設定</button>
-
-    <div class="proj-box">
-      <label>目前編輯專案 (Active Project)</label>
-      <select id="activeProjectSelect" onchange="onSelectProject()"></select>
-      <div id="activeProjMeta" style="font-size:11px;color:var(--muted);margin-top:6px;">尚未選擇專案</div>
+<aside class="sidebar">
+  <div class="brand">⚔ M2EX Mod Factory<small>v0.9 DB-First & BOM Studio</small></div>
+  <div class="nav-group">1. 核心工作流</div>
+  <button class="nav-btn active" onclick="switchTab('init', this)">🏠 初始化與匯入</button>
+  <button class="nav-btn" onclick="switchTab('projectdb', this)">🗄️ 專案 DB、BOM 與編譯</button>
+  <button class="nav-btn" onclick="switchTab('studios', this)">🌳 樹狀心智圖與工坊入口</button>
+  <button class="nav-btn" onclick="switchTab('uipreview', this)">🖼️ 遊戲內 UI 視覺預覽</button>
+  <button class="nav-btn" onclick="switchTab('acceptance', this)">🧪 實機驗收與 Log Trace</button>
+  <div class="proj-box">
+    <label>目前專案 DB (Active Project)</label>
+    <select id="pdbActiveSelect" onchange="onProjectSelected()"></select>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+      <span id="activeProjMeta" style="font-size:11px;color:var(--muted);">尚未選擇</span>
+      <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="refreshProjectDbList()">↻</button>
     </div>
-  </aside>
+  </div>
+</aside>
 
-  <main class="main">
-    <header class="topbar">
-      <div class="topbar-title" id="topbarTitle">總覽與專案精靈</div>
-      <div class="row" id="topbarActions">
-        <select id="uiLangSel" onchange="setUiLang(this.value)" style="width:auto;padding:5px 8px;font-size:12px;" title="UI Language (zh-TW / English / 日本語)">
-          <option value="zh-TW">🌐 繁體中文</option>
-          <option value="en">🌐 English</option>
-          <option value="ja">🌐 日本語</option>
-        </select>
-        <button class="btn" id="btnOpenManual" onclick="openDocModal('/manual', '📖 使用手冊')">📖 使用手冊</button>
-        <button class="btn" id="btnOpenCopyright" onclick="openDocModal('/copyright', '⚖ 版權立場')">⚖ 版權立場</button>
-        <button class="btn" id="btnOpenJsonDebugger" onclick="openJsonDebugger()">🐛 JSON Debugger</button>
-        <button class="btn" id="btnOpenCookModal" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
-        <button class="btn" onclick="refreshAll()">🔄 重新整理</button>
-        <button class="btn btn-ok" onclick="buildActiveProject()">🔨 建置並防呆校驗</button>
-        <button class="btn btn-primary" onclick="launchM2EX(false)">🚀 啟動 M2EX</button>
+<main class="main">
+  <header class="topbar">
+    <div class="row">
+      <strong id="pageTitle">初始化與資源匯入</strong>
+      <span id="runtimeEnvBadge" class="badge">偵測環境中...</span>
+    </div>
+    <div class="row" id="topbarActions">
+      <button class="btn" onclick="checkRuntimeUpdates()">🔄 檢查更新</button>
+      <button class="btn btn-ok" onclick="compileProjectDbZip()">📦 直接由 DB 匯出 Mod (.zip)</button>
+    </div>
+  </header>
+
+  <div class="content">
+    <!-- TAB 1: INITIALIZE & IMPORT -->
+    <section id="tab-init" class="tab active">
+      <div class="grid-4">
+        <div class="stat-card"><div class="k">已索引 Mod / DLC</div><div class="v" id="st-indexes">-</div></div>
+        <div class="stat-card"><div class="k">素材庫兵種總數</div><div class="v" id="st-units">-</div></div>
+        <div class="stat-card"><div class="k">專案 DB 數量</div><div class="v" id="st-projects">-</div></div>
+        <div class="stat-card"><div class="k">運行模式</div><div class="v" id="st-runtime" style="font-size:16px;">-</div></div>
       </div>
-    </header>
 
-    <div class="content">
-      <div id="showcaseBanner" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;border:1px solid rgba(212,164,74,0.45);background:rgba(212,164,74,0.12);color:var(--accent);font-size:13px;font-weight:600;">
-        👁 Demo 模式僅供 Showcase 展示，要實際測試請 git clone 到本機進行
+      <div class="card" style="border-color:rgba(88,166,255,0.4);">
+        <h3>🚀 Step 1：初始化（抓取原版 + DLC + 自動下載 M2EX）</h3>
+        <div style="display:grid;grid-template-columns:1.8fr auto;gap:10px;align-items:end;">
+          <div class="field"><label>M2TW 原版安裝目錄（自動掃描 <code>data/</code> 與 <code>mods/*</code> DLC）</label><input id="initGameRoot" placeholder="/path/to/Medieval II Total War" /></div>
+          <button class="btn btn-primary" onclick="runFactoryInitialize()">⚡ 一鍵初始化原版與 M2EX</button>
+        </div>
+        <div id="updateStatusBox" style="font-size:12px;color:var(--muted);margin-top:8px;">就緒。</div>
       </div>
-      <!-- TAB 1: INITIALIZE, IMPORT & PROJECT DB -->
-      <section id="tab-dashboard" class="tab active">
-        <div class="grid-4">
-          <div class="stat-card"><div class="k">已索引 Mod / 官方包</div><div class="v" id="st-indexes">-</div></div>
-          <div class="stat-card"><div class="k">素材庫兵種總數</div><div class="v" id="st-units">-</div></div>
-          <div class="stat-card"><div class="k">3D 高精細素體 (Mesh S+A)</div><div class="v" id="st-meshSA">-</div></div>
-          <div class="stat-card"><div class="k">運行環境 / 專案數</div><div class="v" id="st-reskin">-</div></div>
-        </div>
 
-        <div class="card" style="border-color:rgba(88,166,255,0.4);">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 style="margin:0;">🚀 Step 1：初始化（抓取原版 + DLC + 自動下載 M2EX）</h3>
-            <span id="runtimeEnvBadge" class="badge" style="background:rgba(88,166,255,0.16);color:#79c0ff;padding:4px 10px;border-radius:12px;font-size:12px;">偵測環境中...</span>
-          </div>
-          <div style="display:grid;grid-template-columns:1.8fr auto auto;gap:10px;align-items:end;">
-            <div class="field"><label>M2TW 原版安裝目錄（自動掃描 <code>data/</code> 與 <code>mods/*</code> DLC）</label><input id="initGameRoot" placeholder="/path/to/Medieval II Total War" /></div>
-            <button class="btn btn-primary" onclick="runFactoryInitialize(false)">⚡ 初始化原版與 M2EX</button>
-            <button class="btn" onclick="checkRuntimeUpdates()">🔄 檢查 GitHub 更新</button>
-          </div>
-          <div id="updateStatusBox" style="font-size:12px;color:var(--muted);margin-top:8px;">初始化完成後，主流程僅保留「匯入其他 Mod / 美術包」與「專案 DB -> JSON 合併編譯」。</div>
+      <div class="card">
+        <h3>📥 Step 2：匯入其他 Mod 包 / 美術包（Import）</h3>
+        <div style="display:grid;grid-template-columns:1.6fr 1fr 0.8fr auto;gap:10px;align-items:end;">
+          <div class="field"><label>來源資料夾或壓縮包（.zip / 目錄）</label><input id="simpleImportSource" placeholder="/inbox/art_pack.zip" /></div>
+          <div class="field"><label>Mod ID</label><input id="simpleImportId" placeholder="art_pack@local" /></div>
+          <div class="field"><label>類型</label><select id="simpleImportTier"><option value="mod">Mod 包</option><option value="art_pack">美術包</option><option value="dlc">DLC</option></select></div>
+          <button class="btn btn-ok" onclick="runSimpleImport()">📥 匯入至 Vault</button>
         </div>
+        <div class="log-box" id="initLog" style="margin-top:10px;">等待操作...</div>
+      </div>
 
-        <div class="card">
-          <h3>📥 Step 2：匯入其他 Mod 包 / 美術包（Import）</h3>
-          <div style="display:grid;grid-template-columns:1.6fr 1fr 0.8fr auto;gap:10px;align-items:end;">
-            <div class="field"><label>Mod 資料夾或壓縮包路徑（.zip / 目錄）</label><input id="simpleImportSource" placeholder="例：/inbox/StainlessSteel 或 C:/mods/art_pack.zip" /></div>
-            <div class="field"><label>Mod ID（例：my_art_pack@local）</label><input id="simpleImportId" placeholder="art_pack@local" /></div>
-            <div class="field"><label>類型</label>
-              <select id="simpleImportTier"><option value="mod">Mod 包</option><option value="art_pack">美術包</option><option value="dlc">DLC</option></select>
-            </div>
-            <button class="btn btn-ok" onclick="runSimpleImport()">📥 匯入至 Vault</button>
-          </div>
+      <div class="card">
+        <h3>已消化 Vault 索引清冊</h3>
+        <table>
+          <thead><tr><th>Mod ID</th><th>類型</th><th>總檔數</th><th>資料 / 二進位</th><th>父版本</th></tr></thead>
+          <tbody id="indexesTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: PROJECT DB, BOM & COMPILE -->
+    <section id="tab-projectdb" class="tab">
+      <div class="card" style="border-color:rgba(212,164,74,0.45);">
+        <h3>🗄️ 建立專案 DB（預先塞滿基座 → JSON 差異比對合併 → BOM PN 追蹤 → 匯出 Mod）</h3>
+        <div style="display:grid;grid-template-columns:1.2fr 1.2fr auto;gap:10px;align-items:end;margin-bottom:12px;">
+          <div class="field"><label>新建專案 DB ID</label><input id="pdbNewId" placeholder="例：prussia_campaign" /></div>
+          <div class="field"><label>預填基座 (Base Mod)</label><select id="newProjBase"></select></div>
+          <button class="btn btn-primary" onclick="initProjectDb()">🗄️ 建立專案 DB</button>
         </div>
-
-        <div class="card" style="border-color:rgba(212,164,74,0.45);">
-          <h3>🗄️ Step 3：專案 DB（基座預填 → 局部 JSON 合併 → SHA256 缺漏檢查 → 匯出 Mod）</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr auto 1fr auto;gap:10px;align-items:end;margin-bottom:10px;">
-            <div class="field"><label>新建專案 DB ID</label><input id="pdbNewId" placeholder="例：prussia_campaign" /></div>
-            <div class="field"><label>預先塞滿基座 (Base Mod)</label><select id="newProjBase"></select></div>
-            <button class="btn btn-primary" onclick="initProjectDb()">🗄️ 建立專案 DB</button>
-            <div class="field"><label>切換目前專案 DB</label><select id="pdbActiveSelect"></select></div>
-            <button class="btn" onclick="refreshProjectDbList()">↻ 重新整理</button>
-          </div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <label class="btn" style="cursor:pointer;">🔎 預覽 JSON 差異 (Diff) <input type="file" accept=".json" style="display:none;" onchange="previewJsonDiffInDb(this.files[0])" /></label>
-            <label class="btn" style="cursor:pointer;">➕ 匯入局部 JSON 合併進 DB <input type="file" accept=".json" multiple style="display:none;" onchange="mergeJsonFilesIntoDb(this.files)" /></label>
-            <button class="btn" onclick="loadProjectChangelog()">📜 變更紀錄 (Changelog)</button>
-            <button class="btn" onclick="checkProjectDbAssets()">🔍 比對 SHA256 缺漏資源</button>
-            <button class="btn" onclick="exportProjectDbJson()">📄 從 DB 匯出完整 JSON</button>
-            <button class="btn btn-ok" onclick="compileProjectDbZip()">📦 直接由 DB 匯出 Mod (.zip)</button>
-            <button class="btn btn-primary" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
-          </div>
-          <div class="log-box" id="dashLog">就緒。請先初始化原版/M2EX，或建立/選擇專案 DB 後匯入局部 JSON 合併編譯。</div>
-        </div>
-
-        <div class="card">
-          <h3>已消化索引清冊（Vault Indexes）</h3>
-          <table>
-            <thead><tr><th>Mod ID</th><th>類型</th><th>總檔數</th><th>資料 / 二進位</th><th>去重節省</th><th>父版本</th><th>重組輸出</th></tr></thead>
-            <tbody id="indexesTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB 2: UNIT STUDIO -->
-      <section id="tab-studio" class="tab">
         <div class="row" style="margin-bottom:10px;">
-          <button class="btn btn-primary" id="subBtnCatalog" onclick="switchStudioMode('catalog')">📚 素材庫追加（全部 Mod）</button>
-          <button class="btn" id="subBtnBase" onclick="switchStudioMode('base')">⚖️ 基底既有兵種微調（Base Overrides）</button>
-          <button class="btn" id="subBtnQueue" onclick="switchStudioMode('queue')">📋 本專案已設定清單 (<span id="queueBadge">0</span>)</button>
+          <label class="btn" style="cursor:pointer;">🔎 預覽 JSON 差異 (Diff) <input type="file" accept=".json" style="display:none;" onchange="previewJsonDiffInDb(this.files[0])" /></label>
+          <label class="btn" style="cursor:pointer;">➕ 匯入局部 JSON 合併進 DB <input type="file" accept=".json" multiple style="display:none;" onchange="mergeJsonFilesIntoDb(this.files)" /></label>
+          <button class="btn" onclick="loadProjectBom()">🔩 查看 BOM 料號清冊</button>
+          <button class="btn" onclick="loadProjectChangelog()">📜 變更紀錄 (Changelog)</button>
+          <button class="btn" onclick="checkProjectDbAssets()">🔍 比對 SHA256 缺漏資源</button>
+          <button class="btn" onclick="exportProjectDbJson()">📄 從 DB 匯出完整 JSON</button>
+          <button class="btn btn-ok" onclick="compileProjectDbZip()">📦 由 DB 匯出 Mod (.zip)</button>
+          <button class="btn btn-primary" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
         </div>
+        <div class="log-box" id="pdbLog">請建立或選擇左側「目前專案 DB」後進行操作。</div>
+      </div>
+    </section>
 
-        <!-- SUB 2A: CATALOG ADD -->
-        <div id="studioModeCatalog" class="studio-wrap" style="height:calc(100vh - 150px);">
-          <div class="studio-left">
-            <div class="filters" style="grid-template-columns:1.6fr 1fr 1fr 1fr 1fr;">
-              <input id="uSearch" placeholder="搜尋兵種名 / 勢力 / 關鍵字..." oninput="debouncedLoadUnits()" />
-              <select id="uMeshGrade" onchange="loadUnits(0)">
-                <option value="">全部 3D 素體</option>
-                <option value="S">Mesh S (≥3500面)</option>
-                <option value="A">Mesh A (≥1800面)</option>
-                <option value="B">Mesh B (≥1100面)</option>
-                <option value="C">Mesh C (低模/缺檔)</option>
-              </select>
-              <select id="uSkinGrade" onchange="loadUnits(0)">
-                <option value="">全部外皮</option>
-                <option value="A">Skin A (高清+法線)</option>
-                <option value="B">Skin B (中階)</option>
-                <option value="C">Skin C (老皮/待換)</option>
-              </select>
-              <select id="uSource" onchange="loadUnits(0)"><option value="">全部來源 Mod</option></select>
-              <select id="uCat" onchange="loadUnits(0)">
-                <option value="">全部分類</option>
-                <option value="infantry">步兵 (infantry)</option>
-                <option value="cavalry">騎兵 (cavalry)</option>
-                <option value="siege">攻城/火砲 (siege)</option>
-                <option value="handler">特殊/馴獸 (handler)</option>
-              </select>
-            </div>
-            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-              <div class="row">
-                <span id="uCountInfo" style="font-size:12px;color:var(--muted);">載入中...</span>
-                <label style="font-size:12px;color:var(--blue);cursor:pointer;display:flex;align-items:center;gap:4px;">
-                  <input type="checkbox" id="uReskinOnly" onchange="loadUnits(0)" style="width:auto;" /> 💎 僅看換皮潛力素體 (Mesh S/A + Skin B/C)
-                </label>
-              </div>
-              <div class="row">
-                <button class="btn" onclick="prevUnitPage()">◀ 上一頁</button>
-                <button class="btn" onclick="nextUnitPage()">下一頁 ▶</button>
-              </div>
-            </div>
-            <div class="unit-grid" id="unitGrid"></div>
-          </div>
+    <!-- TAB 3: STUDIOS HUB -->
+    <section id="tab-studios" class="tab">
+      <div class="card">
+        <h3>🌳 樹狀心智圖與單一加工工坊（皆可獨立匯出局部 JSON 或寫入 DB）</h3>
+        <div class="row" style="gap:10px;margin-top:8px;">
+          <a class="btn btn-primary" href="/tree-blueprint">🌳 開啟心智圖與泳道整合工坊（Re-arm / Upgrade / 建築 / 文化宗教 / 事件）↗</a>
+          <a class="btn" href="/composer" target="_blank">🧩 紙娃娃 3D 合成器 ↗</a>
+          <a class="btn" href="/texture-painter" target="_blank">🪣 貼圖油漆桶換色 ↗</a>
+          <a class="btn" href="/ui-art" target="_blank">🎨 UI 美術與 Loading ↗</a>
+          <a class="btn" href="/asset-domains" target="_blank">📦 次要資產域 ↗</a>
+          <a class="btn" href="/api/buildings/ui" target="_blank">🏛️ 建築工坊 ↗</a>
+          <a class="btn" href="/api/campaign/ui" target="_blank">🗺️ 戰役地圖 ↗</a>
+          <a class="btn" href="/static/voice.html" target="_blank">🔊 語音工坊 ↗</a>
+        </div>
+      </div>
+    </section>
 
-          <!-- RIGHT EDITOR PANEL -->
-          <div class="studio-right" id="unitEditor">
-            <div style="color:var(--muted);text-align:center;margin-top:60px;">
-              👈 請先從左側圖鑑牆點選一張兵種圖卡<br/><br/>
-              系統會自動帶入來源 Mod 的原名、說明、主副武器、坐騎與數值，<br/>
-              並自動比對勢力是否存在於目前基底！
-            </div>
+    <!-- TAB 4: IN-GAME UI VISUAL PREVIEWER -->
+    <section id="tab-uipreview" class="tab">
+      <div class="card">
+        <h3>🖼️ 遊戲內 UI 視覺預覽與換字換圖（所見即所得 → 寫入專案 DB）</h3>
+        <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:16px;align-items:start;">
+          <div>
+            <div class="field"><label>事件 ID（寫入 `hoi_events`）</label><input id="uiPrevEventId" value="secularize_prussia" oninput="renderUiMockup()" /></div>
+            <div class="field"><label>視窗標題</label><input id="uiPrevTitle" value="Secularization of Prussia" oninput="renderUiMockup()" /></div>
+            <div class="field"><label>內文說明</label><textarea id="uiPrevBody" rows="4" oninput="renderUiMockup()">Proclaim the Duchy of Prussia, accelerate assimilation, and equip the Prussian Line?</textarea></div>
+            <div class="field"><label>插圖名稱 / 路徑</label><input id="uiPrevPic" value="secularize_prussia" oninput="renderUiMockup()" /></div>
+            <button class="btn btn-ok" onclick="saveUiMockupToDb()">💾 寫入目前專案 DB</button>
           </div>
+          <div class="mockup-parchment" id="uiMockupCanvas"></div>
         </div>
+      </div>
+    </section>
 
-        <!-- SUB 2B: BASE UNITS OVERRIDE -->
-        <div id="studioModeBase" class="studio-wrap" style="display:none;height:calc(100vh - 150px);">
-          <div class="studio-left">
-            <div class="filters" style="grid-template-columns:2fr 1.2fr auto;">
-              <input id="bSearch" placeholder="搜尋基底兵種名稱 / 勢力..." oninput="debouncedLoadBaseUnits()" />
-              <select id="bFaction" onchange="loadBaseUnits(0)"><option value="">全部基底勢力</option></select>
-              <button class="btn" onclick="loadBaseUnits(0)">🔍 查詢</button>
-            </div>
-            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-              <span id="bCountInfo" style="font-size:12px;color:var(--muted);">請先選擇專案</span>
-              <div class="row">
-                <button class="btn" onclick="loadBaseUnits(Math.max(0, STATE.baseOffset - 60))">◀ 上一頁</button>
-                <button class="btn" onclick="if(STATE.baseOffset+60<STATE.baseTotal) loadBaseUnits(STATE.baseOffset + 60)">下一頁 ▶</button>
-              </div>
-            </div>
-            <div class="unit-grid" id="baseUnitGrid"></div>
+    <!-- TAB 5: ACCEPTANCE TEST PLAN & LOG TRACE -->
+    <section id="tab-acceptance" class="tab">
+      <div class="card">
+        <h3>🧪 遊戲實機驗收：專屬測試計畫 (`TEST_PLAN.md`) ＋ `system.log.txt` Trace 分析</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <button class="btn btn-primary" onclick="generateAcceptancePlan()">📋 產生目前專案測試計畫</button>
+          <label class="btn" style="cursor:pointer;">📄 載入 system.log.txt <input type="file" accept=".txt,.log" style="display:none;" onchange="loadLogFileForTrace(this.files[0])" /></label>
+          <button class="btn btn-ok" onclick="runLogTrace()">🔍 執行 Trace 驗收比對</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <label style="font-size:11px;color:var(--muted);">測試腳本（TEST_PLAN.md）</label>
+            <textarea id="accPlanBox" rows="12" placeholder="點擊「產生目前專案測試計畫」..."></textarea>
           </div>
-          <div class="studio-right" id="baseUnitEditor">
-            <div style="color:var(--muted);text-align:center;margin-top:60px;">👈 點選任一個基底既有兵種，即可微調其攻防、武器、人數、價格與歸屬並寫入 <code>base_overrides</code>。</div>
+          <div>
+            <label style="font-size:11px;color:var(--muted);">貼上遊戲跑完後的 system.log.txt</label>
+            <textarea id="accLogInput" rows="12" placeholder="貼上 system.log.txt 內容..."></textarea>
           </div>
         </div>
+        <div class="log-box" id="accTraceResult" style="margin-top:10px;">等待 Trace 驗收...</div>
+      </div>
+    </section>
+  </div>
+</main>
 
-        <!-- SUB 2C: PROJECT SPEC QUEUE -->
-        <div id="studioModeQueue" style="display:none;">
-          <div class="card">
-            <h3>🔗 從紙娃娃配方代號綁定勢力、名稱與說明文字</h3>
-            <div style="display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:10px;margin-bottom:8px;">
-              <div class="field"><label>配方代號 (Recipe Code)</label><select id="bindRecipeSel" onchange="onBindRecipeChange()"><option value="">(載入已儲存配方...)</option></select></div>
-              <div class="field"><label>兵種代號 (Unit ID / Dict)</label><input id="bindUnitId" placeholder="例：hre_gothic_elite" /></div>
-              <div class="field"><label>歸屬勢力 (逗號分隔)</label><input id="bindFactions" placeholder="例：hre, teutons" oninput="renderFactionTexRows()" /></div>
-              <div class="field"><label>遊戲內顯示名稱</label><input id="bindDisplayName" placeholder="例：神聖羅馬近衛哥德騎士" /></div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1.6fr auto;gap:10px;align-items:end;margin-bottom:8px;">
-              <div class="field"><label>貼圖策略</label>
-                <select id="bindTextureMode" onchange="renderFactionTexRows()">
-                  <option value="shared">共用同一張貼圖 (Shared)</option>
-                  <option value="per_faction">各勢力獨立貼圖 / 國徽 (Per-Faction)</option>
-                </select>
-              </div>
-              <div class="field"><label>簡短說明 (descr_short)</label><input id="bindDescrShort" placeholder="重裝雙手劍精銳步兵" /></div>
-              <div class="field"><label>詳細說明 (descr)</label><input id="bindDescr" placeholder="身披哥德全身板甲的帝國精銳..." /></div>
-              <button class="btn btn-primary" onclick="bindRecipeToProject()">📌 綁定並加入專案</button>
-            </div>
-            <div id="bindFactionTexBox" style="display:none;background:#0b0e14;border:1px solid var(--border);border-radius:8px;padding:10px;margin-top:6px;"></div>
-          </div>
-          <div class="card">
-            <h3>＋ 本專案追加的新兵種（<code>added_units</code>）</h3>
-            <table>
-              <thead><tr><th>自訂 ID / 配方代號</th><th>顯示名稱 & 說明</th><th>歸屬勢力</th><th>操作</th></tr></thead>
-              <tbody id="queueAddedBody"></tbody>
-            </table>
-          </div>
-          <div class="card">
-            <h3>⚖️ 本專案基底兵種數值微調（<code>base_overrides</code>）</h3>
-            <table>
-              <thead><tr><th>基底兵種 (base_unit_type)</th><th>調整項目</th><th>操作</th></tr></thead>
-              <tbody id="queueOverrideBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2.5: LAYERS & I18N -->
-      <section id="tab-layers" class="tab">
-        <div class="card">
-          <h3>🌐 本專案語系與標題模式（編譯時自動產出 UTF-16LE 與對應字型）</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;">
-            <div class="field"><label>詳情 i18n 語系</label>
-              <select id="profLang">
-                <option value="zh-TW">繁體中文 (zh-TW)</option>
-                <option value="en">English (en)</option>
-                <option value="ja">日本語 (ja)</option>
-              </select>
-            </div>
-            <div class="field"><label>標題顯示模式</label>
-              <select id="profTitleMode">
-                <option value="native">母語短標題 + i18n 詳情冠譯名</option>
-                <option value="localized">純 i18n 標題</option>
-              </select>
-            </div>
-            <button class="btn btn-primary" onclick="saveProfileLayers()">💾 儲存圖層與語系</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>📑 Photoshop 圖層式模組疊加管理（上層覆蓋下層）</h3>
-          <div class="row" style="margin-bottom:12px;">
-            <input id="newLayerId" placeholder="新圖層 ID（例如: 03_prussia_formation）" style="max-width:280px;" />
-            <input id="newLayerDesc" placeholder="圖層說明（例如: 普魯士事件鏈與旗幟）" style="max-width:340px;" />
-            <button class="btn btn-ok" onclick="addProjectLayer()">＋ 新增圖層</button>
-          </div>
-          <table>
-            <thead><tr><th>啟用</th><th>順序</th><th>圖層 ID</th><th>路徑</th><th>說明</th></tr></thead>
-            <tbody id="layersTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB 2.8: INTEGRATED PAPER DOLL 3D COMPOSER & UG RESKIN -->
-      <section id="tab-reskin" class="tab">
-        <div class="card" style="padding:12px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-            <div class="row">
-              <strong style="color:var(--accent);">🧩 紙娃娃 3D 合成與換皮工坊（已整合至主 GUI）</strong>
-              <input id="rkUnitId" placeholder="兵種 ID（可從兵種工坊點選帶入）" style="width:210px;" />
-              <button class="btn btn-primary" onclick="loadUnitTexturesForReskin()">載入兵種</button>
-            </div>
-            <div class="row">
-              <input id="rkOutName" placeholder="ug 套件名稱（如 prussian_guard）" style="width:200px;" />
-              <button class="btn btn-ok" onclick="exportUgBundleToProject()">💾 輸出 ug0/ug1/ug2 .texture 到專案</button>
-            </div>
-          </div>
-          <iframe id="composerFrame" src="/composer?embed=1" style="width:100%;height:calc(100vh - 210px);min-height:760px;border:1px solid var(--border);border-radius:10px;background:#0f1115;"></iframe>
-          <div class="log-box" id="reskinLog" style="margin-top:8px;max-height:90px;">從「🛡 兵種工坊」點選任一兵種後按「🧊 3D 預覽＋換皮」，即可直接載入紙娃娃系統；或直接於下方選單進行零件混搭、坐騎對位與動畫預覽。</div>
-        </div>
-      </section>
-
-      <!-- TAB 2.9: BUILDINGS EDITOR -->
-      <section id="tab-buildings" class="tab">
-        <div class="card" style="padding:12px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <strong style="color:var(--accent);">🏛 建築工坊 & City Checker / NavMesh 預覽</strong>
-            <a class="btn" href="/api/buildings/ui" target="_blank" style="text-decoration:none;font-size:12px;">↗ 新分頁開啟</a>
-          </div>
-          <iframe id="buildingsFrame" data-src="/api/buildings/ui?embed=1" src="about:blank" style="width:100%;height:calc(100vh - 170px);min-height:780px;border:1px solid var(--border);border-radius:10px;background:#0f1115;"></iframe>
-        </div>
-      </section>
-
-      <!-- TAB 2.95: CAMPAIGN MAP EDITOR -->
-      <section id="tab-campaign" class="tab">
-        <div class="card" style="padding:12px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <strong style="color:var(--accent);">🗺 戰役地圖編輯器 (Campaign Map Studio)</strong>
-            <a class="btn" href="/api/campaign/ui" target="_blank" style="text-decoration:none;font-size:12px;">↗ 新分頁開啟</a>
-          </div>
-          <iframe id="campaignFrame" data-src="/api/campaign/ui?embed=1" src="about:blank" style="width:100%;height:calc(100vh - 170px);min-height:780px;border:1px solid var(--border);border-radius:10px;background:#0f1115;"></iframe>
-        </div>
-      </section>
-
-      <!-- TAB 2.98: VOICE STUDIO -->
-      <section id="tab-voice" class="tab">
-        <div class="card" style="padding:12px;">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-            <strong style="color:var(--accent);">🔊 語音工坊 (Voice & TTS Studio)</strong>
-            <a class="btn" href="/static/voice.html" target="_blank" style="text-decoration:none;font-size:12px;">↗ 新分頁開啟</a>
-          </div>
-          <iframe id="voiceFrame" data-src="/static/voice.html?embed=1" src="about:blank" style="width:100%;height:calc(100vh - 170px);min-height:780px;border:1px solid var(--border);border-radius:10px;background:#0f1115;"></iframe>
-        </div>
-      </section>
-
-      <!-- TAB 3: INBOX DIGESTER -->
-      <section id="tab-inbox" class="tab">
-        <div class="card">
-          <h3>🌐 遠端貼上 Mod 直連網址 → 自動抓檔並支解入庫（平板／手機遠端專用）</h3>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
-            支援直接壓縮包連結（<code>.zip / .7z / .rar / .exe</code>，如 GitHub Release、ModDB 點下載後複製的直連 Mirror 連結或區網分享連結）。若網站啟用 Cloudflare 驗證會安全回報提醒由瀏覽器下載，絕不繞過驗證。
-          </p>
-          <div style="display:grid;grid-template-columns:2.4fr 1fr 0.8fr 1fr;gap:10px;margin-bottom:10px;">
-            <div class="field"><label>直連下載網址 (URL)</label><input id="fetchUrl" placeholder="https://.../mod_archive.7z" /></div>
-            <div class="field"><label>Mod 名稱</label><input id="fetchName" placeholder="例如: 1648" /></div>
-            <div class="field"><label>版本</label><input id="fetchVer" value="1.0" /></div>
-            <div class="field"><label>母版本 (若為補丁)</label><select id="fetchPatchOf"><option value="">(獨立完整 Mod)</option></select></div>
-          </div>
-          <div class="row">
-            <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
-              <input type="checkbox" id="fetchAutoIngest" checked style="width:auto;" /> 下載完自動支解入庫並重算 3D 面數
-            </label>
-            <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;">
-              <input type="checkbox" id="fetchPurge" style="width:auto;" /> 100% 校驗入庫後刪除原壓縮檔省空間
-            </label>
-            <button class="btn btn-primary" onclick="startFetchUrl()">⬇ 背景抓檔並執行</button>
-            <button class="btn" onclick="pollFetchJobs()">🔄 更新任務進度</button>
-          </div>
-          <div id="fetchJobsArea" style="margin-top:12px;"></div>
-        </div>
-
-        <div class="card">
-          <h3>📦 Inbox 本機待消化區（放進 <code>inbox/</code> 的 Mod 資料夾 / .zip / .7z / .rar / .exe）</h3>
-          <div class="row" style="margin-bottom:12px;">
-            <button class="btn" onclick="loadInbox()">🔄 重新掃描 Inbox</button>
-          </div>
-          <table>
-            <thead><tr><th>檔案 / 資料夾</th><th>類型</th><th>大小</th><th>操作</th></tr></thead>
-            <tbody id="inboxTableBody"></tbody>
-          </table>
-        </div>
-        <div class="card">
-          <h3>🔄 老 Mod 一鍵轉 M2EX x64 版本（<code>factory convert-m2ex</code>）</h3>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
-            自動對齊多層套娃目錄、清理 <code>map.rwm</code> 垃圾、隔離 32-bit EOP 衝突 DLL、修補 <code>configuration.cfg</code> 與 UTF-16LE 文本編碼、生成 <code>Launch_M2EX.bat</code> / <code>Build_Sound_Cache.bat</code> 並跑靜態校驗報告！
-          </p>
-          <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:10px;">
-            <div class="field"><label>來源（可填 Inbox 路徑、資料夾、壓縮檔，或已索引 CAS 如 <code>DLV_ext@local</code>）</label><input id="convSource" placeholder="例如: DLV_ext@local 或 inbox/1648.exe" /></div>
-            <div class="field"><label>目標 M2EX Mod 資料夾名</label><input id="convName" placeholder="例如: DLV_M2EX" /></div>
-            <div class="field"><label>補裝開源 FreeType 字型</label>
-              <select id="convLang">
-                <option value="">不覆寫字型</option>
-                <option value="zh-TW">繁體中文 (Noto TC)</option>
-                <option value="ja">日本語 (Noto JP)</option>
-              </select>
-            </div>
-            <button class="btn btn-primary" onclick="runConvertM2ex()">⚡ 一鍵轉換成 M2EX</button>
-          </div>
-          <div class="log-box" id="convertLog">填入來源並點擊即可轉換並產生 M2EX_MIGRATION_REPORT.md。</div>
-        </div>
-
-        <div class="card">
-          <h3>支解設定（先預覽 Dry-Run，確認後再 Commit）</h3>
-          <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1.2fr;gap:10px;margin-bottom:10px;">
-            <div class="field"><label>來源路徑</label><input id="ingSource" placeholder="點上方列表自動帶入，或手動貼上路徑" /></div>
-            <div class="field"><label>Mod 名稱</label><input id="ingName" placeholder="例如: 1648" /></div>
-            <div class="field"><label>版本號</label><input id="ingVer" placeholder="例如: 2.0" /></div>
-            <div class="field"><label>若為補丁，選母版本 (可空)</label><select id="ingPatchOf"><option value="">(獨立完整 Mod)</option></select></div>
-          </div>
-          <div class="row">
-            <button class="btn" onclick="runIngest(false, false)">🔍 1. 掃描預覽 (Dry-Run)</button>
-            <button class="btn btn-primary" onclick="runIngest(true, false)">💾 2. 正式入庫並校驗 (Commit)</button>
-            <button class="btn btn-danger demo-hide-danger" onclick="runIngest(true, true)">🗑 3. 入庫校驗通過後刪除原檔 (Commit + Purge)</button>
-          </div>
-          <div class="log-box" id="ingestLog" style="margin-top:12px;">等待操作...</div>
-        </div>
-
-        <div class="card" id="localAnimUploadCard">
-          <h3>🦴 從本機瀏覽器直接抓取骨架與動作庫（<code>skeletons.idx/dat</code> ＋ <code>pack.idx/dat</code>）</h3>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">
-            當開發機沒有掛載遊戲本體目錄時，可直接從 Windows 瀏覽器挑選遊戲的 <code>data/animations</code> 資料夾（或選取 <code>skeletons.idx</code>、<code>skeletons.dat</code>、<code>pack.idx</code>、<code>pack.dat</code>），以 4 MB 分塊串流上傳並解包寫入 <code>asset-vault</code> 與資料庫（Demo 模式唯讀不開放）。
-          </p>
-          <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-            <select id="animImportModId">
-              <option value="vanilla@m2tw">主程式 (vanilla@m2tw)</option>
-              <option value="kingdoms_americas@official">美洲 (kingdoms_americas@official)</option>
-              <option value="kingdoms_british_isles@official">不列顛 (kingdoms_british_isles@official)</option>
-              <option value="kingdoms_crusades@official">十字軍 (kingdoms_crusades@official)</option>
-              <option value="kingdoms_teutonic@official">條頓 (kingdoms_teutonic@official)</option>
-            </select>
-            <input id="localAnimFolderInput" type="file" webkitdirectory directory multiple style="display:none;" onchange="uploadLocalAnimArchives(Array.from(this.files || []), this)" />
-            <input id="localAnimFilesInput" type="file" multiple accept=".idx,.dat" style="display:none;" onchange="uploadLocalAnimArchives(Array.from(this.files || []), this)" />
-            <button class="btn btn-primary" onclick="document.getElementById('localAnimFolderInput').click()">📁 選擇 data/animations 資料夾並匯入</button>
-            <button class="btn" onclick="document.getElementById('localAnimFilesInput').click()">📄 手動多選 .idx / .dat 檔案</button>
-          </div>
-          <div class="log-box" id="animUploadLog">尚未上傳本機骨架／動作封存檔。</div>
-        </div>
-      </section>
-
-      <!-- TAB 4: SETTINGS -->
-      <section id="tab-settings" class="tab">
-        <div class="card">
-          <h3>⚙ M2EX-Mod-Factory 路徑設定（儲存於 factory.config.local.json，不推上 Public Repo）</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-            <div class="field"><label>Private Data Vault（文字設定與索引倉）</label><input id="cfgDataVault" /></div>
-            <div class="field"><label>Media Vault（二進位去重素材庫）</label><input id="cfgMediaVault" /></div>
-            <div class="field"><label>Inbox（待消化素材區）</label><input id="cfgInbox" /></div>
-            <div class="field"><label>Projects（私人專案根目錄）</label><input id="cfgProjects" /></div>
-            <div class="field"><label>Medieval II 遊戲根目錄</label><input id="cfgGameRoot" /></div>
-            <div class="field"><label>M2EX.exe 路徑</label><input id="cfgM2exExe" /></div>
-          </div>
-          <div class="row" style="margin-top:14px;">
-            <button class="btn btn-primary" onclick="saveConfig()">💾 儲存設定</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>🔤 開源多語系字型管理（SIL OFL 1.1 — 存於 <code>asset-vault/fonts/</code>，不進 Public Repo）</h3>
-          <div class="row" style="margin-bottom:10px;">
-            <button class="btn btn-primary" onclick="setupFonts()">⬇ 一鍵下載 Noto Serif / Sans (繁中 TC + 日文 JP)</button>
-          </div>
-          <table>
-            <thead><tr><th>字型 ID</th><th>檔名</th><th>授權</th><th>狀態</th></tr></thead>
-            <tbody id="fontsTableBody"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h3>🧹 CAS 孤兒素材清理（<code>factory gc</code> — 回收已移除 Mod 殘留的未引用物件）</h3>
-          <div id="gcSummary" style="font-size:13px;color:var(--muted);margin-bottom:10px;">點擊掃描以檢查可回收磁碟空間...</div>
-          <div class="row">
-            <button class="btn" onclick="loadGcPreview()">🔍 掃描孤兒物件 (Dry-Run)</button>
-            <button class="btn btn-danger demo-hide-danger" onclick="runVaultGc()">🗑 確認清理並釋放磁碟空間</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3>☁️ 雲端增量分卷備份（<code>factory pack</code> — 自動排除官方原版 <code>official_base</code>，單卷 ≤ 2 GB）</h3>
-          <div id="backupSummary" style="font-size:13px;color:var(--muted);margin-bottom:10px;">點擊檢查以計算待備份增量物件...</div>
-          <div class="row" style="margin-bottom:10px;">
-            <button class="btn" onclick="loadBackupStatus()">🔍 檢查待備份增量</button>
-            <button class="btn btn-primary" onclick="runCloudBackup(false)">📦 立即增量打包 (.7z 分卷)</button>
-            <button class="btn btn-ok" onclick="runCloudBackup(true)">📦 增量打包 ＋ 備份 M2EX.exe</button>
-          </div>
-          <table>
-            <thead><tr><th>批次</th><th>建立時間</th><th>新物件數</th><th>大小</th><th>產出分卷檔</th></tr></thead>
-            <tbody id="backupBatchesBody"></tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- TAB 5: EXPORT & ART PACK DOWNLOAD -->
-      <section id="tab-export" class="tab">
-        <div class="card">
-          <h3>📦 最終 Mod 建置、防呆校驗與美術包匯出</h3>
-          <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">
-            集中管理目前專案的最終 Mod 輸出（<code>export_descr_unit.txt</code>、<code>battle_models.modeldb</code>、<code>recipe.json</code>）、3D 合成美術包與本機一鍵啟動。
-          </p>
-          <div class="row" style="gap:8px;flex-wrap:wrap;">
-            <button class="btn demo-hide-danger" onclick="openCookModal()">📊 語意 Diff 與一鍵 Cook</button>
-            <button class="btn btn-ok demo-hide-danger" onclick="buildActiveProject()">🔨 建置並防呆校驗（輸出 Mod 目錄）</button>
-            <button class="btn btn-primary demo-hide-danger" onclick="launchM2EX(false)">🚀 啟動 M2EX 實機測試</button>
-            <a class="btn" href="/ui-art" style="text-decoration:none;">🎨 匯出 UI 美術 / Loading Screen</a>
-            <a class="btn" href="/asset-domains" style="text-decoration:none;">🏛 匯出次要美術資產域</a>
-            <a class="btn" href="/texture-painter" style="text-decoration:none;">🪣 匯出換色貼圖</a>
-          </div>
-          <div class="log-box" id="exportPageLog" style="margin-top:10px;">選擇上方操作以建置專案或匯出美術包。</div>
-        </div>
-
-        <div class="card" id="chaosShowcaseCard" style="display:none;border-color:rgba(63,185,80,0.45);background:linear-gradient(135deg, rgba(22,27,34,0.96), rgba(24,40,32,0.45));">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 style="margin:0;">🏴󠁧󠁢󠁥󠁮󠁧󠁿 英國大亂鬥展示預設 &amp; 任意混搭超輕量 Mod 下載</h3>
-            <div class="row">
-              <button class="btn" onclick="loadEnglandChaosPreset()">🎲 載入英國亂鬥預設</button>
-              <button class="btn" onclick="randomizeChaosRoster()">🔀 隨機混搭跨 DLC 兵種</button>
-              <button class="btn btn-ok" onclick="exportChaosModZip()">⚡ 下載超輕量 Mod 包 (.zip + install_mod.bat)</button>
-            </div>
-          </div>
-          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-            把跨年代／跨 DLC 的亂七八糟兵種直接掛到指定派系（預設英國 <code>england</code>），自由增減兵種與調整數值後，直接下載僅數十 KB 的自解安裝包（玩家免裝 Python 或本工具，雙擊 <code>install_mod.bat</code> 即可組裝遊玩）。
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 0.7fr 1.2fr 1.4fr auto;gap:8px;align-items:end;margin-bottom:10px;">
-            <div class="field"><label>Mod 名稱</label><input id="chaosModName" value="england_chaos_demo" /></div>
-            <div class="field"><label>掛載派系</label><input id="chaosFaction" value="england" /></div>
-            <div class="field"><label>匯出格式</label><select id="chaosExportMode"><option value="m2ex_squirrel">M2EX Squirrel 零覆蓋增量</option><option value="legacy_edu">傳統全檔覆蓋 (EDU)</option></select></div>
-            <div class="field"><label>從全庫加入任意兵種</label><select id="chaosCatalogPick"></select></div>
-            <button class="btn btn-primary" onclick="addSelectedChaosUnit()">＋ 加入混搭清單</button>
-          </div>
-          <div id="chaosRosterList" style="display:grid;gap:6px;max-height:360px;overflow-y:auto;"></div>
-          <div id="chaosExportStatus" style="font-size:12px;color:var(--muted);margin-top:8px;"></div>
-        </div>
-      </section>
-
-      <!-- TAB: HOI / M2EX COMPILER -->
-      <section id="tab-compiler" class="tab">
-        <div class="card" id="hoiSpecCompilerCard" style="border-color:rgba(88,166,255,0.45);">
-          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-            <h3 style="margin:0;">⚡ HOI / M2EX 藍圖 JSON 與一鍵編譯器</h3>
-            <div class="row" style="gap:6px;flex-wrap:wrap;">
-              <button class="btn" onclick="loadSampleTeutonicSpec()">📂 載入條頓→普魯士範本</button>
-              <button class="btn" onclick="seedHoiSpecJson()">🌱 從底座自動預填 JSON</button>
-              <button class="btn btn-primary" onclick="validateHoiSpecJson()">✅ 檢查依賴與契約</button>
-              <button class="btn btn-ok" onclick="compileHoiSpecZip()">⚡ 編譯並下載 M2EX Mod (.zip)</button>
-            </div>
-          </div>
-          <div id="hoiSpecSummaryBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;border-radius:6px;background:rgba(88,166,255,0.08);border:1px solid rgba(88,166,255,0.22);font-size:12px;color:var(--text);">
-            <span>尚未載入 JSON（可點擊「載入範本」或「從底座自動預填」）</span>
-          </div>
-          <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
-            <label>底座 Mod：<input id="hoiBaseModId" value="vanilla@m2tw" style="width:160px;padding:3px 6px;" /></label>
-            <label><input type="checkbox" id="featAorEthnicity" checked /> AOR 民族比例與同化</label>
-            <label><input type="checkbox" id="featHoiLogistics" checked /> HOI 工業與雙層 Refit</label>
-            <label><input type="checkbox" id="featReserveTag" /> 備用派系改宗換國</label>
-            <label><input type="checkbox" id="featVassalTribute" checked /> 附庸供血與衰弱叛變</label>
-          </div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:7px 10px;border-radius:6px;background:rgba(212,164,74,0.07);border:1px solid rgba(212,164,74,0.25);font-size:12px;">
-            <strong style="color:var(--accent);">Pontus 引擎參數：</strong>
-            <label>max_factions <input id="pontusMaxFactions" type="number" min="31" max="128" value="35" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
-            <label>自動補員 %/回合 <input id="pontusReplenishRate" type="number" min="0" max="100" step="1" value="15" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
-            <label>補員費倍率 <input id="pontusReplenishCost" type="number" min="0" max="5" step="0.1" value="0.5" onchange="syncPontusToJson()" style="width:62px;padding:2px 5px;" /></label>
-            <label><input type="checkbox" id="pontusSiegeSurrender" checked onchange="syncPontusToJson()" /> 圍城懸殊勸降 (siege_surrender)</label>
-          </div>
-          <textarea id="hoiSpecJsonInput" oninput="_syncHoiSpecSummary()" rows="16" style="width:100%;font-family:monospace;font-size:12px;background:#0d1117;color:#c9d1d9;border:1px solid #30363d;border-radius:6px;padding:10px;" placeholder="點擊「載入條頓→普魯士範本」、「從底座自動預填 JSON」，或直接貼上 AGY 產生的 mod_spec.json..."></textarea>
-          <div id="hoiSpecStatus" style="font-size:12px;color:var(--muted);margin-top:6px;"></div>
-        </div>
-      </section>
+<!-- Cook Modal (compatible with cook_api) -->
+<div class="modal-bg" id="cookPipelineModal">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>📊 語意 Diff 與一鍵 Cook</strong>
+      <button class="btn" onclick="document.getElementById('cookPipelineModal').classList.remove('open')">✕</button>
     </div>
-  </main>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn" onclick="loadSemanticDiff()">🔍 載入語意 Diff</button>
+      <button class="btn btn-primary" onclick="runOneClickCook()">🔥 執行一鍵 Cook</button>
+    </div>
+    <div class="log-box" id="cookModalLog">就緒。</div>
+  </div>
+</div>
 
-  <div class="toast" id="toast"></div>
+<div class="toast" id="toast"></div>
 
 <script>
-let STATE = {
-  status: null,
-  activeProject: null,
-  activeProfile: null,
-  baseMeta: { factions: [], mounts: [] },
-  unitsSpec: { schema: "m2ex-unit-layer/v1", base_overrides: [], added_units: [] },
-  unitOffset: 0,
-  unitTotal: 0,
-  unitItems: [],
-  baseOffset: 0,
-  baseTotal: 0,
-  selectedBaseUnit: null,
-  selectedUnit: null,
-  selectedFactions: [],
-  namingMode: "shared",
-  lastBuiltDir: null,
-};
-
 function toast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.style.display = "block";
-  clearTimeout(window._tTimer);
-  window._tTimer = setTimeout(() => el.style.display = "none", 3200);
-}
-
-function switchTab(id, btn) {
-  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
-  document.getElementById("tab-" + id).classList.add("active");
-  if (btn) btn.classList.add("active");
-  document.getElementById("topbarTitle").textContent = btn ? btn.textContent : id;
-  if (id === "studio") loadUnits(STATE.unitOffset);
-  if (id === "layers") loadProfileLayers();
-  if (id === "buildings") { const f = document.getElementById("buildingsFrame"); if (f && f.src === "about:blank") f.src = f.dataset.src; }
-  if (id === "campaign") { const f = document.getElementById("campaignFrame"); if (f && f.src === "about:blank") f.src = f.dataset.src; }
-  if (id === "voice") { const f = document.getElementById("voiceFrame"); if (f && f.src === "about:blank") f.src = f.dataset.src; }
-  if (id === "inbox") loadInbox();
-  if (id === "settings") { loadBackupStatus(); loadGcPreview(); }
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => { t.style.display = "none"; }, 2600);
 }
 
 async function api(url, opts = {}) {
-  const r = await fetch(url, opts);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const msg = data.detail || r.statusText;
-    if (r.status === 403 && data.showcase_readonly) toast(msg, false);
-    throw new Error(msg);
-  }
+  const res = await fetch(url, { headers: { "Content-Type": "application/json", ...(opts.headers || {}) }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
   return data;
 }
 
-async function refreshAll() {
+function switchTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name)?.classList.add("active");
+  if (btn) btn.classList.add("active");
+  const titles = {
+    init: "初始化與資源匯入", projectdb: "專案 DB、BOM 料號與編譯",
+    studios: "樹狀心智圖與工坊入口", uipreview: "遊戲內 UI 視覺預覽", acceptance: "實機驗收與 Log Trace",
+  };
+  document.getElementById("pageTitle").textContent = titles[name] || "M2EX Mod Factory";
+}
+
+function onProjectSelected() {
+  const v = document.getElementById("pdbActiveSelect")?.value || "";
+  document.getElementById("activeProjMeta").textContent = v ? `已選定：${v}` : "尚未選擇";
+}
+
+async function loadIndexes() {
   try {
-    const h = await fetch("/api/health").then(r => r.json()).catch(() => ({}));
-    const isDemo = Boolean(h.showcase_readonly || h.app_mode === "demo");
-    STATE.isDemo = isDemo;
-    const sb = document.getElementById("showcaseBanner");
-    if (sb) sb.style.display = h.showcase_readonly ? "block" : "none";
-    const animCard = document.getElementById("localAnimUploadCard");
-    if (animCard) animCard.style.display = isDemo ? "none" : "block";
-    document.querySelectorAll(".demo-hide-danger").forEach(el => { el.style.display = isDemo ? "none" : ""; });
-    const cs = document.getElementById("chaosDashboardShortcut");
-    if (cs) cs.style.display = isDemo ? "block" : "none";
-    const cc = document.getElementById("chaosShowcaseCard");
-    if (cc) {
-      cc.style.display = isDemo ? "block" : "none";
-      if (isDemo && !CHAOS_ROSTER.length) {
-        loadChaosCatalogPool();
-        loadEnglandChaosPreset();
-      }
-    }
+    const d = await api("/api/indexes");
+    const list = d.indexes || [];
+    document.getElementById("st-indexes").textContent = list.length;
+    document.getElementById("newProjBase").innerHTML = list.map(i => `<option value="${i.mod_id}">${i.mod_id}</option>`).join("") || `<option value="vanilla@m2tw">vanilla@m2tw</option>`;
+    document.getElementById("indexesTableBody").innerHTML = list.map(i => `<tr><td><strong>${i.mod_id}</strong></td><td>${i.source_tier || "-"}</td><td>${i.total_files || 0}</td><td>${i.data_files || 0} / ${i.binary_files || 0}</td><td>${i.parent_mod || "-"}</td></tr>`).join("");
   } catch {}
-  const st = await api("/api/status");
-  STATE.status = st;
-
-  document.getElementById("st-indexes").textContent = st.indexes.length;
-  document.getElementById("st-units").textContent = st.catalog_stats.total_units;
-  const mg = st.catalog_stats.mesh_grades || {};
-  document.getElementById("st-meshSA").textContent = `${(mg.S || 0) + (mg.A || 0)} (S:${mg.S || 0} / A:${mg.A || 0})`;
-  document.getElementById("st-reskin").textContent = `${st.catalog_stats.reskin_candidates || 0} / ${st.projects.length}`;
-
-  // Fonts table
-  const ftb = document.getElementById("fontsTableBody");
-  if (ftb) {
-    ftb.innerHTML = (st.fonts || []).map(f => `<tr>
-      <td><b>${f.id}</b></td>
-      <td>${f.filename}</td>
-      <td>${f.license}</td>
-      <td>${f.installed ? `<span class="badge badge-A">已安裝 (${f.size_mb} MB)</span>` : `<span class="badge badge-B">未下載</span>`}</td>
-    </tr>`).join("");
-  }
-
-  // Fill indexes table & selectors
-  const tbody = document.getElementById("indexesTableBody");
-  const baseSel = document.getElementById("newProjBase");
-  const remixSel = document.getElementById("remixModSel");
-  const patchSel = document.getElementById("ingPatchOf");
-  const fetchPatchSel = document.getElementById("fetchPatchOf");
-  tbody.innerHTML = "";
-  baseSel.innerHTML = "";
-  if (remixSel) remixSel.innerHTML = "";
-  patchSel.innerHTML = '<option value="">(獨立完整 Mod)</option>';
-  if (fetchPatchSel) fetchPatchSel.innerHTML = '<option value="">(獨立完整 Mod)</option>';
-
-  for (const idx of st.indexes) {
-    const savedMb = ((idx.stats.dedup_saved_bytes || 0) / 1048576).toFixed(1);
-    const recBtns = idx.index_only
-      ? `<span style="color:var(--muted);font-size:11px;">(官方回退索引)</span>`
-      : `<button class="btn" style="padding:4px 8px;font-size:11px;" onclick="reconstructIndex('${idx.mod_id}','raw')">原始重組</button>
-         <button class="btn btn-ok" style="padding:4px 8px;font-size:11px;" onclick="reconstructIndex('${idx.mod_id}','m2ex')">⚡ M2EX標準化</button>
-         ${STATE.isDemo ? "" : `<button class="btn btn-danger" style="padding:4px 8px;font-size:11px;" onclick="deleteModIndex('${idx.mod_id}')">🗑 移除</button>`}`;
-    tbody.innerHTML += `<tr>
-      <td><b>${idx.mod_id}</b></td>
-      <td>${idx.tier}${idx.index_only ? " (僅索引)" : ""}</td>
-      <td>${idx.stats.total_files || 0}</td>
-      <td>${idx.stats.data_files || 0} / ${idx.stats.media_files || 0}</td>
-      <td>${savedMb} MB</td>
-      <td>${idx.parent_mod_id || "-"}</td>
-      <td>${recBtns}</td>
-    </tr>`;
-    if (!idx.index_only) {
-      baseSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id} (${idx.stats.total_files} 檔)</option>`;
-      if (remixSel) remixSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id} (${idx.stats.total_files} 檔)</option>`;
-      patchSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id}</option>`;
-      if (fetchPatchSel) fetchPatchSel.innerHTML += `<option value="${idx.mod_id}">${idx.mod_id}</option>`;
-    }
-  }
-
-  // Unit source filter
-  const uSrc = document.getElementById("uSource");
-  const curSrc = uSrc.value;
-  uSrc.innerHTML = '<option value="">全部來源 Mod</option>' +
-    st.catalog_stats.sources.map(s => `<option value="${s}">${s}</option>`).join("");
-  uSrc.value = curSrc;
-
-  // Projects dropdown
-  const pSel = document.getElementById("activeProjectSelect");
-  const prevP = pSel.value;
-  pSel.innerHTML = st.projects.length
-    ? st.projects.map(p => `<option value="${p.name}">${p.name}</option>`).join("")
-    : '<option value="">(尚無專案)</option>';
-  if (prevP && st.projects.some(p => p.name === prevP)) pSel.value = prevP;
-  await onSelectProject();
-
-  // Fill Settings
-  const p = st.config.paths;
-  document.getElementById("cfgDataVault").value = p.data_vault || "";
-  document.getElementById("cfgMediaVault").value = p.media_vault || "";
-  document.getElementById("cfgInbox").value = p.inbox || "";
-  document.getElementById("cfgProjects").value = p.projects || "";
-  document.getElementById("cfgGameRoot").value = p.game_root || "";
-  document.getElementById("cfgM2exExe").value = p.m2ex_exe || "";
-}
-
-async function onSelectProject() {
-  const name = document.getElementById("activeProjectSelect").value;
-  const proj = (STATE.status?.projects || []).find(p => p.name === name);
-  STATE.activeProject = proj || null;
-  if (!proj) {
-    document.getElementById("activeProjMeta").textContent = "請先於總覽建立新專案";
-    // Fallback: load ROCSS base factions if indexed so Unit Studio still shows real factions
-    const firstMod = (STATE.status?.indexes || []).find(i => !i.index_only);
-    if (firstMod) STATE.baseMeta = await api(`/api/base/${encodeURIComponent(firstMod.mod_id)}/meta`);
-    return;
-  }
-  document.getElementById("activeProjMeta").textContent = `基底: ${proj.default_base} | 語系: ${proj.i18n?.ui_lang || "zh-TW"}`;
-  STATE.baseMeta = await api(`/api/base/${encodeURIComponent(proj.default_base)}/meta`);
-  STATE.unitsSpec = await api(`/api/projects/${encodeURIComponent(proj.name)}/units-spec`);
-  const bf = document.getElementById("bFaction");
-  if (bf) {
-    bf.innerHTML = '<option value="">全部基底勢力</option>' +
-      (STATE.baseMeta.factions || []).filter(f => f.id !== "slave").map(f => `<option value="${f.id}">${f.display_name} (${f.id})</option>`).join("");
-  }
-  updateQueueBadge();
-  renderQueueTables();
-}
-
-async function startModRemix() {
-  const base_index = document.getElementById("remixModSel")?.value || "";
-  if (!base_index) return toast("請先選擇欲魔改的 Mod");
-  const slug = base_index.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
-  const name = (document.getElementById("remixProjName")?.value || "").trim() || `remix_${slug}`;
-  const existing = (STATE.projects || []).find(p => p.name === name);
-  if (!existing) {
-    await api("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, base_index, ui_lang: "zh-TW", title_mode: "native" }),
-    });
-  }
-  await refreshAll();
-  const sel = document.getElementById("activeProjectSelect");
-  if (sel) {
-    sel.value = name;
-    await onSelectProject();
-  }
-  const uSrc = document.getElementById("uSource");
-  if (uSrc && Array.from(uSrc.options).some(o => o.value === base_index)) {
-    uSrc.value = base_index;
-  }
-  const reskinBtn = Array.from(document.querySelectorAll(".nav-btn")).find(b => b.textContent.includes("紙娃娃"));
-  switchTab("reskin", reskinBtn || document.querySelector(".nav-btn"));
-  toast(`已載入 ${base_index} 進入魔改專案「${name}」`);
-}
-
-async function createProject() {
-  const name = document.getElementById("newProjName").value.trim();
-  const base_index = document.getElementById("newProjBase").value;
-  const ui_lang = document.getElementById("newProjLang").value;
-  const title_mode = document.getElementById("newProjTitleMode").value;
-  if (!name) return toast("請輸入專案名稱");
   try {
-    const res = await api("/api/projects/init", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, base_index, ui_lang, title_mode })
-    });
-    toast(`已建立專案 ${name}！`);
-    document.getElementById("dashLog").textContent = JSON.stringify(res, null, 2);
-    await refreshAll();
-    document.getElementById("activeProjectSelect").value = name;
-    await onSelectProject();
-  } catch (e) { toast("建立失敗: " + e.message); }
-}
-
-let _uTimer = null;
-function debouncedLoadUnits() { clearTimeout(_uTimer); _uTimer = setTimeout(() => loadUnits(0), 220); }
-
-async function loadUnits(offset = 0) {
-  STATE.unitOffset = Math.max(0, offset);
-  const qs = new URLSearchParams({
-    q: document.getElementById("uSearch").value,
-    mesh_grade: document.getElementById("uMeshGrade").value,
-    skin_grade: document.getElementById("uSkinGrade").value,
-    reskin_only: document.getElementById("uReskinOnly").checked ? "true" : "false",
-    source: document.getElementById("uSource").value,
-    category: document.getElementById("uCat").value,
-    offset: STATE.unitOffset,
-    limit: 60,
-  });
-  const data = await api("/api/catalog/units?" + qs.toString());
-  STATE.unitTotal = data.total;
-  STATE.unitItems = data.items;
-  document.getElementById("uCountInfo").textContent =
-    `符合 ${data.total} 個兵種（顯示 ${data.total ? data.offset + 1 : 0}–${Math.min(data.offset + data.items.length, data.total)}）`;
-
-  const grid = document.getElementById("unitGrid");
-  grid.innerHTML = "";
-  for (const u of data.items) {
-    const tile = document.createElement("div");
-    tile.className = "unit-tile" + (STATE.selectedUnit?.id === u.id ? " selected" : "");
-    const imgSrc = u.unit_card_sha256 ? `/api/card/${u.unit_card_sha256}.png` : "";
-    const chk = u.checks || u.quality_checks || {};
-    const res = chk.max_texture_res || [0, 0];
-    const tris = chk.soldier_triangles || 0;
-    const has3d = (chk.mesh_lod0_bytes || 0) > 0;
-    const mg = u.mesh_grade || "C";
-    const sg = u.skin_grade || u.quality_grade || "C";
-    if (!has3d) tile.style.cssText = "opacity:0.46;filter:grayscale(0.75);";
-    tile.innerHTML = `
-      ${imgSrc ? `<img src="${imgSrc}" loading="lazy" />` : `<div style="width:64px;height:84px;background:#0a0c10;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;margin-bottom:6px;">無圖卡</div>`}
-      <div class="u-name">${u.orig_name || u.original_type}</div>
-      <div class="u-meta">
-        <span class="badge badge-${mg}" title="3D素體面數">M:${mg}</span>
-        <span class="badge badge-${sg}" title="貼圖外皮">S:${sg}</span>
-        ${u.reskin_candidate ? `<span class="badge badge-reskin" title="高模可換皮">💎</span>` : ""}
-      </div>
-      <div class="u-meta">${tris ? tris + " 面" : "-"} · ${res[0]}px</div>
-      <div class="u-meta">${u.source_mod.split("@")[0]} · ${u.category || "-"}</div>
-      ${has3d
-        ? `<button class="btn" style="margin-top:6px;padding:3px 8px;font-size:11px;width:100%;" onclick="event.stopPropagation(); sendUnitToReskin('${u.id}')">🧊 3D 檢視</button>`
-        : `<button class="btn" disabled style="margin-top:6px;padding:3px 8px;font-size:11px;width:100%;cursor:not-allowed;" title="僅官方索引，尚未解壓實體 3D 素材">⏳ 無實體 3D</button>`}
-    `;
-    tile.onclick = () => selectUnit(u);
-    grid.appendChild(tile);
-  }
-}
-
-function prevUnitPage() { loadUnits(Math.max(0, STATE.unitOffset - 60)); }
-function nextUnitPage() { if (STATE.unitOffset + 60 < STATE.unitTotal) loadUnits(STATE.unitOffset + 60); }
-
-function selectUnit(u) {
-  STATE.selectedUnit = u;
-  document.querySelectorAll(".unit-tile").forEach(el => el.classList.remove("selected"));
-  loadUnits(STATE.unitOffset);
-
-  const baseFacIds = new Set((STATE.baseMeta.factions || []).map(f => f.id.toLowerCase()));
-  const origOwners = (u.ownership || []).filter(o => o.toLowerCase() !== "slave");
-  const matched = origOwners.filter(o => baseFacIds.has(o.toLowerCase()));
-  const missing = origOwners.filter(o => !baseFacIds.has(o.toLowerCase()));
-  STATE.selectedFactions = matched.length ? matched.map(x => x.toLowerCase()) : [];
-  STATE.namingMode = "shared";
-
-  renderUnitEditor(u, matched, missing);
-}
-
-function renderUnitEditor(u, matched, missing) {
-  const st = u.stats || {};
-  const imgSrc = u.unit_card_sha256 ? `/api/card/${u.unit_card_sha256}.png` : "";
-  const mounts = STATE.baseMeta.mounts || [];
-  const mountOpts = `<option value="">(無坐騎 / 步兵)</option>` +
-    mounts.map(m => `<option value="${m}" ${m === (st.mount || u.mount) ? "selected" : ""}>${m}</option>`).join("");
-
-  const facChips = (STATE.baseMeta.factions || [])
-    .filter(f => f.id !== "slave")
-    .map(f => `<span class="chip ${STATE.selectedFactions.includes(f.id.toLowerCase()) ? "on" : ""}" onclick="toggleFaction('${f.id.toLowerCase()}', this)">${f.display_name} (${f.id})</span>`)
-    .join("");
-
-  const warningHtml = missing.length
-    ? `<div class="alert-warn">⚠️ 來源勢力 <b>${missing.join(", ")}</b> 不存在於目前基底中！請於下方選擇要分配給哪幾個基底勢力（可複選）。</div>`
-    : `<div style="font-size:12px;color:var(--ok);">✓ 已自動匹配基底勢力：${matched.join(", ") || "(無預設)"}</div>`;
-
-  document.getElementById("unitEditor").innerHTML = `
-    <div class="row" style="align-items:flex-start;">
-      ${imgSrc ? `<img src="${imgSrc}" style="width:72px;height:96px;object-fit:contain;background:#0a0c10;border-radius:6px;" />` : ""}
-      <div style="flex:1;">
-        <div style="font-size:16px;font-weight:700;color:var(--accent);">${u.orig_name || u.original_type}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:3px;">來源: ${u.source_mod} ｜ ID: ${u.id}</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:2px;">分類: ${u.category} / ${u.unit_class} ｜ 3D模型: ${u.soldier_model}</div>
-        <div style="font-size:12px;margin-top:4px;">
-          <span class="badge badge-${u.mesh_grade||'C'}">3D素體 ${u.mesh_grade||'C'} (${(u.checks?.soldier_triangles||0)} 單兵面 / ${(u.checks?.mesh_vertices||0)} 頂點)</span>
-          <span class="badge badge-${u.skin_grade||'C'}">外皮 ${u.skin_grade||'C'} (${(u.checks?.max_texture_res||[0,0]).join('×')})</span>
-          ${u.reskin_candidate ? `<span class="badge badge-reskin">💎 優質換皮素體</span>` : ""}
-        </div>
-        <div class="row" style="margin-top:8px;">
-          ${(u.checks?.mesh_lod0_bytes || 0) > 0
-            ? `<button class="btn btn-primary" style="padding:5px 12px;font-size:12px;" onclick="sendUnitToReskin('${u.id}')">🧊 立即開啟 3D 實模旋轉預覽 ＋ 換皮</button>`
-            : `<button class="btn" disabled style="padding:5px 12px;font-size:12px;opacity:0.55;cursor:not-allowed;">⏳ 無實體 3D 素材（僅官方索引）</button>`}
-        </div>
-      </div>
-    </div>
-
-    ${warningHtml}
-
-    <div>
-      <label style="font-size:12px;color:var(--accent);font-weight:600;display:block;margin-bottom:5px;">所屬勢力（點擊切換複選）</label>
-      <div class="faction-chips">${facChips}</div>
-    </div>
-
-    <div>
-      <label style="font-size:12px;color:var(--accent);font-weight:600;display:block;margin-bottom:5px;">複數勢力命名方式</label>
-      <div class="row">
-        <button class="btn ${STATE.namingMode==='shared'?'btn-primary':''}" onclick="setNamingMode('shared')">共用同一名稱</button>
-        <button class="btn ${STATE.namingMode==='per_faction'?'btn-primary':''}" onclick="setNamingMode('per_faction')">各勢力獨立命名</button>
-      </div>
-      <div id="namingFieldsArea"></div>
-    </div>
-
-    <div>
-      <label style="font-size:12px;color:var(--accent);font-weight:600;display:block;margin-bottom:5px;">主武器 / 副武器 / 坐騎與數值微調（預設帶入原數值）</label>
-      <div class="stat-grid">
-        <div class="field"><label>主武攻擊</label><input id="edPriAtk" type="number" value="${st.pri_attack ?? 10}" /></div>
-        <div class="field"><label>主武衝鋒</label><input id="edPriChg" type="number" value="${st.pri_charge ?? 4}" /></div>
-        <div class="field"><label>主武彈藥</label><input id="edPriAmmo" type="number" value="${st.pri_ammo ?? 0}" /></div>
-        <div class="field"><label>主武射程</label><input id="edPriRange" type="number" value="${st.pri_range ?? 0}" /></div>
-        <div class="field"><label>副武攻擊</label><input id="edSecAtk" type="number" value="${st.sec_attack ?? 0}" /></div>
-        <div class="field"><label>副武衝鋒</label><input id="edSecChg" type="number" value="${st.sec_charge ?? 0}" /></div>
-        <div class="field"><label>護甲 (Armour)</label><input id="edArmour" type="number" value="${st.armour ?? 5}" /></div>
-        <div class="field"><label>防禦技巧</label><input id="edDef" type="number" value="${st.defence_skill ?? 5}" /></div>
-        <div class="field"><label>盾牌防禦</label><input id="edShield" type="number" value="${st.shield ?? 0}" /></div>
-        <div class="field"><label>人數</label><input id="edCount" type="number" value="${st.soldier_count ?? 60}" /></div>
-        <div class="field"><label>士氣 (Morale)</label><input id="edMorale" type="number" value="${st.morale ?? 7}" /></div>
-        <div class="field"><label>招募費用</label><input id="edCost" type="number" value="${st.recruit_cost ?? 500}" /></div>
-      </div>
-      <div class="field" style="margin-top:8px;"><label>騎兵坐騎 (Mount — 與騎手可分開選)</label><select id="edMount">${mountOpts}</select></div>
-      <div class="field" style="margin-top:8px;"><label>原始說明（自動帶入，可改寫為繁中/英/日詳情）</label>
-        <textarea id="edDesc" rows="3">${u.orig_desc || u.orig_desc_short || ""}</textarea>
-      </div>
-    </div>
-
-    <div class="row" style="margin-top:6px;">
-      <button class="btn btn-primary" style="flex:1;" onclick="addUnitToProject()">＋ 加入目前專案 (寫入 units_spec.json)</button>
-      <button class="btn" onclick="sendUnitToReskin('${u.id}')">🧊 3D 預覽＋換皮</button>
-    </div>
-  `;
-  renderNamingFields();
-}
-
-function toggleFaction(fid, el) {
-  const idx = STATE.selectedFactions.indexOf(fid);
-  if (idx >= 0) { STATE.selectedFactions.splice(idx, 1); el.classList.remove("on"); }
-  else { STATE.selectedFactions.push(fid); el.classList.add("on"); }
-  renderNamingFields();
-}
-
-function setNamingMode(mode) {
-  STATE.namingMode = mode;
-  renderNamingFields();
-}
-
-function renderNamingFields() {
-  const area = document.getElementById("namingFieldsArea");
-  if (!area || !STATE.selectedUnit) return;
-  const u = STATE.selectedUnit;
-  const defName = u.orig_name || u.original_type;
-  if (STATE.namingMode === "shared" || STATE.selectedFactions.length <= 1) {
-    area.innerHTML = `<div class="per-fac-box">
-      <div class="field"><label>母語標題（短名稱，所有選中勢力共用）</label><input id="nm_shared_native" value="${defName}" /></div>
-      <div class="field" style="margin-top:6px;"><label>繁體中文譯名（顯示於詳情第一行）</label><input id="nm_shared_zh" placeholder="選填，例如：普魯士藍衣火槍手" /></div>
-    </div>`;
-  } else {
-    area.innerHTML = STATE.selectedFactions.map(fid => `
-      <div class="per-fac-box">
-        <div style="font-size:12px;font-weight:700;color:var(--blue);margin-bottom:4px;">勢力：${fid}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <div class="field"><label>母語標題</label><input id="nm_nat_${fid}" value="${defName}" /></div>
-          <div class="field"><label>繁中譯名</label><input id="nm_zh_${fid}" placeholder="繁中名" /></div>
-        </div>
-      </div>`).join("");
-  }
-}
-
-async function addUnitToProject() {
-  if (!STATE.activeProject) return toast("請先在總覽建立或選擇一個專案！");
-  if (!STATE.selectedFactions.length) return toast("請至少勾選一個歸屬勢力！");
-  const u = STATE.selectedUnit;
-  const stat_overrides = {
-    pri_attack: +document.getElementById("edPriAtk").value,
-    pri_charge: +document.getElementById("edPriChg").value,
-    pri_ammo: +document.getElementById("edPriAmmo").value,
-    pri_range: +document.getElementById("edPriRange").value,
-    sec_attack: +document.getElementById("edSecAtk").value,
-    sec_charge: +document.getElementById("edSecChg").value,
-    armour: +document.getElementById("edArmour").value,
-    defence_skill: +document.getElementById("edDef").value,
-    shield: +document.getElementById("edShield").value,
-    soldier_count: +document.getElementById("edCount").value,
-    morale: +document.getElementById("edMorale").value,
-    recruit_cost: +document.getElementById("edCost").value,
-    mount: document.getElementById("edMount").value,
-  };
-  const descText = document.getElementById("edDesc").value;
-
-  const entry = {
-    id: `custom_${u.id}_${Date.now().toString(36)}`,
-    source_asset_id: u.id,
-    naming_mode: STATE.namingMode,
-    factions: STATE.selectedFactions.map(fid => {
-      const nat = STATE.namingMode === "per_faction" && STATE.selectedFactions.length > 1
-        ? document.getElementById(`nm_nat_${fid}`).value
-        : document.getElementById("nm_shared_native").value;
-      const zh = STATE.namingMode === "per_faction" && STATE.selectedFactions.length > 1
-        ? document.getElementById(`nm_zh_${fid}`).value
-        : document.getElementById("nm_shared_zh").value;
-      return { faction_id: fid, native_name: nat, i18n: { "zh-TW": { name: zh || nat, desc: descText } } };
-    }),
-    stat_overrides,
-  };
-
-  STATE.unitsSpec.added_units.push(entry);
-  const res = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
-    method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(STATE.unitsSpec),
-  });
-  toast(`已加入專案！目前共追加 ${res.added_count} 個自訂兵種`);
-  updateQueueBadge();
-  renderQueueTables();
-}
-
-// --- v0.5 Studio Modes: Base Overrides & Project Queue ---
-function switchStudioMode(mode) {
-  ["Catalog", "Base", "Queue"].forEach(m => {
-    const low = m.toLowerCase();
-    document.getElementById("studioMode" + m).style.display = (low === mode) ? (low === "queue" ? "block" : "grid") : "none";
-    document.getElementById("subBtn" + m).classList.toggle("btn-primary", low === mode);
-  });
-  if (mode === "base") loadBaseUnits(0);
-  if (mode === "queue") renderQueueTables();
-}
-
-function updateQueueBadge() {
-  const el = document.getElementById("queueBadge");
-  if (!el) return;
-  const n = (STATE.unitsSpec?.added_units?.length || 0) + (STATE.unitsSpec?.base_overrides?.length || 0);
-  el.textContent = n;
-}
-
-let _bTimer = null;
-function debouncedLoadBaseUnits() { clearTimeout(_bTimer); _bTimer = setTimeout(() => loadBaseUnits(0), 220); }
-
-async function loadBaseUnits(offset = 0) {
-  if (!STATE.activeProject) {
-    document.getElementById("bCountInfo").textContent = "請先在總覽建立或選擇一個專案！";
-    return;
-  }
-  STATE.baseOffset = Math.max(0, offset);
-  const qs = new URLSearchParams({
-    q: document.getElementById("bSearch").value,
-    faction: document.getElementById("bFaction").value,
-    offset: STATE.baseOffset,
-    limit: 60,
-  });
-  const data = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/base-units?` + qs.toString());
-  STATE.baseTotal = data.total;
-  document.getElementById("bCountInfo").textContent =
-    `基底 ${data.base_index} 共 ${data.total} 個符合兵種（顯示 ${data.total ? data.offset + 1 : 0}–${Math.min(data.offset + data.items.length, data.total)}）`;
-
-  const ovMap = new Map((STATE.unitsSpec.base_overrides || []).map(o => [o.base_unit_type.toLowerCase(), o]));
-  const grid = document.getElementById("baseUnitGrid");
-  grid.innerHTML = "";
-  for (const u of data.items) {
-    const hasOv = ovMap.has((u.original_type || "").toLowerCase());
-    const tile = document.createElement("div");
-    tile.className = "unit-tile" + (hasOv ? " selected" : "");
-    const imgSrc = u.unit_card_sha256 ? `/api/card/${u.unit_card_sha256}.png` : "";
-    tile.innerHTML = `
-      ${imgSrc ? `<img src="${imgSrc}" loading="lazy" />` : `<div style="width:64px;height:84px;background:#0a0c10;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;margin-bottom:6px;">無圖卡</div>`}
-      <div class="u-name">${u.orig_name || u.original_type}</div>
-      <div class="u-meta">${hasOv ? `<span class="badge badge-reskin">已微調</span>` : `<span class="badge badge-${u.mesh_grade||'B'}">M:${u.mesh_grade||'B'}</span>`}</div>
-    `;
-    tile.onclick = () => selectBaseUnitForOverride(u);
-    grid.appendChild(tile);
-  }
-}
-
-function selectBaseUnitForOverride(u) {
-  STATE.selectedBaseUnit = u;
-  const existing = (STATE.unitsSpec.base_overrides || []).find(o => o.base_unit_type.toLowerCase() === u.original_type.toLowerCase());
-  const st = { ...(u.stats || {}), ...(existing?.stat_overrides || {}) };
-  document.getElementById("baseUnitEditor").innerHTML = `
-    <div style="font-size:16px;font-weight:700;color:var(--accent);">${u.orig_name || u.original_type}</div>
-    <div style="font-size:12px;color:var(--muted);">EDU Type: <code>${u.original_type}</code> ｜ 勢力: ${(u.ownership || []).join(", ")}</div>
-    <div class="stat-grid">
-      <div class="field"><label>主武攻擊</label><input id="boPriAtk" type="number" value="${st.pri_attack ?? 10}" /></div>
-      <div class="field"><label>主武衝鋒</label><input id="boPriChg" type="number" value="${st.pri_charge ?? 4}" /></div>
-      <div class="field"><label>主武彈藥</label><input id="boPriAmmo" type="number" value="${st.pri_ammo ?? 0}" /></div>
-      <div class="field"><label>主武射程</label><input id="boPriRange" type="number" value="${st.pri_range ?? 0}" /></div>
-      <div class="field"><label>副武攻擊</label><input id="boSecAtk" type="number" value="${st.sec_attack ?? 0}" /></div>
-      <div class="field"><label>護甲</label><input id="boArmour" type="number" value="${st.armour ?? 5}" /></div>
-      <div class="field"><label>防禦技巧</label><input id="boDef" type="number" value="${st.defence_skill ?? 5}" /></div>
-      <div class="field"><label>盾牌</label><input id="boShield" type="number" value="${st.shield ?? 0}" /></div>
-      <div class="field"><label>士氣</label><input id="boMorale" type="number" value="${st.morale ?? 7}" /></div>
-      <div class="field"><label>人數</label><input id="boCount" type="number" value="${st.soldier_count ?? 60}" /></div>
-      <div class="field"><label>造價</label><input id="boCost" type="number" value="${st.recruit_cost ?? 500}" /></div>
-      <div class="field"><label>維護費</label><input id="boUpkeep" type="number" value="${st.upkeep ?? 150}" /></div>
-    </div>
-    <div class="row" style="margin-top:10px;">
-      <button class="btn btn-primary" style="flex:1;" onclick="saveBaseUnitOverride()">💾 儲存此基底兵種微調</button>
-      <button class="btn" onclick="sendUnitToReskin('${u.id}')">🎨 送入換皮工坊</button>
-    </div>
-  `;
-}
-
-async function saveBaseUnitOverride() {
-  if (!STATE.activeProject || !STATE.selectedBaseUnit) return;
-  const u = STATE.selectedBaseUnit;
-  const ov = {
-    base_unit_type: u.original_type,
-    enabled: true,
-    stat_overrides: {
-      pri_attack: +document.getElementById("boPriAtk").value,
-      pri_charge: +document.getElementById("boPriChg").value,
-      pri_ammo: +document.getElementById("boPriAmmo").value,
-      pri_range: +document.getElementById("boPriRange").value,
-      sec_attack: +document.getElementById("boSecAtk").value,
-      armour: +document.getElementById("boArmour").value,
-      defence_skill: +document.getElementById("boDef").value,
-      shield: +document.getElementById("boShield").value,
-      morale: +document.getElementById("boMorale").value,
-      soldier_count: +document.getElementById("boCount").value,
-      recruit_cost: +document.getElementById("boCost").value,
-      upkeep: +document.getElementById("boUpkeep").value,
-    },
-  };
-  STATE.unitsSpec.base_overrides = (STATE.unitsSpec.base_overrides || []).filter(
-    x => x.base_unit_type.toLowerCase() !== u.original_type.toLowerCase()
-  );
-  STATE.unitsSpec.base_overrides.push(ov);
-  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
-    method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(STATE.unitsSpec),
-  });
-  toast(`✅ 已儲存 ${u.original_type} 的基底微調！`);
-  updateQueueBadge();
-  renderQueueTables();
-  loadBaseUnits(STATE.baseOffset);
-}
-
-STATE.savedRecipesCache = [];
-
-async function loadSavedRecipesForBind() {
-  const sel = document.getElementById("bindRecipeSel");
-  if (!sel) return;
-  try {
-    const d = await api("/api/composer/recipes");
-    const list = d.recipes || [];
-    STATE.savedRecipesCache = list;
-    sel.innerHTML = `<option value="">(選擇紙娃娃配方代號，共 ${list.length} 筆...)</option>` +
-      list.map(r => `<option value="${r.recipe_code}">${r.recipe_code} — ${r.label}</option>`).join("");
-  } catch (_) {}
-}
-
-function getSelectedRecipeBaseSha() {
-  const code = document.getElementById("bindRecipeSel")?.value || "";
-  const hit = (STATE.savedRecipesCache || []).find(r => r.recipe_code === code);
-  return hit?.recipe?.skin_texture_sha || "";
-}
-
-function renderFactionTexRows() {
-  const mode = document.getElementById("bindTextureMode")?.value || "shared";
-  const box = document.getElementById("bindFactionTexBox");
-  if (!box) return;
-  if (mode !== "per_faction") {
-    box.style.display = "none";
-    return;
-  }
-  const facs = (document.getElementById("bindFactions")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
-  if (!facs.length) {
-    box.style.display = "block";
-    box.innerHTML = `<div style="font-size:12px;color:var(--muted);">請先在上方「歸屬勢力」輸入勢力（例如：<code>hre, teutons</code>），即可個別設定或開啟油漆桶/國徽編輯。</div>`;
-    return;
-  }
-  const baseSha = getSelectedRecipeBaseSha();
-  box.style.display = "block";
-  box.innerHTML = `<div style="font-size:12px;color:var(--accent);font-weight:600;margin-bottom:6px;">🎨 各勢力獨立貼圖設定（留空＝沿用配方範本貼圖，或點右方按鈕改色／貼國徽後自動回填）</div>` +
-    facs.map(f => `
-      <div style="display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;margin-bottom:6px;">
-        <b style="font-size:12px;">${f}</b>
-        <input data-ftex="${f}" placeholder="沿用範本 (${baseSha ? baseSha.slice(0, 10) : '未指定'}) 或貼入修改後 SHA-256" style="font-family:monospace;font-size:11px;" />
-        <button class="btn" type="button" onclick="openFactionPainter('${f}')">🪣 改色/貼國徽</button>
-      </div>
-    `).join("");
-}
-
-function openFactionPainter(factionId) {
-  const curInput = document.querySelector(`[data-ftex="${factionId}"]`);
-  const sha = (curInput?.value || "").trim() || getSelectedRecipeBaseSha();
-  const url = sha
-    ? `/texture-painter?sha=${encodeURIComponent(sha)}&faction=${encodeURIComponent(factionId)}`
-    : `/texture-painter?faction=${encodeURIComponent(factionId)}`;
-  window.open(url, "_blank");
-}
-
-window.addEventListener("message", (ev) => {
-  const msg = ev.data;
-  if (!msg || msg.type !== "m2ex_texture_picked" || !msg.sha256) return;
-  if (msg.faction) {
-    const inp = document.querySelector(`[data-ftex="${msg.faction}"]`);
-    if (inp) {
-      inp.value = msg.sha256;
-      toast(`已為勢力 ${msg.faction} 連結新貼圖 (${msg.sha256.slice(0, 10)})`);
-    }
-  }
-});
-
-function onBindRecipeChange() {
-  const code = document.getElementById("bindRecipeSel")?.value || "";
-  if (code && !document.getElementById("bindUnitId").value) {
-    document.getElementById("bindUnitId").value = code;
-  }
-  renderFactionTexRows();
-}
-
-async function bindRecipeToProject() {
-  if (!STATE.activeProject) return toast("請先選擇專案");
-  const recipe_code = document.getElementById("bindRecipeSel")?.value || "";
-  const unit_id = (document.getElementById("bindUnitId")?.value || "").trim();
-  const factions = (document.getElementById("bindFactions")?.value || "").trim();
-  const display_name = (document.getElementById("bindDisplayName")?.value || "").trim();
-  const descr_short = (document.getElementById("bindDescrShort")?.value || "").trim();
-  const descr = (document.getElementById("bindDescr")?.value || "").trim();
-  const texture_mode = document.getElementById("bindTextureMode")?.value || "shared";
-  const faction_textures = {};
-  if (texture_mode === "per_faction") {
-    document.querySelectorAll("[data-ftex]").forEach((el) => {
-      const f = el.getAttribute("data-ftex");
-      const v = (el.value || "").trim();
-      if (f && v) faction_textures[f] = v;
-    });
-  }
-  if (!recipe_code && !unit_id) return toast("請先選擇配方代號或輸入兵種代號");
-  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/bind-recipe`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipe_code, unit_id, factions, display_name, descr_short, descr, texture_mode, faction_textures }),
-  });
-  STATE.unitsSpec = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`);
-  updateQueueBadge();
-  renderQueueTables();
-  toast("已將配方綁定勢力、名稱與說明並寫入專案");
-}
-
-function editAddedUnitMeta(idx) {
-  const a = (STATE.unitsSpec?.added_units || [])[idx];
-  if (!a) return;
-  const curFacs = (a.factions || []).map(f => f.faction_id).join(", ");
-  const curName = a.shared?.native_name || a.id || "";
-  const i18nMap = a.shared?.i18n || {};
-  const firstLang = Object.keys(i18nMap)[0] || "zh-TW";
-  const curShort = i18nMap[firstLang]?.desc_short || "";
-  const curDesc = i18nMap[firstLang]?.desc || "";
-  const newFacs = prompt("歸屬勢力（逗號分隔，如 hre, teutons）：", curFacs);
-  if (newFacs === null) return;
-  const newName = prompt("遊戲內顯示名稱：", curName);
-  if (newName === null) return;
-  const newShort = prompt("簡短說明 (descr_short)：", curShort);
-  if (newShort === null) return;
-  const newDesc = prompt("詳細說明 (descr)：", curDesc);
-  if (newDesc === null) return;
-
-  a.factions = newFacs.split(",").map(s => s.trim()).filter(Boolean).map(faction_id => ({ faction_id }));
-  a.shared = a.shared || {};
-  a.shared.native_name = newName.trim() || a.id;
-  a.shared.i18n = a.shared.i18n || {};
-  a.shared.i18n[firstLang] = { name: a.shared.native_name, desc_short: newShort.trim(), desc: newDesc.trim() };
-  api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(STATE.unitsSpec),
-  }).then(() => { renderQueueTables(); toast("已更新兵種勢力、名稱與說明文字"); });
-}
-
-function renderQueueTables() {
-  loadSavedRecipesForBind();
-  const ab = document.getElementById("queueAddedBody");
-  const ob = document.getElementById("queueOverrideBody");
-  if (!ab || !ob) return;
-  const added = STATE.unitsSpec?.added_units || [];
-  const ovs = STATE.unitsSpec?.base_overrides || [];
-  ab.innerHTML = added.length
-    ? added.map((a, idx) => {
-        const i18nMap = a.shared?.i18n || {};
-        const firstLang = Object.keys(i18nMap)[0] || "zh-TW";
-        const dispName = a.shared?.native_name || i18nMap[firstLang]?.name || a.id;
-        const shortDesc = i18nMap[firstLang]?.desc_short || "";
-        const rcpCode = a.recipe_code ? `<br><span style="font-size:11px;color:var(--accent);">代號: <code>${a.recipe_code}</code></span>` : "";
-        return `<tr>
-          <td><b>${a.id}</b>${rcpCode}</td>
-          <td><b>${dispName}</b><div style="font-size:11px;color:var(--muted);">${shortDesc || "(未填寫簡短說明)"}</div></td>
-          <td>${(a.factions || []).map(f => f.faction_id).join(", ") || "(未指定)"}</td>
-          <td><a class="btn" href="/composer?recipe_code=${encodeURIComponent(a.recipe_code || a.id)}" target="_blank" style="text-decoration:none;">🧊 去捏 3D</a> <button class="btn" onclick="editAddedUnitMeta(${idx})">✏️ 編輯</button> <button class="btn btn-danger" onclick="removeAddedUnit(${idx})">刪除</button></td>
-        </tr>`;
-      }).join("")
-    : `<tr><td colspan="4" style="color:var(--muted);">尚未追加新兵種</td></tr>`;
-
-  ob.innerHTML = ovs.length
-    ? ovs.map((o, idx) => `<tr>
-        <td><b>${o.base_unit_type}</b></td>
-        <td><code>${JSON.stringify(o.stat_overrides || {})}</code></td>
-        <td><button class="btn btn-danger" onclick="removeBaseOverride(${idx})">移除</button></td>
-      </tr>`).join("")
-    : `<tr><td colspan="3" style="color:var(--muted);">尚未調整任何基底兵種</td></tr>`;
-}
-
-async function removeAddedUnit(idx) {
-  STATE.unitsSpec.added_units.splice(idx, 1);
-  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(STATE.unitsSpec),
-  });
-  updateQueueBadge();
-  renderQueueTables();
-  toast("已移除追加兵種");
-}
-
-async function removeBaseOverride(idx) {
-  STATE.unitsSpec.base_overrides.splice(idx, 1);
-  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/units-spec`, {
-    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(STATE.unitsSpec),
-  });
-  updateQueueBadge();
-  renderQueueTables();
-  toast("已移除基底微調");
-}
-
-// --- v0.5 Profile & Layers Manager ---
-async function loadProfileLayers() {
-  if (!STATE.activeProject) return;
-  const profName = STATE.activeProject.profiles[0] || "dev";
-  const prof = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/profile/${encodeURIComponent(profName)}`);
-  STATE.activeProfile = prof;
-  document.getElementById("profLang").value = prof.i18n?.ui_lang || "zh-TW";
-  document.getElementById("profTitleMode").value = prof.i18n?.title_mode || "native";
-  renderLayersTable();
-}
-
-function renderLayersTable() {
-  const tb = document.getElementById("layersTableBody");
-  if (!tb || !STATE.activeProfile) return;
-  const layers = STATE.activeProfile.layers || [];
-  tb.innerHTML = layers.map((l, i) => `<tr>
-    <td><input type="checkbox" ${l.enabled !== false ? "checked" : ""} onchange="STATE.activeProfile.layers[${i}].enabled = this.checked" style="width:auto;" /></td>
-    <td>
-      <button class="btn" onclick="moveLayer(${i}, -1)">↑</button>
-      <button class="btn" onclick="moveLayer(${i}, 1)">↓</button>
-    </td>
-    <td><b>${l.id}</b></td>
-    <td><code>${l.path}</code></td>
-    <td>${l.description || ""}</td>
-  </tr>`).join("");
-}
-
-function moveLayer(idx, delta) {
-  const arr = STATE.activeProfile.layers;
-  const ni = idx + delta;
-  if (ni < 0 || ni >= arr.length) return;
-  [arr[idx], arr[ni]] = [arr[ni], arr[idx]];
-  renderLayersTable();
-}
-
-async function addProjectLayer() {
-  if (!STATE.activeProject) return toast("請先選擇專案");
-  const layer_id = document.getElementById("newLayerId").value.trim();
-  const description = document.getElementById("newLayerDesc").value.trim();
-  if (!layer_id) return toast("請輸入圖層 ID");
-  const prof = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/layers`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ layer_id, description, profile: STATE.activeProject.profiles[0] || "dev" }),
-  });
-  STATE.activeProfile = prof;
-  document.getElementById("newLayerId").value = "";
-  document.getElementById("newLayerDesc").value = "";
-  renderLayersTable();
-  toast(`✅ 已新增圖層 ${layer_id}`);
-}
-
-async function saveProfileLayers() {
-  if (!STATE.activeProject || !STATE.activeProfile) return;
-  STATE.activeProfile.i18n = {
-    ui_lang: document.getElementById("profLang").value,
-    title_mode: document.getElementById("profTitleMode").value,
-    detail_prefix_localized_name: true,
-  };
-  const profName = STATE.activeProject.profiles[0] || "dev";
-  await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/profile/${encodeURIComponent(profName)}`, {
-    method: "PUT", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(STATE.activeProfile),
-  });
-  toast("✅ 圖層順序、開關與語系已儲存！");
-  refreshAll();
-}
-
-// --- v0.6 Zero-CDN Pure WebGL 1.0 3D Soldier Model + Live Skin Viewer ---
-const M3D = {
-  gl: null, prog: null, posBuf: null, normBuf: null, uvBuf: null,
-  idxBodyBuf: null, idxAttBuf: null, bodyCount: 0, attCount: 0,
-  tex: null, texAtt: null, hasTex: 0, hasTexAtt: 0, attSha: null,
-  geom: null, variantChoice: {},
-  rotY: 0.35, rotX: 0.12, zoom: 1.55, autoSpin: false, flipY: false, dragging: false, lastX: 0, lastY: 0,
-  activeTier: "orig", animStarted: false,
-};
-
-function toggleAutoSpin() {
-  M3D.autoSpin = !M3D.autoSpin;
-  const b = document.getElementById("btnAutoSpin");
-  if (b) {
-    b.textContent = M3D.autoSpin ? "⏸ 暫停旋轉" : "▶ 開啟自動旋轉";
-    b.classList.toggle("btn-primary", M3D.autoSpin);
-  }
-}
-
-function _initWebGL() {
-  if (M3D.gl) return true;
-  const cvs = document.getElementById("webglCanvas");
-  if (!cvs) return false;
-  const gl = cvs.getContext("webgl", { antialias: true, preserveDrawingBuffer: false });
-  if (!gl) return false;
-  M3D.gl = gl;
-
-  const vsSrc = `
-    attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv;
-    uniform mat4 uMVP; uniform mat4 uModel;
-    varying vec3 vN; varying vec2 vUv;
-    void main() {
-      vN = normalize((uModel * vec4(aNorm, 0.0)).xyz);
-      vUv = aUv;
-      gl_Position = uMVP * vec4(aPos, 1.0);
-    }`;
-  const fsSrc = `
-    precision mediump float;
-    varying vec3 vN; varying vec2 vUv;
-    uniform sampler2D uTex; uniform float uHasTex;
-    void main() {
-      vec3 N = normalize(vN);
-      vec3 L1 = normalize(vec3(0.45, 0.85, 0.75));
-      vec3 L2 = normalize(vec3(-0.65, 0.35, -0.55));
-      // Two-sided hemisphere + key/fill lighting so inverted local normals never crush faces black
-      float ndl1 = abs(dot(N, L1));
-      float ndl2 = abs(dot(N, L2));
-      float hemi = 0.56 + 0.14 * clamp(N.y, -1.0, 1.0);
-      vec3 base = uHasTex > 0.5 ? texture2D(uTex, vUv).rgb : vec3(0.72, 0.74, 0.78);
-      vec3 lit = base * (hemi + ndl1 * 0.52 + ndl2 * 0.22);
-      gl_FragColor = vec4(min(lit, vec3(1.0)), 1.0);
-    }`;
-  const mkSh = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, mkSh(gl.VERTEX_SHADER, vsSrc));
-  gl.attachShader(prog, mkSh(gl.FRAGMENT_SHADER, fsSrc));
-  gl.linkProgram(prog);
-  M3D.prog = prog;
-  M3D.posBuf = gl.createBuffer();
-  M3D.normBuf = gl.createBuffer();
-  M3D.uvBuf = gl.createBuffer();
-  M3D.idxBodyBuf = gl.createBuffer();
-  M3D.idxAttBuf = gl.createBuffer();
-  M3D.tex = gl.createTexture();
-  M3D.texAtt = gl.createTexture();
-
-  // Pointer (mouse + tablet touch) orbit controls
-  cvs.addEventListener("pointerdown", e => { M3D.dragging = true; M3D.autoSpin = false; M3D.lastX = e.clientX; M3D.lastY = e.clientY; cvs.setPointerCapture(e.pointerId); });
-  cvs.addEventListener("pointermove", e => {
-    if (!M3D.dragging) return;
-    M3D.rotY += (e.clientX - M3D.lastX) * 0.012;
-    M3D.rotX = Math.max(-1.2, Math.min(1.2, M3D.rotX + (e.clientY - M3D.lastY) * 0.01));
-    M3D.lastX = e.clientX; M3D.lastY = e.clientY;
-  });
-  cvs.addEventListener("pointerup", () => { M3D.dragging = false; });
-  cvs.addEventListener("wheel", e => { e.preventDefault(); M3D.zoom = Math.max(0.55, Math.min(4.2, M3D.zoom * (e.deltaY > 0 ? 1.1 : 0.9))); }, { passive: false });
-
-  if (!M3D.animStarted) {
-    M3D.animStarted = true;
-    requestAnimationFrame(_render3DLoop);
-  }
-  return true;
-}
-
-function _m4Mul(a, b) {
-  const o = new Float32Array(16);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
-    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
-  return o;
-}
-function _m4Persp(fov, asp, n, f) {
-  const t = 1 / Math.tan(fov / 2), nf = 1 / (n - f);
-  return new Float32Array([t/asp,0,0,0, 0,t,0,0, 0,0,(f+n)*nf,-1, 0,0,2*f*n*nf,0]);
-}
-function _m4RotY(a) { const c=Math.cos(a), s=Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
-function _m4RotX(a) { const c=Math.cos(a), s=Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
-function _m4Trans(x,y,z) { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, x,y,z,1]); }
-
-function _isAttGroup(g) {
-  if (M3D.slotOverride && M3D.slotOverride[g]) return M3D.slotOverride[g] === "attachment";
-  const role = M3D.groupRoles && M3D.groupRoles[g];
-  if (role && role.texture_slot) return role.texture_slot === "attachment";
-  const gl = g.toLowerCase();
-  return gl.includes("primary") || gl.includes("secondary") || gl.includes("shield") || gl.includes("quiver") || gl === "qu" || gl.includes("bolts") || gl.includes("scabbard") || gl.includes("holster");
-}
-
-function _renderPartsBar() {
-  const bar = document.getElementById("m3dPartsBar");
-  if (!bar || !M3D.geom) return;
-  const groups = Object.entries(M3D.geom.groups || {});
-  if (!groups.length) { bar.innerHTML = `<span style="color:var(--muted);">無部位資訊</span>`; return; }
-  bar.innerHTML = groups.map(([g, list]) => {
-    const visible = M3D.hiddenGroups[g] !== true;
-    const pick = (M3D.variantChoice[g] || 0) % list.length;
-    const isAtt = _isAttGroup(g);
-    const role = (M3D.groupRoles && M3D.groupRoles[g]?.role) || "";
-    const opts = list.map((it, idx) => `<option value="${idx}" ${idx === pick ? "selected" : ""}>${it.name} (${it.tri_count}t)</option>`).join("");
-    return `<div style="display:flex;align-items:center;gap:4px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;padding:4px 7px;">
-      <input type="checkbox" ${visible ? "checked" : ""} onchange="M3D.hiddenGroups['${g}']=!this.checked; _uploadActiveIndices();" style="width:auto;margin:0;" title="顯示/隱藏 ${g}" />
-      <strong style="font-size:11px;">${g}</strong>
-      ${list.length > 1 ? `<select onchange="M3D.variantChoice['${g}']=Number(this.value); _uploadActiveIndices();" style="font-size:11px;padding:2px 4px;max-width:135px;">${opts}</select>` : `<span style="font-size:11px;color:var(--muted);">${list[0].name}</span>`}
-      ${role === "cosmetic_attachment" ? `<button class="btn" style="padding:1px 5px;font-size:10px;" onclick="M3D.slotOverride['${g}']='${isAtt ? "body" : "attachment"}'; _renderPartsBar(); _uploadActiveIndices();">${isAtt ? "Att" : "Body"}</button>` : ""}
-    </div>`;
-  }).join("");
-}
-
-function _uploadActiveIndices() {
-  if (!M3D.gl || !M3D.geom) return;
-  const bodyIdxs = [];
-  const attIdxs = [];
-  for (const [g, list] of Object.entries(M3D.geom.groups || {})) {
-    if (M3D.hiddenGroups && M3D.hiddenGroups[g]) continue;
-    const pick = (M3D.variantChoice[g] || 0) % list.length;
-    const arr = list[pick].indices;
-    const dst = (M3D.attSha && _isAttGroup(g)) ? attIdxs : bodyIdxs;
-    for (let i = 0; i < arr.length; i++) dst.push(arr[i]);
-  }
-  const gl = M3D.gl;
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxBodyBuf);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(bodyIdxs), gl.STATIC_DRAW);
-  M3D.bodyCount = bodyIdxs.length;
-
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxAttBuf);
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(attIdxs), gl.STATIC_DRAW);
-  M3D.attCount = attIdxs.length;
-}
-
-function randomize3dVariants() {
-  if (!M3D.geom) return;
-  for (const [g, list] of Object.entries(M3D.geom.groups || {})) {
-    M3D.variantChoice[g] = Math.floor(Math.random() * list.length);
-  }
-  _renderPartsBar();
-  _uploadActiveIndices();
-}
-
-function _load3DTextureInto(url, targetTex, flagKey) {
-  if (!M3D.gl || !url) return;
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-  img.onload = () => {
-    const gl = M3D.gl;
-    const isPot = v => (v & (v - 1)) === 0;
-    const wrap = (isPot(img.width) && isPot(img.height)) ? gl.REPEAT : gl.CLAMP_TO_EDGE;
-    gl.bindTexture(gl.TEXTURE_2D, targetTex);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, !!M3D.flipY);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    M3D[flagKey] = 1.0;
-  };
-  img.src = url;
-}
-
-function apply3dSkinTier(tier) {
-  M3D.activeTier = tier;
-  const sha = document.getElementById("rkTexSelect").value;
-  if (!sha) return;
-  const tint = encodeURIComponent(document.getElementById("rkTint").value);
-  const str = document.getElementById("rkStrength").value;
-  const url = tier === "orig" ? `/api/texture/${sha}.png?tier=orig&max_px=1024` : `/api/texture/${sha}.png?tier=${tier}&tint=${tint}&strength=${str}&max_px=1024`;
-  _load3DTextureInto(url, M3D.tex, "hasTex");
-  if (M3D.attSha) {
-    _load3DTextureInto(`/api/texture/${M3D.attSha}.png?tier=orig&max_px=1024`, M3D.texAtt, "hasTexAtt");
-  }
-}
-
-function _render3DLoop() {
-  requestAnimationFrame(_render3DLoop);
-  const gl = M3D.gl;
-  if (!gl || !M3D.geom || (M3D.bodyCount + M3D.attCount) <= 0) return;
-  if (M3D.autoSpin) M3D.rotY += 0.008;
-
-  const cvs = gl.canvas;
-  const w = cvs.clientWidth || 640, h = cvs.clientHeight || 420;
-  if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
-  gl.viewport(0, 0, w, h);
-  gl.clearColor(0.05, 0.065, 0.10, 1.0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  gl.enable(gl.DEPTH_TEST);
-  gl.disable(gl.CULL_FACE);
-
-  const b = M3D.geom.bounds;
-  const c = b.center, r = b.radius;
-  const model = _m4Mul(_m4RotX(M3D.rotX), _m4Mul(_m4RotY(M3D.rotY), _m4Trans(-c[0], -c[1], -c[2])));
-  const view = _m4Trans(0, 0, -r * 1.9 * M3D.zoom);
-  const proj = _m4Persp(0.8, w / Math.max(1, h), 0.05, r * 30);
-  const mvp = _m4Mul(proj, _m4Mul(view, model));
-
-  gl.useProgram(M3D.prog);
-  const bindAttr = (name, buf, sz) => {
-    const loc = gl.getAttribLocation(M3D.prog, name);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0);
-  };
-  bindAttr("aPos", M3D.posBuf, 3);
-  bindAttr("aNorm", M3D.normBuf, 3);
-  bindAttr("aUv", M3D.uvBuf, 2);
-
-  gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uMVP"), false, mvp);
-  gl.uniformMatrix4fv(gl.getUniformLocation(M3D.prog, "uModel"), false, model);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1i(gl.getUniformLocation(M3D.prog, "uTex"), 0);
-
-  if (M3D.bodyCount > 0) {
-    gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasTex"), M3D.hasTex || 0.0);
-    gl.bindTexture(gl.TEXTURE_2D, M3D.tex);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxBodyBuf);
-    gl.drawElements(gl.TRIANGLES, M3D.bodyCount, gl.UNSIGNED_SHORT, 0);
-  }
-  if (M3D.attCount > 0) {
-    gl.uniform1f(gl.getUniformLocation(M3D.prog, "uHasTex"), M3D.hasTexAtt || M3D.hasTex || 0.0);
-    gl.bindTexture(gl.TEXTURE_2D, M3D.hasTexAtt ? M3D.texAtt : M3D.tex);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, M3D.idxAttBuf);
-    gl.drawElements(gl.TRIANGLES, M3D.attCount, gl.UNSIGNED_SHORT, 0);
-  }
-}
-
-// --- v0.5/v0.6/v1.2 Integrated Paper Doll & Reskin Studio ---
-function sendUnitToReskin(unitId) {
-  document.getElementById("rkUnitId").value = unitId;
-  document.getElementById("rkOutName").value = unitId.replace(/[^a-zA-Z0-9_]+/g, "_").slice(0, 28);
-  const reskinBtn = Array.from(document.querySelectorAll(".nav-btn")).find(b => b.textContent.includes("紙娃娃") || b.textContent.includes("換皮") || b.textContent.includes("3D"));
-  switchTab("reskin", reskinBtn);
-  loadUnitTexturesForReskin();
-}
-
-function loadUnitTexturesForReskin() {
-  const uid = document.getElementById("rkUnitId").value.trim();
-  if (!uid) return toast("請輸入兵種 ID");
-  const frame = document.getElementById("composerFrame");
-  if (frame && frame.contentWindow && typeof frame.contentWindow.selectUnit === "function") {
-    frame.contentWindow.selectUnit(uid);
-  } else if (frame) {
-    frame.src = `/composer?embed=1&unit=${encodeURIComponent(uid)}`;
-  }
-  document.getElementById("reskinLog").textContent = `已載入兵種「${uid}」至紙娃娃 3D 合成工坊。`;
-}
-
-async function deleteModIndex(mod_id) {
-  if (STATE.isDemo) return toast("Demo 模式唯讀，已鎖定資料庫刪除機能", false);
-  try {
-    const dry = await api(`/api/indexes/${encodeURIComponent(mod_id)}?dry_run=true&gc=true`, { method: "DELETE" });
-    const mb = ((dry.gc_report?.total_reclaimed_bytes || 0) / 1048576).toFixed(1);
-    const ok = confirm(
-      `確定要移除索引「${mod_id}」嗎？\n` +
-      `- 將清除兵種目錄條目：${dry.catalog_units_removed} 筆\n` +
-      `- 可回收孤兒 CAS 空間：${mb} MB（不影響其他 Mod 共用物件）`
-    );
-    if (!ok) return;
-    const res = await api(`/api/indexes/${encodeURIComponent(mod_id)}?dry_run=false&gc=true`, { method: "DELETE" });
-    document.getElementById("dashLog").textContent = JSON.stringify(res, null, 2);
-    toast(`✅ 已移除 ${mod_id} 並釋放 ${mb} MB！`);
-    refreshAll();
-  } catch (e) { toast("無法移除: " + e.message); }
-}
-
-async function loadGcPreview() {
-  try {
-    const d = await api("/api/vault/gc");
-    const mb = (d.total_reclaimed_bytes / 1048576).toFixed(1);
-    document.getElementById("gcSummary").innerHTML =
-      `線上有效物件：data=<b>${d.live_data_objects}</b>, media=<b>${d.live_media_objects}</b> ｜ ` +
-      `可回收孤兒：data=<b>${d.orphan_data_objects}</b>, media=<b>${d.orphan_media_objects}</b>（共 <b>${mb} MB</b>）`;
-  } catch (e) {}
-}
-
-async function runVaultGc() {
-  if (!confirm("確定要永久刪除所有未被任何索引參考的孤兒 CAS 物件嗎？")) return;
-  const d = await api("/api/vault/gc", { method: "POST" });
-  const mb = (d.total_reclaimed_bytes / 1048576).toFixed(1);
-  toast(`🧹 清理完成！共釋放 ${mb} MB`);
-  loadGcPreview();
-}
-
-async function reconstructIndex(mod_id, mode) {
-  const defName = mod_id.split("@")[0] + (mode === "m2ex" ? "_M2EX" : "_Raw");
-  const target_name = prompt(`輸入重組輸出資料夾名稱（模式：${mode === "m2ex" ? "M2EX 標準化重組" : "原始逐位元重組"}）`, defName);
-  if (!target_name) return;
-  toast(`⏳ 正在執行 ${mod_id}（${mode} 模式）重組...`);
-  document.getElementById("dashLog").textContent = `執行中：reconstruct ${mod_id} --mode ${mode} -> ${target_name} ...`;
-  try {
-    const res = await api("/api/reconstruct", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_id, mode, target_name }),
-    });
-    document.getElementById("dashLog").textContent = JSON.stringify(res, null, 2);
-    toast(`✅ 重組完成（${mode}）：${res.output_dir}`);
-  } catch (e) {
-    document.getElementById("dashLog").textContent = "錯誤：" + e.message;
-    toast("重組失敗: " + e.message);
-  }
-}
-
-async function runConvertM2ex() {
-  const source = document.getElementById("convSource").value.trim();
-  const mod_name = document.getElementById("convName").value.trim();
-  const ui_lang = document.getElementById("convLang").value || null;
-  if (!source || !mod_name) return toast("請填寫來源與目標 M2EX Mod 資料夾名稱");
-  document.getElementById("convertLog").textContent = "⏳ 正在執行重組、隔離 32-bit 衝突、修補 cfg/UTF-16 與靜態驗證...";
-  try {
-    const res = await api("/api/convert-m2ex", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source, mod_name, ui_lang, fix_text_encoding: true }),
-    });
-    document.getElementById("convertLog").textContent = JSON.stringify(res, null, 2);
-    toast(res.validation?.ok ? `✅ 已成功轉換為 M2EX Mod：${mod_name}` : "⚠️ 轉換完成，但靜態驗證有錯誤請見報告");
-  } catch (e) {
-    document.getElementById("convertLog").textContent = "錯誤：" + e.message;
-    toast("轉換失敗: " + e.message);
-  }
-}
-
-async function exportUgBundleToProject() {
-  if (!STATE.activeProject) return toast("請先在總覽建立或選擇一個專案！");
-  const frame = document.getElementById("composerFrame");
-  const st = frame?.contentWindow?.getExportState?.() || {};
-  const sha = st.textureSha || "";
-  const base_name = document.getElementById("rkOutName").value.trim();
-  if (!sha || !base_name) return toast("請先在紙娃娃工坊選取士兵主貼圖，並填寫輸出套件名稱");
-  toast("正在產生 ug0/ug1/ug2 .texture 檔案...");
-  try {
-    const res = await api("/api/reskin/generate-ug", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        texture_sha256: sha,
-        project_name: STATE.activeProject.name,
-        base_name,
-        tint_hex: st.tint || "#1d3557",
-        tint_strength: (+(st.strength ?? 30)) / 100.0,
-      }),
-    });
-    document.getElementById("reskinLog").textContent = JSON.stringify(res, null, 2);
-    toast(`✅ 已產出 ${base_name}_ug0 / ug1 / ug2 .texture！`);
-  } catch (e) { toast("輸出失敗: " + e.message); }
-}
-
-// --- v0.5 Cloud Incremental Backup ---
-async function loadBackupStatus() {
-  try {
-    const d = await api("/api/backup/status");
-    const dr = d.dry_run;
-    const mb = (dr.new_objects_bytes / 1048576).toFixed(1);
-    document.getElementById("backupSummary").innerHTML =
-      `第三方素材總物件：<b>${dr.total_third_party_objects}</b> ｜ 已備份：<b>${dr.already_backed_up}</b> ｜ 待備份新物件：<b>${dr.new_objects_count} (${mb} MB)</b> ｜ 備份目錄：<code>${dr.backup_dir}</code>`;
-    const tb = document.getElementById("backupBatchesBody");
-    tb.innerHTML = (d.batches || []).length
-      ? d.batches.map(b => `<tr>
-          <td>#${b.batch}</td>
-          <td>${b.created_at}</td>
-          <td>${b.objects_count}</td>
-          <td>${(b.bytes / 1048576).toFixed(1)} MB</td>
-          <td>${(b.archives || []).join(", ")}</td>
-        </tr>`).join("")
-      : `<tr><td colspan="5" style="color:var(--muted);">尚未建立過雲端備份分卷</td></tr>`;
-  } catch (e) {}
-}
-
-async function runCloudBackup(includeM2ex) {
-  toast("正在背景壓縮增量分卷 (.7z)，大型素材庫可能需要 1–2 分鐘...");
-  try {
-    const r = await api("/api/backup/pack", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ dry_run: false, volume_mb: 2000, include_m2ex: includeM2ex }),
-    });
-    toast(`✅ 備份完成！新增打包 ${r.new_objects_count} 個物件 (${(r.archive_files || []).length} 卷)`);
-    loadBackupStatus();
-  } catch (e) { toast("備份失敗: " + e.message); }
-}
-
-async function buildActiveProject() {
-  if (!STATE.activeProject) return toast("請先選擇專案");
-  toast("正在增量組裝並進行防呆校驗...");
-  try {
-    const res = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/build`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile: STATE.activeProject.profiles[0] || "dev" }),
-    });
-    STATE.lastBuiltDir = res.build.output_dir;
-    document.getElementById("dashLog").textContent = JSON.stringify(res, null, 2);
-    toast(res.validate.ok ? "✅ 建置與校驗通過！" : `⚠️ 發現 ${res.validate.errors.length} 筆錯誤，請看報告`);
-  } catch (e) { toast("建置失敗: " + e.message); }
-}
-
-async function launchM2EX(rebuildSound) {
-  const modDir = STATE.lastBuiltDir || (STATE.status?.config?.paths?.game_root + "\\mods\\ROCSS");
-  try {
-    await api("/api/launch", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_dir: modDir, rebuild_sound_cache: rebuildSound }),
-    });
-    toast("🚀 已啟動 M2EX.exe！");
-  } catch (e) { toast("啟動失敗: " + e.message); }
-}
-
-async function loadLogTail() {
-  const d = await api("/api/logs/tail?lines=80");
-  document.getElementById("dashLog").textContent = (d.lines || []).join("\n") || "(日誌為空)";
-}
-
-async function enrichCatalog() {
-  toast("正在從 CAS 補全兵種卡與完整數值...");
-  const r = await api("/api/catalog/enrich", { method: "POST" });
-  toast(`完成！補全 ${r.enriched} 個兵種，對應 ${r.cards_found} 張兵種卡`);
-  refreshAll();
-}
-
-async function loadInbox() {
-  const d = await api("/api/inbox");
-  const tb = document.getElementById("inboxTableBody");
-  tb.innerHTML = d.items.length
-    ? d.items.map(it => `<tr>
-        <td>${it.name}</td>
-        <td>${it.is_dir ? "資料夾" : "檔案/壓縮包"}</td>
-        <td>${it.size_mb != null ? it.size_mb + " MB" : "-"}</td>
-        <td><button class="btn" onclick="pickInbox('${it.path.replace(/\\/g, "\\\\")}', '${it.name}')">選取</button></td>
-      </tr>`).join("")
-    : `<tr><td colspan="4" style="color:var(--muted);">Inbox 目前是空的（請把下載好的 Mod 放入 ${d.inbox_dir}）</td></tr>`;
-  renderFetchJobs(d.jobs || []);
-}
-
-async function startFetchUrl() {
-  const url = document.getElementById("fetchUrl").value.trim();
-  const name = document.getElementById("fetchName").value.trim();
-  const ver = document.getElementById("fetchVer").value.trim() || "1.0";
-  const patch_of = document.getElementById("fetchPatchOf").value || null;
-  const auto_ingest = document.getElementById("fetchAutoIngest").checked;
-  const purge = document.getElementById("fetchPurge").checked;
-  if (!url || !name) return toast("請填入下載網址與 Mod 名稱");
-  try {
-    await api("/api/inbox/fetch-url", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, name, ver, auto_ingest, commit: true, purge, patch_of }),
-    });
-    toast("⬇ 已啟動背景抓檔與消化任務！");
-    pollFetchJobs();
-  } catch (e) { toast("啟動失敗: " + e.message); }
-}
-
-async function pollFetchJobs() {
-  const d = await api("/api/inbox/jobs");
-  renderFetchJobs(d.jobs || []);
-  const active = (d.jobs || []).some(j => ["queued", "downloading", "ingesting"].includes(j.status));
-  clearTimeout(window._jobPoll);
-  if (active) {
-    window._jobPoll = setTimeout(pollFetchJobs, 2000);
-  } else if ((d.jobs || []).some(j => j.status === "done")) {
-    refreshAll();
-  }
-}
-
-function renderFetchJobs(jobs) {
-  const box = document.getElementById("fetchJobsArea");
-  if (!box) return;
-  if (!jobs.length) { box.innerHTML = ""; return; }
-  box.innerHTML = `<table><thead><tr><th>任務</th><th>狀態</th><th>進度 / 訊息</th></tr></thead><tbody>` +
-    jobs.slice(0, 8).map(j => {
-      const mb = (j.downloaded_bytes / 1048576).toFixed(1);
-      const pct = j.progress_pct != null ? `${j.progress_pct}% (${mb} MB)` : `${mb} MB`;
-      const cls = j.status === "done" ? "badge-A" : (j.status === "blocked" || j.status === "failed" ? "badge-C" : "badge-B");
-      return `<tr>
-        <td><b>${j.mod_name}@${j.version}</b><div style="font-size:11px;color:var(--muted);">${j.url.slice(0, 64)}</div></td>
-        <td><span class="badge ${cls}">${j.status}</span></td>
-        <td>${j.phase_message} ${j.status === "downloading" ? `— ${pct}` : ""}${j.error ? `<div style="color:var(--err);font-size:11px;">${j.error}</div>` : ""}</td>
-      </tr>`;
-    }).join("") + `</tbody></table>`;
-}
-
-async function setupFonts() {
-  toast("正在下載開源 Noto Serif/Sans TC & JP 字型（約 30–50 MB）...");
-  try {
-    const r = await api("/api/fonts/setup", { method: "POST" });
-    toast(`字型完成！新下載 ${r.downloaded.length} 個，已快取 ${r.skipped.length} 個`);
-    refreshAll();
-  } catch (e) { toast("下載字型失敗: " + e.message); }
-}
-
-function pickInbox(path, name) {
-  document.getElementById("ingSource").value = path;
-  document.getElementById("ingName").value = name.replace(/\.(zip|7z|rar|exe)$/i, "");
-  document.getElementById("ingVer").value = "1.0";
-}
-
-async function runIngest(commit, purge) {
-  const source_path = document.getElementById("ingSource").value.trim();
-  const name = document.getElementById("ingName").value.trim();
-  const ver = document.getElementById("ingVer").value.trim();
-  const patch_of = document.getElementById("ingPatchOf").value || null;
-  if (!source_path || !name || !ver) return toast("請填寫來源路徑、Mod 名稱與版本");
-  if (purge && !confirm(`確定要在 100% 校驗入庫後刪除原檔？\n${source_path}`)) return;
-  document.getElementById("ingestLog").textContent = "執行中（大型 Mod 可能需要數十秒）...";
-  try {
-    const res = await api("/api/inbox/ingest", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source_path, name, ver, commit, purge, patch_of }),
-    });
-    document.getElementById("ingestLog").textContent = JSON.stringify(res, null, 2);
-    toast(commit ? "✅ 消化入庫完成！" : "🔍 Dry-Run 預覽完成");
-    if (commit) { refreshAll(); loadInbox(); }
-  } catch (e) {
-    document.getElementById("ingestLog").textContent = "錯誤：" + e.message;
-    toast("消化失敗: " + e.message);
-  }
-}
-
-async function _sha256Hex(arrayBuffer) {
-  if (!window.crypto?.subtle) return "";
-  const hashBuf = await window.crypto.subtle.digest("SHA-256", arrayBuffer);
-  return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function uploadLocalAnimArchives(fileList, inputEl) {
-  const logEl = document.getElementById("animUploadLog");
-  if (!logEl) return;
-  logEl.textContent = `⏳ 正在檢查已選取的 ${fileList?.length || 0} 個檔案...`;
-  const modId = document.getElementById("animImportModId")?.value || "vanilla@m2tw";
-  const wantedNames = new Set(["skeletons.idx", "skeletons.dat", "pack.idx", "pack.dat"]);
-  const picked = Array.from(fileList || []).filter(f => wantedNames.has((f.name || "").toLowerCase()));
-  if (!picked.length) {
-    logEl.textContent = "⚠️ 選取的資料夾或檔案中找不到 skeletons.idx / skeletons.dat / pack.idx / pack.dat。";
-    if (inputEl) inputEl.value = "";
-    return;
-  }
-  const CHUNK = 1024 * 1024;
-  const CONCURRENCY = 6;
-  const expectedSizes = {};
-  let diagStep = "init";
-  let diagUrl = "";
-  try {
-    diagStep = "ping /api/health";
-    const ping = await fetch("/api/health", { cache: "no-store" });
-    if (!ping.ok) throw new Error(`health HTTP ${ping.status}`);
-
-    const postChunk = (url, buf) => new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", url, true);
-      xhr.setRequestHeader("Content-Type", "application/octet-stream");
-      xhr.timeout = 60000;
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try { resolve(JSON.parse(xhr.responseText)); }
-          catch (e) { reject(new Error(`Invalid JSON: ${xhr.responseText?.slice(0, 120)}`)); }
-        } else {
-          reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText?.slice(0, 200)}`));
-        }
-      };
-      xhr.onerror = () => reject(new Error(`XHR network error (status=${xhr.status}, url=${url})`));
-      xhr.ontimeout = () => reject(new Error(`XHR timeout (url=${url})`));
-      xhr.send(buf);
-    });
-
-    for (let i = 0; i < picked.length; i++) {
-      const f = picked[i];
-      expectedSizes[f.name.toLowerCase()] = f.size;
-      const offsets = [];
-      for (let off = 0; off < f.size || (f.size === 0 && off === 0); off += CHUNK) {
-        offsets.push(off);
-      }
-      let nextIdx = 0;
-      let doneChunks = 0;
-      let doneBytes = 0;
-      const total = Math.max(1, f.size);
-
-      const uploadOneChunk = async (off) => {
-        diagStep = `read_slice ${f.name}@${off}`;
-        const slice = f.slice(off, Math.min(f.size, off + CHUNK));
-        const buf = await slice.arrayBuffer();
-        const sha = await _sha256Hex(buf);
-        const url = `/api/composer/import-anim-file?filename=${encodeURIComponent(f.name)}&mod_id=${encodeURIComponent(modId)}&offset=${off}&total_size=${f.size}&chunk_sha256=${sha}`;
-        diagUrl = url;
-        let lastErr = null;
-        for (let attempt = 1; attempt <= 3; attempt++) {
-          try {
-            diagStep = `upload ${f.name}@${off} (${buf.byteLength}B, try ${attempt})`;
-            const j = await postChunk(url, buf);
-            if (j.chunk_bytes !== buf.byteLength) {
-              throw new Error(`寫入長度不符 (${j.chunk_bytes} != ${buf.byteLength})`);
-            }
-            return buf.byteLength;
-          } catch (e) {
-            lastErr = e;
-            if (attempt < 3) await new Promise(r => setTimeout(r, 350 * attempt));
-          }
-        }
-        throw lastErr;
-      };
-
-      // Send offset 0 first so server pre-truncates target file cleanly, then parallelize remaining chunks
-      if (offsets.length) {
-        logEl.textContent = `⏳ 正在傳送 (${i + 1}/${picked.length}) ${f.name} 第 1/${offsets.length} 塊...`;
-        const firstBytes = await uploadOneChunk(offsets[0]);
-        doneChunks = 1;
-        doneBytes += firstBytes;
-        nextIdx = 1;
-        logEl.textContent = `⏳ [${CONCURRENCY} 線程並行] (${i + 1}/${picked.length}) ${f.name} · ${(doneBytes / 1048576).toFixed(1)} / ${(f.size / 1048576).toFixed(1)} MB (${Math.round((doneBytes / total) * 100)}%)`;
-      }
-
-      const worker = async () => {
-        while (nextIdx < offsets.length) {
-          const idx = nextIdx++;
-          const nBytes = await uploadOneChunk(offsets[idx]);
-          doneChunks++;
-          doneBytes += nBytes;
-          const pct = Math.round((doneBytes / total) * 100);
-          logEl.textContent = `⏳ [${CONCURRENCY} 線程並行] (${i + 1}/${picked.length}) ${f.name} · ${(doneBytes / 1048576).toFixed(1)} / ${(f.size / 1048576).toFixed(1)} MB (${pct}%) · ${doneChunks}/${offsets.length} 塊校驗 OK`;
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, Math.max(0, offsets.length - 1)) }, worker));
-    }
-
-    diagStep = "commit";
-    diagUrl = "/api/composer/import-anim-commit";
-    logEl.textContent = "⏳ 全部檔案傳輸與大小校驗完成，正在解包寫入 asset-vault 與資料庫...";
-    const res = await api("/api/composer/import-anim-commit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_id: modId, expected_sizes: expectedSizes }),
-    });
-    logEl.textContent = JSON.stringify(res, null, 2);
-    toast("✅ 骨架與動作庫匯入完成！");
-  } catch (err) {
-    logEl.textContent = `❌ 匯入失敗 [${diagStep}]：${err?.message || err}`;
-    toast("匯入失敗: " + (err?.message || err));
-  } finally {
-    if (inputEl) inputEl.value = "";
-  }
-}
-
-async function saveConfig() {
-  const paths = {
-    data_vault: document.getElementById("cfgDataVault").value,
-    media_vault: document.getElementById("cfgMediaVault").value,
-    inbox: document.getElementById("cfgInbox").value,
-    projects: document.getElementById("cfgProjects").value,
-    game_root: document.getElementById("cfgGameRoot").value,
-    m2ex_exe: document.getElementById("cfgM2exExe").value,
-  };
-  await api("/api/config", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths }) });
-  toast("✅ 路徑設定已儲存至 factory.config.local.json");
-  refreshAll();
-}
-
-refreshAll();
-</script>
-<div id="manualModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:200;padding:24px;">
-  <div style="max-width:1060px;height:100%;margin:0 auto;background:var(--panel);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;">
-    <div class="row" style="justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);background:#12151c;">
-      <strong id="docModalTitle" style="color:var(--accent);">📖 使用手冊</strong>
-      <div class="row">
-        <a id="docModalNewTab" class="btn" href="/manual" target="_blank" style="text-decoration:none;">↗ 新分頁開啟</a>
-        <button class="btn" onclick="closeManualModal()">✕ 關閉</button>
-      </div>
-    </div>
-    <iframe id="manualFrame" src="about:blank" style="flex:1;width:100%;border:0;background:#0f1115;"></iframe>
-  </div>
-</div>
-
-<!-- MOD JSON DEBUGGER MODAL -->
-<div id="jsonDebuggerModal" style="display:none;position:fixed;inset:0;background:rgba(5,7,11,0.82);z-index:210;padding:24px;align-items:center;justify-content:center;">
-  <div style="width:min(1160px, 96vw);height:min(860px, 92vh);background:var(--panel);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;">
-    <div class="row" style="justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);background:#12151c;">
-      <strong style="color:var(--accent);">🐛 Mod JSON Debugger（編輯者靜態除錯與預覽）</strong>
-      <div class="row">
-        <button class="btn" onclick="loadSampleDebugJson()">📋 載入範例 JSON</button>
-        <button class="btn btn-primary" onclick="runJsonDebugger()">🔍 檢查與預覽</button>
-        <button class="btn" onclick="document.getElementById('jsonDebuggerModal').style.display='none'">✕ 關閉</button>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;flex:1;overflow:hidden;">
-      <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden;">
-        <span style="font-size:12px;color:var(--muted);">貼上 `mod_spec.json` 內容：</span>
-        <textarea id="jsonDebugInput" style="flex:1;width:100%;background:#090b0f;color:#e6e9ef;border:1px solid var(--border);border-radius:8px;padding:10px;font-family:monospace;font-size:12px;resize:none;"></textarea>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;overflow:auto;">
-        <div id="jsonDebugSummary" style="font-size:12px;color:var(--muted);">尚未執行檢查</div>
-        <pre id="jsonDebugIssues" style="background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#e6e9ef;margin:0;white-space:pre-wrap;max-height:260px;overflow:auto;"></pre>
-        <strong style="font-size:12px;color:var(--accent);">EDU / ModelDB 序列化預覽</strong>
-        <pre id="jsonDebugPreview" style="flex:1;background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#9aa3b2;margin:0;white-space:pre-wrap;overflow:auto;"></pre>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div id="cookPipelineModal" style="display:none;position:fixed;inset:0;background:rgba(5,7,11,0.82);z-index:215;padding:24px;align-items:center;justify-content:center;">
-  <div style="width:min(1120px,96vw);height:min(86vh,840px);background:var(--panel);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--border);">
-      <div class="row">
-        <strong style="color:var(--accent);">📊 語意 Diff 與一鍵 Cook</strong>
-        <span id="cookProjBadge" style="font-size:12px;color:var(--muted);"></span>
-      </div>
-      <div class="row">
-        <input id="cookProfileInput" value="dev" style="width:110px;padding:5px 8px;font-size:12px;" placeholder="profile" />
-        <button class="btn" onclick="loadSemanticDiff()">🔍 重新整理 Diff</button>
-        <button class="btn btn-ok" onclick="runOneClickCook()">🚀 一鍵 Cook</button>
-        <button class="btn" onclick="closeCookModal()">✕ 關閉</button>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;flex:1;overflow:hidden;">
-      <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden;">
-        <div id="cookDiffSummary" style="padding:8px 10px;border-radius:8px;background:#090b0f;border:1px solid var(--border);font-size:12px;color:var(--muted);">尚未載入語意 Diff。</div>
-        <strong style="font-size:12px;color:var(--accent);">語意差異明細 (units_spec / ui_art / asset_domains)</strong>
-        <pre id="cookDiffDetail" style="flex:1;background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#e6e9ef;margin:0;white-space:pre-wrap;overflow:auto;"></pre>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;overflow:hidden;">
-        <div id="cookReportSummary" style="padding:8px 10px;border-radius:8px;background:#090b0f;border:1px solid var(--border);font-size:12px;color:var(--muted);">點擊「🚀 一鍵 Cook」執行 Build + 缺卡檢查 + Linter。</div>
-        <strong style="font-size:12px;color:var(--accent);">Cook 綜合報告 (Build + Missing Cards + Linter)</strong>
-        <pre id="cookReportDetail" style="flex:1;background:#090b0f;border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;color:#c9d1d9;margin:0;white-space:pre-wrap;overflow:auto;"></pre>
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-function openCookModal() {
-  if (!STATE.activeProject) return toast("請先選擇專案");
-  document.getElementById("cookPipelineModal").style.display = "flex";
-  document.getElementById("cookProjBadge").textContent = `專案: ${STATE.activeProject.name}`;
-  const profSel = document.getElementById("cookProfileInput");
-  if (profSel && STATE.activeProject.profiles?.length) {
-    profSel.value = STATE.activeProject.profiles[0];
-  }
-  loadSemanticDiff();
-}
-function closeCookModal() {
-  document.getElementById("cookPipelineModal").style.display = "none";
-}
-async function loadSemanticDiff() {
-  if (!STATE.activeProject) return;
-  const prof = document.getElementById("cookProfileInput").value.trim() || "dev";
-  try {
-    const d = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/semantic-diff?profile=${encodeURIComponent(prof)}`);
-    const s = d.summary || {};
-    document.getElementById("cookDiffSummary").innerHTML =
-      `基底: <code>${d.base_mod_id || "-"}</code> · 新增兵種: <b>${s.added_units_count || 0}</b> · ` +
-      `基底微調: <b>${s.base_overrides_count || 0}</b> · UI Art 覆寫: <b>${s.ui_art_overrides_count || 0}</b> · ` +
-      `資產域覆寫: <b>${s.asset_domain_overrides_count || 0}</b> (共 ${s.total_changes || 0} 項變更)`;
-    document.getElementById("cookDiffDetail").textContent = JSON.stringify({
-      units_spec: d.units_spec,
-      ui_art: d.ui_art,
-      asset_domains: d.asset_domains,
-    }, null, 2);
-  } catch (e) {
-    document.getElementById("cookDiffSummary").textContent = "⚠️ 載入失敗: " + e.message;
-  }
-}
-async function runOneClickCook() {
-  if (!STATE.activeProject) return toast("請先選擇專案");
-  const prof = document.getElementById("cookProfileInput").value.trim() || "dev";
-  document.getElementById("cookReportSummary").textContent = "⏳ 正在執行一鍵 Cook (Build + 缺卡檢查 + Linter)...";
-  try {
-    const r = await api(`/api/projects/${encodeURIComponent(STATE.activeProject.name)}/cook`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile: prof }),
-    });
-    if (r.output_dir) STATE.lastBuiltDir = r.output_dir;
-    const mc = r.missing_cards || {};
-    const lint = r.lint || {};
-    const errCount = (lint.issues || []).filter(i => i.severity === "error").length;
-    document.getElementById("cookReportSummary").innerHTML =
-      `<b style="color:${r.ok ? 'var(--ok)' : 'var(--bad)'};">${r.ok ? '✅ COOK PASS' : '⚠️ COOK ISSUES'}</b> · ` +
-      `缺卡/缺字: <b>${mc.missing_count || 0}</b> · Linter 錯誤: <b>${errCount}</b> · 輸出: <code>${r.output_dir || '-'}</code>`;
-    document.getElementById("cookReportDetail").textContent = JSON.stringify({
-      build: r.build,
-      missing_cards: r.missing_cards,
-      lint: r.lint,
-    }, null, 2);
-    document.getElementById("dashLog").textContent = JSON.stringify(r, null, 2);
-    toast(r.ok ? "✅ 一鍵 Cook 完成且校驗通過！" : "⚠️ 一鍵 Cook 完成，但有缺卡或 Linter 問題");
-  } catch (e) {
-    document.getElementById("cookReportSummary").textContent = "⚠️ Cook 失敗: " + e.message;
-    toast("Cook 失敗: " + e.message);
-  }
-}
-function openJsonDebugger() {
-  document.getElementById("jsonDebuggerModal").style.display = "flex";
-  if (!document.getElementById("jsonDebugInput").value.trim()) loadSampleDebugJson();
-}
-function loadSampleDebugJson() {
-  document.getElementById("jsonDebugInput").value = JSON.stringify({
-    schema_version: "m2ex.mod_spec.v1",
-    edu: {
-      units: [{
-        type: "English Test Mounted Knight",
-        dictionary: "English_Test_Mounted_Knight",
-        category: "cavalry",
-        class: "heavy",
-        soldier_model: "eng_test_mounted_knight",
-        mount: "heavy horse",
-        ownership: ["england"],
-        can_dismount: true,
-        dismount_unit: "English Test Foot Knight",
-        dismount_model: "eng_test_foot_knight"
-      }]
-    },
-    modeldb: {
-      models: {
-        eng_test_mounted_knight: {
-          name: "eng_test_mounted_knight",
-          meshes: ["unit_models/eng_mounted_knight.mesh"],
-          faction_textures: [{ faction: "england", diffuse: "unit_models/eng_plate.texture" }],
-          skeletons: ["MTW2_HR_Sword"]
-        },
-        eng_test_foot_knight: {
-          name: "eng_test_foot_knight",
-          meshes: ["unit_models/eng_foot_knight.mesh"],
-          faction_textures: [{ faction: "england", diffuse: "unit_models/eng_plate.texture" }],
-          skeletons: ["MTW2_Swordsman"]
-        }
-      }
-    },
-    m2ex_modules: { caps_ex: { raw_text: "model_battle_source modeldb" } }
-  }, null, 2);
-}
-async function runJsonDebugger() {
-  const raw = document.getElementById("jsonDebugInput").value;
-  try {
-    const r = await api("/api/mod/debug-json", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ raw_json: raw }),
-    });
-    const s = r.summary || {};
-    document.getElementById("jsonDebugSummary").innerHTML =
-      `<b style="color:${r.valid ? 'var(--ok)' : 'var(--bad)'};">${r.valid ? '✅ VALID' : '❌ INVALID'}</b> · ` +
-      `EDU: ${s.edu_units || 0} · ModelDB: ${s.modeldb_models || 0} · Dismount: ${s.dismount_pairs || 0} · Errors: ${s.errors || 0} · Warnings: ${s.warnings || 0}`;
-    document.getElementById("jsonDebugIssues").textContent = (r.issues && r.issues.length)
-      ? JSON.stringify(r.issues, null, 2)
-      : "✅ No issues found.";
-    document.getElementById("jsonDebugPreview").textContent =
-      `--- EDU ---\n${r.preview?.edu || '(none)'}\n\n--- MODELDB ---\n${r.preview?.modeldb || '(none)'}`;
-  } catch (e) {
-    document.getElementById("jsonDebugSummary").textContent = "⚠️ " + e.message;
-  }
-}
-function openDocModal(routePath, titleText) {
-  const m = document.getElementById("manualModal");
-  const f = document.getElementById("manualFrame");
-  const t = document.getElementById("docModalTitle");
-  const a = document.getElementById("docModalNewTab");
-  const lang = window.M2EX_I18N ? window.M2EX_I18N.getSavedLang() : "zh-TW";
-  if (t && titleText) t.textContent = titleText;
-  if (a) a.href = routePath;
-  f.src = `${routePath}?lang=${encodeURIComponent(lang)}`;
-  m.style.display = "block";
-}
-function openManualModal() { openDocModal("/manual", "📖 使用手冊"); }
-function closeManualModal() {
-  document.getElementById("manualModal").style.display = "none";
-}
-
-// --- England Chaos Showcase & Custom Mix-and-Match Mod Builder ---
-let CHAOS_ROSTER = [];
-let CHAOS_CATALOG_POOL = [];
-let CHAOS_MESH_OPTIONS = [];
-const CHAOS_MOUNT_OPTIONS = [
-  "", "heavy horse", "mailed horse", "barded horse", "eastern armoured horse",
-  "camel", "elephant", "elephant_rocket", "elephant_cannon"
-];
-const CHAOS_DISMOUNT_WEAPONS = [
-  { id: "sword", label: "Sword (MTW2_Swordsman)" },
-  { id: "two_handed_sword", label: "2H Sword (MTW2_Two_Handed_Sword)" },
-  { id: "halberd", label: "Halberd (MTW2_Halberdier)" },
-  { id: "mace", label: "Mace (MTW2_Mace)" },
-  { id: "longbow", label: "Longbow (MTW2_Bowman)" },
-  { id: "crossbow", label: "Crossbow (MTW2_Crossbowman)" },
-  { id: "arquebus", label: "Arquebus (MTW2_Musketeer)" },
-];
-const CHAOS_WEAPON_OPTIONS = [
-  { id: "lance", label: "Lance (衝鋒長槍)", missile: "no", range: 0, ammo: 0, atk: 16, chg: 12 },
-  { id: "two_handed_sword", label: "Two-Handed Sword (雙手大劍)", missile: "no", range: 0, ammo: 0, atk: 18, chg: 8 },
-  { id: "halberd", label: "Halberd (長戟)", missile: "no", range: 0, ammo: 0, atk: 15, chg: 7 },
-  { id: "longbow", label: "Longbow (長弓)", missile: "arrow", range: 160, ammo: 30, atk: 12, chg: 2 },
-  { id: "crossbow", label: "Crossbow (弩)", missile: "bolt", range: 140, ammo: 28, atk: 14, chg: 2 },
-  { id: "arquebus", label: "Arquebus (火繩槍)", missile: "arquebus_bullet", range: 110, ammo: 25, atk: 15, chg: 2 },
-  { id: "javelin", label: "Javelin (標槍)", missile: "javelin", range: 65, ammo: 8, atk: 13, chg: 4 },
-];
-
-function setChaosWeapon(idx, wid) {
-  const w = CHAOS_WEAPON_OPTIONS.find(x => x.id === wid) || CHAOS_WEAPON_OPTIONS[0];
-  const u = CHAOS_ROSTER[idx];
-  if (!u) return;
-  u.pri_weapon = w.id;
-  u.pri_missile = w.missile;
-  u.pri_range = w.range;
-  u.pri_ammo = w.ammo;
-  u.attack = w.atk;
-  u.charge = w.chg;
-  renderChaosRoster();
-}
-
-function esc(s) {
-  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function renderChaosRoster() {
-  const host = document.getElementById("chaosRosterList");
-  if (!host) return;
-  if (!CHAOS_ROSTER.length) {
-    host.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">清單目前為空，請點「載入英國亂鬥預設」或從上方加入兵種。</div>`;
-    return;
-  }
-  const meshChoices = CHAOS_MESH_OPTIONS.length
-    ? CHAOS_MESH_OPTIONS
-    : ["teutonic_knights", "jaguar_warriors", "sherwood_archers", "dismounted_feudal_knights", "peasant"].map(m => ({ model: m, label: m }));
-
-  host.innerHTML = CHAOS_ROSTER.map((u, idx) => {
-    const mOpts = meshChoices.some(m => m.model === u.soldier_model)
-      ? meshChoices
-      : [{ model: u.soldier_model, label: u.soldier_model }, ...meshChoices];
-    return `
-    <div style="display:grid;grid-template-columns:1.1fr 1fr 1fr 0.9fr 1.05fr 72px 50px 48px 48px auto;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,0.72);font-size:12px;">
-      <div>
-        <input value="${esc(u.type)}" onchange="CHAOS_ROSTER[${idx}].type=this.value;CHAOS_ROSTER[${idx}].dictionary=this.value.replace(/[^A-Za-z0-9_]+/g,'_')" style="width:100%;padding:3px 6px;font-size:12px;font-weight:600;" />
-      </div>
-      <label style="font-size:10px;color:var(--muted);">Mesh 素體
-        <select onchange="CHAOS_ROSTER[${idx}].soldier_model=this.value;CHAOS_ROSTER[${idx}].dismount_model=this.value" style="width:100%;padding:2px 4px;font-size:11px;">
-          ${mOpts.map(m => `<option value="${esc(m.model)}" ${m.model === u.soldier_model ? "selected" : ""}>${esc(m.model)}</option>`).join("")}
-        </select>
-      </label>
-      <label style="font-size:10px;color:var(--muted);">騎乘主武裝
-        <select onchange="setChaosWeapon(${idx}, this.value)" style="width:100%;padding:2px 4px;font-size:11px;">
-          ${CHAOS_WEAPON_OPTIONS.map(w => `<option value="${w.id}" ${w.id === (u.pri_weapon || 'lance') ? "selected" : ""}>${esc(w.label)}</option>`).join("")}
-        </select>
-      </label>
-      <label style="font-size:10px;color:var(--muted);">坐騎 (Mount)
-        <select onchange="CHAOS_ROSTER[${idx}].mount=this.value;if(this.value){CHAOS_ROSTER[${idx}].can_dismount=true;}" style="width:100%;padding:2px 4px;font-size:11px;">
-          ${CHAOS_MOUNT_OPTIONS.map(m => `<option value="${m}" ${m === (u.mount || '') ? "selected" : ""}>${m || "徒步 (On Foot)"}</option>`).join("")}
-        </select>
-      </label>
-      <label style="font-size:10px;color:var(--muted);">下馬武裝+動作 (同Mesh)
-        <select onchange="CHAOS_ROSTER[${idx}].dismount_weapon=this.value" style="width:100%;padding:2px 4px;font-size:11px;">
-          ${CHAOS_DISMOUNT_WEAPONS.map(dw => `<option value="${dw.id}" ${dw.id === (u.dismount_weapon || 'sword') ? "selected" : ""}>${esc(dw.label)}</option>`).join("")}
-        </select>
-      </label>
-      <label style="display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;white-space:nowrap;" title="M2EX can_dismount + dismount_model">
-        <input type="checkbox" ${u.can_dismount ? "checked" : ""} onchange="CHAOS_ROSTER[${idx}].can_dismount=this.checked" />
-        M2EX下馬
-      </label>
-      <label style="font-size:10px;color:var(--muted);">人數<input type="number" min="1" max="240" value="${u.soldier_count}" onchange="CHAOS_ROSTER[${idx}].soldier_count=Number(this.value)||40" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
-      <label style="font-size:10px;color:var(--muted);">攻<input type="number" min="1" max="99" value="${u.attack}" onchange="CHAOS_ROSTER[${idx}].attack=Number(this.value)||12" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
-      <label style="font-size:10px;color:var(--muted);">防<input type="number" min="0" max="99" value="${u.defence}" onchange="CHAOS_ROSTER[${idx}].defence=Number(this.value)||14" style="width:100%;padding:2px 4px;font-size:11px;" /></label>
-      <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="CHAOS_ROSTER.splice(${idx},1);renderChaosRoster();">✕</button>
-    </div>
-  `;
-  }).join("");
-}
-
-async function loadChaosCatalogPool() {
-  try {
-    const r = await api("/api/catalog/units?limit=150&sort=mesh_tris");
-    CHAOS_CATALOG_POOL = r.items || [];
-    const sel = document.getElementById("chaosCatalogPick");
-    if (sel) {
-      sel.innerHTML = CHAOS_CATALOG_POOL.map((u, i) =>
-        `<option value="${i}">[${esc(u.source_mod || '?')}] ${esc(u.original_type || u.id)} (${esc(u.category || 'infantry')})</option>`
-      ).join("");
-    }
+    const u = await api("/api/units?limit=1");
+    document.getElementById("st-units").textContent = u.total ?? "-";
   } catch {}
-}
-
-async function loadEnglandChaosPreset() {
-  const st = document.getElementById("chaosExportStatus");
-  try {
-    const d = await api("/api/showcase/england-chaos-preset");
-    document.getElementById("chaosModName").value = d.mod_name || "england_chaos_demo";
-    document.getElementById("chaosFaction").value = d.faction || "england";
-    if (Array.isArray(d.mesh_options) && d.mesh_options.length) {
-      CHAOS_MESH_OPTIONS = d.mesh_options;
-    }
-    CHAOS_ROSTER = d.units || [];
-    renderChaosRoster();
-    if (st) st.textContent = `✅ 已載入 ${CHAOS_ROSTER.length} 個「任意 Mesh + 武裝 + 坐騎 + M2EX 下馬」混搭兵種（掛載於 ${d.faction || 'england'}）。`;
-  } catch (e) {
-    if (st) st.textContent = "⚠️ " + e.message;
-  }
-}
-
-function addSelectedChaosUnit() {
-  const sel = document.getElementById("chaosCatalogPick");
-  if (!sel || !CHAOS_CATALOG_POOL.length) return;
-  const u = CHAOS_CATALOG_POOL[Number(sel.value) || 0];
-  if (!u) return;
-  const stats = u.stats || {};
-  const w = CHAOS_WEAPON_OPTIONS[Math.floor(Math.random() * CHAOS_WEAPON_OPTIONS.length)];
-  const mnt = CHAOS_MOUNT_OPTIONS[1 + Math.floor(Math.random() * (CHAOS_MOUNT_OPTIONS.length - 1))];
-  const smodel = u.soldier_model || "peasant";
-  CHAOS_ROSTER.push({
-    unit_id: u.id,
-    type: `Chaos ${u.original_type || u.id}`,
-    dictionary: `Chaos_${u.original_type || u.id}`,
-    source_mod: u.source_mod || "catalog",
-    category: "cavalry",
-    class: w.missile !== "no" ? "missile" : "heavy",
-    soldier_model: smodel,
-    soldier_count: mnt.includes("elephant") ? 6 : 24,
-    pri_weapon: w.id,
-    pri_missile: w.missile,
-    pri_range: w.range,
-    pri_ammo: w.ammo,
-    sec_weapon: "sword",
-    sec_attack: 10,
-    attack: w.atk,
-    charge: w.chg,
-    defence: Number(stats.defence || 14),
-    cost: Number(stats.cost || 750),
-    mount: mnt,
-    can_dismount: true,
-    dismount_model: smodel,
-  });
-  renderChaosRoster();
-}
-
-function randomizeChaosRoster() {
-  if (!CHAOS_CATALOG_POOL.length) return loadEnglandChaosPreset();
-  const pool = [...CHAOS_CATALOG_POOL];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  CHAOS_ROSTER = pool.slice(0, 6).map((u, idx) => {
-    const stats = u.stats || {};
-    const w = CHAOS_WEAPON_OPTIONS[Math.floor(Math.random() * CHAOS_WEAPON_OPTIONS.length)];
-    const mnt = CHAOS_MOUNT_OPTIONS[1 + Math.floor(Math.random() * (CHAOS_MOUNT_OPTIONS.length - 1))];
-    const meshPick = CHAOS_MESH_OPTIONS.length
-      ? CHAOS_MESH_OPTIONS[Math.floor(Math.random() * CHAOS_MESH_OPTIONS.length)].model
-      : (u.soldier_model || "peasant");
-    return {
-      unit_id: u.id,
-      type: `Test Unit ${idx + 1} (Random ${meshPick})`,
-      dictionary: `Test_Unit_${idx + 1}`,
-      source_mod: u.source_mod || "random",
-      category: "cavalry",
-      class: w.missile !== "no" ? "missile" : "heavy",
-      soldier_model: meshPick,
-      soldier_count: mnt.includes("elephant") ? 6 : 24,
-      pri_weapon: w.id,
-      pri_missile: w.missile,
-      pri_range: w.range,
-      pri_ammo: w.ammo,
-      sec_weapon: "sword",
-      sec_attack: 10,
-      attack: w.atk,
-      charge: w.chg,
-      defence: Number(stats.defence || 14),
-      cost: Number(stats.cost || 750),
-      mount: mnt,
-      can_dismount: true,
-      dismount_model: meshPick,
-    };
-  });
-  const footPool = CHAOS_MESH_OPTIONS.filter(m => !/horse|camel|elephant/i.test(m.model));
-  const artMesh = footPool.length
-    ? footPool[Math.floor(Math.random() * footPool.length)].model
-    : "jaguar_warriors";
-  CHAOS_ROSTER.push({
-    unit_id: "chaos_random_cannon",
-    type: `Test Unit 7 - Cannon (${artMesh})`,
-    dictionary: "Test_Unit_7",
-    source_mod: "random_siege",
-    category: "siege",
-    class: "missile",
-    soldier_model: artMesh,
-    soldier_count: 16,
-    pri_weapon: "arquebus",
-    pri_missile: "cannon_shot",
-    pri_range: 340,
-    pri_ammo: 30,
-    sec_weapon: "sword",
-    sec_attack: 14,
-    attack: 45,
-    charge: 4,
-    defence: 14,
-    cost: 1150,
-    mount: "",
-    can_dismount: false,
-    dismount_model: artMesh,
-  });
-  renderChaosRoster();
-  const st = document.getElementById("chaosExportStatus");
-  if (st) st.textContent = `🎲 已隨機混搭 ${CHAOS_ROSTER.length} 組「任意 Mesh × 武裝 × 坐騎 × M2EX 下馬」！`;
-}
-
-async function exportChaosModZip() {
-  const st = document.getElementById("chaosExportStatus");
-  if (!CHAOS_ROSTER.length) {
-    if (st) st.textContent = "⚠️ 請先載入或加入至少一個兵種。";
-    return;
-  }
-  const mod_name = (document.getElementById("chaosModName")?.value || "england_chaos_demo").trim();
-  const faction = (document.getElementById("chaosFaction")?.value || "england").trim();
-  const export_mode = (document.getElementById("chaosExportMode")?.value || "m2ex_squirrel").trim();
-  if (st) st.textContent = "⏳ 正在編譯超輕量自訂 Mod 包...";
-  try {
-    const res = await fetch("/api/showcase/export-mod-zip", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_name, faction, export_mode, units: CHAOS_ROSTER }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `HTTP ${res.status}`);
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${mod_name || "england_chaos_demo"}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    if (st) st.textContent = `✅ 已下載 ${mod_name}.zip（${(blob.size / 1024).toFixed(1)} KB）！解壓後雙擊 install_mod.bat 即可安裝遊玩。`;
-  } catch (e) {
-    if (st) st.textContent = "⚠️ 匯出失敗：" + e.message;
-  }
-}
-
-function _readHoiFeatureFlags() {
-  return {
-    aor_ethnicity: !!document.getElementById("featAorEthnicity")?.checked,
-    hoi_logistics_refit: !!document.getElementById("featHoiLogistics")?.checked,
-    reserve_tag_switch: !!document.getElementById("featReserveTag")?.checked,
-    vassal_tribute_rebellion: !!document.getElementById("featVassalTribute")?.checked,
-  };
-}
-
-function _syncHoiSpecSummary() {
-  const bar = document.getElementById("hoiSpecSummaryBar");
-  const ta = document.getElementById("hoiSpecJsonInput");
-  if (!bar || !ta) return;
-  const raw = (ta.value || "").trim();
-  if (!raw) {
-    bar.innerHTML = '<span>尚未載入 JSON（可點擊「載入範本」或「從底座自動預填」）</span>';
-    return;
-  }
-  try {
-    const s = JSON.parse(raw);
-    const units = (s.custom_units || (s.edu && s.edu.units) || []).length;
-    const newF = (s.new_factions || []).length;
-    const resF = (s.reserve_factions || []).length;
-    const evs = (s.hoi_events || []).length;
-    const rls = (s.recruitment_links || []).length;
-    const dex = s.descr_ex || {};
-    const rep = dex.unit_replenish_rate != null ? `${dex.unit_replenish_rate}%` : "關閉";
-    bar.innerHTML = [
-      `<span><b>ID:</b> ${s.mod_id || "-"}</span>`,
-      `<span><b>底座:</b> ${s.base_mod_id || "custom"}</span>`,
-      `<span><b>新建派系:</b> ${newF}</span>`,
-      `<span><b>預備國:</b> ${resF}</span>`,
-      `<span><b>兵種:</b> ${units}</span>`,
-      `<span><b>招募連結:</b> ${rls}</span>`,
-      `<span><b>事件彈窗:</b> ${evs}</span>`,
-      `<span><b>Pontus 補員:</b> ${rep}</span>`,
-    ].join(" · ");
-    if (dex.max_factions != null && document.getElementById("pontusMaxFactions")) {
-      document.getElementById("pontusMaxFactions").value = dex.max_factions;
-    }
-    if (dex.unit_replenish_rate != null && document.getElementById("pontusReplenishRate")) {
-      document.getElementById("pontusReplenishRate").value = dex.unit_replenish_rate;
-    }
-    if (dex.unit_replenish_cost != null && document.getElementById("pontusReplenishCost")) {
-      document.getElementById("pontusReplenishCost").value = dex.unit_replenish_cost;
-    }
-    if (dex.siege_surrender != null && document.getElementById("pontusSiegeSurrender")) {
-      document.getElementById("pontusSiegeSurrender").checked = !!dex.siege_surrender;
-    }
-  } catch (e) {
-    bar.innerHTML = `<span style="color:#f85149;">JSON 語法解析中：${e.message || e}</span>`;
-  }
-}
-
-function syncPontusToJson() {
-  const ta = document.getElementById("hoiSpecJsonInput");
-  if (!ta) return;
-  try {
-    const s = JSON.parse(ta.value || "{}");
-    s.descr_ex = s.descr_ex || {};
-    s.descr_ex.max_factions = Number(document.getElementById("pontusMaxFactions")?.value || 35);
-    s.descr_ex.unit_replenish_rate = Number(document.getElementById("pontusReplenishRate")?.value || 0);
-    s.descr_ex.unit_replenish_cost = Number(document.getElementById("pontusReplenishCost")?.value || 0);
-    s.descr_ex.siege_surrender = !!document.getElementById("pontusSiegeSurrender")?.checked;
-    ta.value = JSON.stringify(s, null, 2);
-    _syncHoiSpecSummary();
-  } catch (_) {}
-}
-
-async function loadSampleTeutonicSpec() {
-  const st = document.getElementById("hoiSpecStatus");
-  const ta = document.getElementById("hoiSpecJsonInput");
-  if (st) st.textContent = "⏳ 正在載入條頓→普魯士實驗範本...";
-  try {
-    const res = await fetch("/api/mod/sample-spec?name=teutonic_prussia_exp");
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
-    if (ta) ta.value = JSON.stringify(d.spec, null, 2);
-    _syncHoiSpecSummary();
-    _syncHoiSpecSummary();
-    if (st) st.textContent = "✅ 已載入條頓→普魯士實驗範本，可直接按「檢查」或「編譯下載」！";
-  } catch (e) {
-    if (st) st.textContent = `❌ 載入範本失敗：${e.message || e}`;
-  }
-}
-
-async function seedHoiSpecJson() {
-  const st = document.getElementById("hoiSpecStatus");
-  const ta = document.getElementById("hoiSpecJsonInput");
-  const base_mod_id = (document.getElementById("hoiBaseModId")?.value || "vanilla@m2tw").trim();
-  if (st) st.textContent = "⏳ 正在從底座自動預填預設 JSON...";
-  try {
-    const res = await fetch("/api/mod/seed-features", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ base_mod_id, features: _readHoiFeatureFlags() }),
-    });
-    const d = await res.json();
-    if (!res.ok) throw new Error(d.detail || `HTTP ${res.status}`);
-    if (ta) ta.value = JSON.stringify(d.spec, null, 2);
-    _syncHoiSpecSummary();
-    if (st) st.textContent = `✅ 已從 ${base_mod_id} 預填基礎規格，可直接微調或貼入 AGY 產出的 JSON。`;
-  } catch (e) {
-    if (st) st.textContent = `❌ 預填失敗：${e.message || e}`;
-  }
-}
-
-async function validateHoiSpecJson() {
-  const st = document.getElementById("hoiSpecStatus");
-  const ta = document.getElementById("hoiSpecJsonInput");
-  try {
-    const spec = JSON.parse(ta?.value || "{}");
-    const res = await fetch("/api/mod/validate-spec", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(spec),
-    });
-    const d = await res.json();
-    if (d.ok) {
-      if (st) st.textContent = "✅ 依賴契約與跨表檢查全數通過！";
-    } else {
-      if (st) st.textContent = `⚠️ 檢查未通過：${(d.errors || []).join(" | ")}`;
-    }
-  } catch (e) {
-    if (st) st.textContent = `❌ JSON 格式或檢查失敗：${e.message || e}`;
-  }
-}
-
-async function compileHoiSpecZip() {
-  const st = document.getElementById("hoiSpecStatus");
-  const ta = document.getElementById("hoiSpecJsonInput");
-  if (st) st.textContent = "⏳ 正在執行 CUE + sq_check 檢查並編譯 Mod...";
-  try {
-    const spec = JSON.parse(ta?.value || "{}");
-    const res = await fetch("/api/mod/compile-spec-zip", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(spec),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `HTTP ${res.status}`);
-    }
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${spec.mod_id || "m2ex_custom_mod"}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    if (st) st.textContent = "✅ 編譯通過 sq_check 並已下載 .zip！";
-  } catch (e) {
-    if (st) st.textContent = `❌ 編譯失敗：${e.message || e}`;
-  }
-}
-
-async function checkRuntimeUpdates() {
-  const badge = document.getElementById("runtimeEnvBadge");
-  const box = document.getElementById("updateStatusBox");
-  try {
-    const r = await api("/api/system/runtime-and-updates");
-    if (badge) {
-      badge.textContent = r.in_docker ? `🐳 Docker (${r.local_commit})` : `💻 Raw Repo (${r.local_commit})`;
-    }
-    if (box) {
-      if (!r.has_update) {
-        box.textContent = `✅ 已是最新版本 (${r.local_commit})｜運行模式：${r.runtime}`;
-      } else if (r.core_code_update && r.in_docker) {
-        box.innerHTML = `<span style="color:var(--warn);">⚠️ 偵測到本體 Code 更新（${r.local_commit} → ${r.remote_commit}），目前為 Docker 環境，請重新建置 Docker Image：<code>docker compose build --no-cache</code></span>`;
-      } else if (r.asset_script_update && !r.core_code_update) {
-        box.innerHTML = `<span style="color:var(--ok);">✨ 偵測到腳本/資產更新（${r.local_commit} → ${r.remote_commit}），無需重建映像即可線上更新。</span>`;
-      } else {
-        box.textContent = `⬆️ GitHub 有更新 (${r.local_commit} → ${r.remote_commit})：${r.recommendation}`;
-      }
-    }
-  } catch (e) {
-    if (badge) badge.textContent = "環境偵測失敗";
-  }
-}
-
-async function runFactoryInitialize(force) {
-  const log = document.getElementById("dashLog");
-  const game_root = (document.getElementById("initGameRoot")?.value || document.getElementById("cfgGameRoot")?.value || "").trim();
-  if (!game_root) { alert("請輸入 M2TW 原版安裝目錄"); return; }
-  log.textContent = "⏳ 初始化中：正在掃描原版 + DLC 並檢查/下載 M2EX...";
-  try {
-    const r = await api("/api/factory/initialize", {
-      method: "POST",
-      body: JSON.stringify({ game_root, force: !!force }),
-    });
-    log.textContent = JSON.stringify(r, null, 2);
-    if (typeof loadDashboard === "function") loadDashboard();
-    toast("初始化完成");
-  } catch (e) {
-    log.textContent = "❌ 初始化失敗：" + e.message;
-  }
-}
-
-async function runSimpleImport() {
-  const log = document.getElementById("dashLog");
-  const source = (document.getElementById("simpleImportSource")?.value || "").trim();
-  const mod_id = (document.getElementById("simpleImportId")?.value || "").trim();
-  const source_tier = document.getElementById("simpleImportTier")?.value || "mod";
-  if (!source || !mod_id) { alert("請填寫來源路徑與 Mod ID"); return; }
-  log.textContent = "⏳ 正在匯入至 Vault...";
-  try {
-    const r = await api("/api/inbox/ingest", {
-      method: "POST",
-      body: JSON.stringify({ source, mod_id, source_tier }),
-    });
-    log.textContent = JSON.stringify(r, null, 2);
-    if (typeof loadDashboard === "function") loadDashboard();
-    toast("匯入完成：" + mod_id);
-  } catch (e) {
-    log.textContent = "❌ 匯入失敗：" + e.message;
-  }
 }
 
 async function refreshProjectDbList() {
   const sel = document.getElementById("pdbActiveSelect");
-  if (!sel) return;
   try {
     const r = await api("/api/project-db/list");
+    const list = r.projects || [];
+    document.getElementById("st-projects").textContent = list.length;
     const cur = sel.value;
-    sel.innerHTML = (r.projects || []).map(p => `<option value="${p.mod_id}">${p.mod_id}</option>`).join("") || `<option value="">(尚未建立專案 DB)</option>`;
-    if (cur && (r.projects || []).some(p => p.mod_id === cur)) sel.value = cur;
+    sel.innerHTML = list.map(p => `<option value="${p.mod_id}">${p.mod_id}</option>`).join("") || `<option value="">(尚未建立專案 DB)</option>`;
+    if (cur && list.some(p => p.mod_id === cur)) sel.value = cur;
+    onProjectSelected();
   } catch {}
 }
 
-async function initProjectDb() {
-  const log = document.getElementById("dashLog");
-  const mod_id = (document.getElementById("pdbNewId")?.value || "").trim();
-  const base_mod_id = document.getElementById("newProjBase")?.value || "vanilla@m2tw";
-  if (!mod_id) { alert("請輸入專案 DB ID"); return; }
-  log.textContent = `⏳ 正在建立專案 DB (${mod_id}) 並預填基座 ${base_mod_id}...`;
+async function checkRuntimeUpdates() {
   try {
-    const r = await api("/api/project-db/init", {
-      method: "POST",
-      body: JSON.stringify({ mod_id, base_mod_id }),
-    });
+    const r = await api("/api/system/runtime-and-updates");
+    document.getElementById("runtimeEnvBadge").textContent = r.in_docker ? `🐳 Docker (${r.local_commit})` : `💻 Raw Repo (${r.local_commit})`;
+    document.getElementById("st-runtime").textContent = r.in_docker ? "Docker" : "Raw Repo";
+    const box = document.getElementById("updateStatusBox");
+    box.textContent = r.has_update ? `⬆️ ${r.recommendation}` : `✅ 已是最新版本 (${r.local_commit})`;
+  } catch {}
+}
+
+async function runFactoryInitialize() {
+  const game_root = document.getElementById("initGameRoot").value.trim();
+  const log = document.getElementById("initLog");
+  if (!game_root) return alert("請輸入 M2TW 原版安裝目錄");
+  log.textContent = "⏳ 初始化中：掃描原版 + DLC 並檢查 M2EX...";
+  try {
+    const r = await api("/api/factory/initialize", { method: "POST", body: JSON.stringify({ game_root }) });
+    log.textContent = JSON.stringify(r, null, 2);
+    await loadIndexes();
+    toast("初始化完成");
+  } catch (e) { log.textContent = "❌ " + e.message; }
+}
+
+async function runSimpleImport() {
+  const source = document.getElementById("simpleImportSource").value.trim();
+  const mod_id = document.getElementById("simpleImportId").value.trim();
+  const source_tier = document.getElementById("simpleImportTier").value;
+  const log = document.getElementById("initLog");
+  if (!source || !mod_id) return alert("請填寫來源路徑與 Mod ID");
+  log.textContent = "⏳ 匯入中...";
+  try {
+    const r = await api("/api/inbox/ingest", { method: "POST", body: JSON.stringify({ source, mod_id, source_tier }) });
+    log.textContent = JSON.stringify(r, null, 2);
+    await loadIndexes();
+    toast("匯入完成");
+  } catch (e) { log.textContent = "❌ " + e.message; }
+}
+
+async function initProjectDb() {
+  const mod_id = document.getElementById("pdbNewId").value.trim();
+  const base_mod_id = document.getElementById("newProjBase").value || "vanilla@m2tw";
+  const log = document.getElementById("pdbLog");
+  if (!mod_id) return alert("請輸入專案 DB ID");
+  try {
+    const r = await api("/api/project-db/init", { method: "POST", body: JSON.stringify({ mod_id, base_mod_id }) });
     log.textContent = JSON.stringify(r, null, 2);
     await refreshProjectDbList();
-    const sel = document.getElementById("pdbActiveSelect");
-    if (sel) sel.value = r.mod_id;
-    toast("專案 DB 已建立：" + r.mod_id);
-  } catch (e) {
-    log.textContent = "❌ 建立失敗：" + e.message;
-  }
+    document.getElementById("pdbActiveSelect").value = r.mod_id;
+    onProjectSelected();
+    toast("已建立專案 DB：" + r.mod_id);
+  } catch (e) { log.textContent = "❌ " + e.message; }
 }
 
 async function previewJsonDiffInDb(file) {
   if (!file) return;
-  const log = document.getElementById("dashLog");
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先建立或選擇一個專案 DB"); return; }
-  try {
-    const frag = JSON.parse(await file.text());
-    const r = await api("/api/project-db/diff", {
-      method: "POST",
-      body: JSON.stringify({ mod_id, fragment: frag }),
-    });
-    log.textContent = `🔎 來源檔案：${file.name}（已自動略過 ${r.ignored_baseline_count} 項基座預設欄位）\n` + JSON.stringify(r, null, 2);
-  } catch (e) {
-    log.textContent = "❌ 比對失敗：" + e.message;
-  }
-}
-
-async function loadProjectChangelog() {
-  const log = document.getElementById("dashLog");
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先選擇專案 DB"); return; }
-  try {
-    const r = await api(`/api/project-db/changelog?mod_id=${encodeURIComponent(mod_id)}`);
-    log.textContent = `📜 專案變更紀錄 (${mod_id})：\n` + JSON.stringify(r.entries || [], null, 2);
-  } catch (e) {
-    log.textContent = "❌ 讀取失敗：" + e.message;
-  }
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const frag = JSON.parse(await file.text());
+  const r = await api("/api/project-db/diff", { method: "POST", body: JSON.stringify({ mod_id, fragment: frag }) });
+  document.getElementById("pdbLog").textContent = `🔎 ${file.name} 差異預覽（略過 ${r.ignored_baseline_count} 項基座預設）:\n` + JSON.stringify(r, null, 2);
 }
 
 async function mergeJsonFilesIntoDb(fileList) {
-  const log = document.getElementById("dashLog");
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先建立或選擇一個專案 DB"); return; }
-  const results = [];
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const out = [];
   for (const f of Array.from(fileList || [])) {
-    try {
-      const frag = JSON.parse(await f.text());
-      const r = await api("/api/project-db/merge", {
-        method: "POST",
-        body: JSON.stringify({ mod_id, fragment: frag, source_name: f.name }),
-      });
-      results.push({ file: f.name, ...r });
-    } catch (e) {
-      results.push({ file: f.name, ok: false, error: e.message });
-    }
+    const frag = JSON.parse(await f.text());
+    out.push(await api("/api/project-db/merge", { method: "POST", body: JSON.stringify({ mod_id, fragment: frag, source_name: f.name }) }));
   }
-  log.textContent = JSON.stringify(results, null, 2);
-  toast(`已合併 ${results.length} 份 JSON 至 ${mod_id}`);
+  document.getElementById("pdbLog").textContent = JSON.stringify(out, null, 2);
+  toast(`已合併 ${out.length} 份 JSON`);
+}
+
+async function loadProjectBom() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const r = await api(`/api/project-db/bom?mod_id=${encodeURIComponent(mod_id)}`);
+  document.getElementById("pdbLog").textContent = `🔩 BOM 料號清單 (${r.bom.length} 項)：\n` + JSON.stringify(r.bom, null, 2);
+}
+
+async function loadProjectChangelog() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const r = await api(`/api/project-db/changelog?mod_id=${encodeURIComponent(mod_id)}`);
+  document.getElementById("pdbLog").textContent = `📜 變更紀錄：\n` + JSON.stringify(r.entries, null, 2);
 }
 
 async function checkProjectDbAssets() {
-  const log = document.getElementById("dashLog");
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先選擇專案 DB"); return; }
-  try {
-    const r = await api("/api/project-db/check-assets", {
-      method: "POST",
-      body: JSON.stringify({ mod_id }),
-    });
-    if (r.ok) {
-      log.textContent = `✅ SHA256 檢查通過！共 ${r.total_refs} 筆資源皆存在於本地 Vault。`;
-    } else {
-      log.textContent = `⚠️ 缺少 ${r.missing_count} 個 SHA256 資源！\n建議下載並匯入以下 Mod 包 / 美術包：\n` +
-        JSON.stringify(r.recommended_packs, null, 2) + "\n\n缺漏明細：\n" + JSON.stringify(r.missing.slice(0, 50), null, 2);
-    }
-  } catch (e) {
-    log.textContent = "❌ 檢查失敗：" + e.message;
-  }
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const r = await api("/api/project-db/check-assets", { method: "POST", body: JSON.stringify({ mod_id }) });
+  document.getElementById("pdbLog").textContent = r.ok ? `✅ 全部 ${r.total_refs} 項 SHA256 皆齊全。` : `⚠️ 缺少 ${r.missing_count} 項資源，建議補抓：${JSON.stringify(r.recommended_packs)}\n` + JSON.stringify(r.missing, null, 2);
 }
 
 async function exportProjectDbJson() {
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先選擇專案 DB"); return; }
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
   const r = await api(`/api/project-db/export?mod_id=${encodeURIComponent(mod_id)}`);
   const blob = new Blob([JSON.stringify(r.spec, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `${mod_id}_mod_spec.json`;
-  document.body.appendChild(a);
   a.click();
-  a.remove();
-  const ta = document.getElementById("compilerSpecText");
-  if (ta) ta.value = JSON.stringify(r.spec, null, 2);
-  toast(`已從 DB 匯出 ${mod_id}_mod_spec.json`);
+  toast("已匯出完整 JSON");
 }
 
 async function compileProjectDbZip() {
-  const log = document.getElementById("dashLog");
-  const mod_id = document.getElementById("pdbActiveSelect")?.value || "";
-  if (!mod_id) { alert("請先選擇專案 DB"); return; }
-  log.textContent = `⏳ 正在從專案 DB (${mod_id}) 匯出並編譯 Mod .zip...`;
-  try {
-    const res = await fetch("/api/project-db/compile-zip", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_id }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || `HTTP ${res.status}`);
-    }
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${mod_id}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    log.textContent = `✅ 已從專案 DB (${mod_id}) 成功編譯並下載 ${mod_id}.zip！`;
-  } catch (e) {
-    log.textContent = `❌ 編譯失敗：${e.message}`;
-  }
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const res = await fetch("/api/project-db/compile-zip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mod_id }) });
+  if (!res.ok) { const e = await res.json().catch(() => ({})); return alert("編譯失敗：" + (e.detail || res.status)); }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await res.blob());
+  a.download = `${mod_id}.zip`;
+  a.click();
+  toast("已匯出 Mod (.zip)");
+}
+
+function renderUiMockup() {
+  const title = document.getElementById("uiPrevTitle").value;
+  const body = document.getElementById("uiPrevBody").value;
+  const pic = document.getElementById("uiPrevPic").value;
+  document.getElementById("uiMockupCanvas").innerHTML = `
+    <div style="text-align:center;font-weight:800;font-size:17px;margin-bottom:10px;">${title}</div>
+    <div style="background:#3a2b18;color:#e8d8b5;padding:34px 12px;text-align:center;border-radius:6px;margin-bottom:10px;font-size:12px;">🖼 事件插圖預覽：${pic}.tga</div>
+    <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">${body}</div>
+    <div style="display:flex;justify-content:space-between;">
+      <span style="padding:5px 14px;background:#7a2929;color:#fff;border-radius:16px;font-size:12px;">✕ Decline</span>
+      <span style="padding:5px 14px;background:#2f6b3a;color:#fff;border-radius:16px;font-size:12px;">✓ Accept</span>
+    </div>
+  `;
+}
+
+async function saveUiMockupToDb() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const fragment = {
+    hoi_events: [{
+      id: document.getElementById("uiPrevEventId").value.trim() || "custom_event",
+      title: document.getElementById("uiPrevTitle").value,
+      body: document.getElementById("uiPrevBody").value,
+      picture: document.getElementById("uiPrevPic").value.trim(),
+      is_choice: true, min_turn: 3, faction: "prussia",
+    }],
+  };
+  await api("/api/project-db/merge", { method: "POST", body: JSON.stringify({ mod_id, fragment, source_name: "ui_previewer.json" }) });
+  toast("已寫入專案 DB");
+}
+
+async function generateAcceptancePlan() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  if (!mod_id) return alert("請先選擇專案 DB");
+  const r = await api("/api/acceptance/test-plan", { method: "POST", body: JSON.stringify({ mod_id }) });
+  document.getElementById("accPlanBox").value = r.markdown || "";
+}
+
+async function loadLogFileForTrace(file) {
+  if (file) document.getElementById("accLogInput").value = await file.text();
+}
+
+async function runLogTrace() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  const log_text = document.getElementById("accLogInput").value;
+  if (!log_text.trim()) return alert("請先貼上 system.log.txt");
+  const r = await api("/api/acceptance/trace-log", { method: "POST", body: JSON.stringify({ mod_id, log_text }) });
+  document.getElementById("accTraceResult").textContent = (r.ok ? "✅ 驗收通過！\n" : "❌ 驗收發現問題：\n") + JSON.stringify(r, null, 2);
+}
+
+function openCookModal() { document.getElementById("cookPipelineModal").classList.add("open"); }
+async function loadSemanticDiff() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  const r = await api(`/api/cook/semantic-diff?mod_id=${encodeURIComponent(mod_id)}`);
+  document.getElementById("cookModalLog").textContent = JSON.stringify(r, null, 2);
+}
+async function runOneClickCook() {
+  const mod_id = document.getElementById("pdbActiveSelect").value;
+  const r = await api("/api/cook/run", { method: "POST", body: JSON.stringify({ mod_id }) });
+  document.getElementById("cookModalLog").textContent = JSON.stringify(r, null, 2);
 }
 
 window.addEventListener("DOMContentLoaded", () => {
   checkRuntimeUpdates();
+  loadIndexes();
   refreshProjectDbList();
+  renderUiMockup();
 });
-</script>
-<script src="/static/i18n.js"></script>
-<script>
-  if (window.M2EXLayout) window.M2EXLayout.initToggle("topbarActions");
 </script>
 </body>
 </html>
