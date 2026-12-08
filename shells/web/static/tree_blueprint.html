@@ -532,10 +532,21 @@ function renderCanvas() {
     const actionBtn = isSwim
       ? `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="toggleSwimLink('${n.id}', event)">${STATE.linkSourceId === n.id ? "取消起點" : (STATE.linkSourceId ? "連到這裡" : "🔗 連線")}</button>`
       : `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addChildNode('${n.id}', event)">＋ 子節點</button>`;
+    const cardUrl = n._domain === "units"
+      ? (n.data?.unit_card_sha256 ? `/api/card/${n.data.unit_card_sha256}.png` : (n.data?.dictionary ? `/api/vault/preview-tga?rel_path=${encodeURIComponent("#" + n.data.dictionary + ".tga")}` : ""))
+      : "";
+    const cardThumb = cardUrl
+      ? `<img src="${cardUrl}" style="width:30px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #6b4e2b;flex-shrink:0;" onerror="this.style.display='none'" />`
+      : "";
     return `
       <div class="mm-node ${sel} ${lsrc} ${dim} ${stCls}" data-nid="${n.id}" style="left:${n._x}px;top:${n._y}px;" onmousedown="startNodeDrag(event, '${n.id}')">
-        <div class="mm-node-title">${stTxt} ${n.label}</div>
-        <div class="mm-node-meta">${nodeMetaSummary(n, n._domain)}</div>
+        <div style="display:flex;gap:8px;align-items:flex-start;">
+          ${cardThumb}
+          <div style="min-width:0;flex:1;">
+            <div class="mm-node-title">${stTxt} ${n.label}</div>
+            <div class="mm-node-meta">${nodeMetaSummary(n, n._domain)}</div>
+          </div>
+        </div>
         <div class="mm-node-actions">
           <span class="badge ${stCls}">${n.status === "done" ? "已打磨" : "草稿"}</span>
           ${actionBtn}
