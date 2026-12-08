@@ -54,6 +54,15 @@ def connect_project_db(db_path: Path | str) -> sqlite3.Connection:
             source_mod TEXT NOT NULL,
             section TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS merge_changelog (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            merged_at TEXT NOT NULL,
+            source_name TEXT NOT NULL,
+            sections_json TEXT NOT NULL,
+            added_count INTEGER NOT NULL DEFAULT 0,
+            updated_count INTEGER NOT NULL DEFAULT 0,
+            summary_json TEXT NOT NULL
+        );
         """
     )
     return conn
@@ -169,6 +178,10 @@ def init_project_db(
                 "INSERT OR REPLACE INTO project_sections(section, payload_json, updated_at) VALUES (?, ?, ?)",
                 (sec, json.dumps(payload, ensure_ascii=False), now),
             )
+        conn.execute(
+            "INSERT OR REPLACE INTO project_meta(key, value_json) VALUES ('baseline_keys', ?)",
+            (json.dumps({"buildings": sorted(base_buildings.keys()), "factions": base_factions}, ensure_ascii=False),),
+        )
         conn.commit()
     finally:
         conn.close()
@@ -215,8 +228,87 @@ def _classify_fragment(fragment: dict[str, Any]) -> tuple[dict[str, Any], dict[s
     return meta_patch, sec_patches
 
 
-def merge_fragment_into_db(db_path: Path | str, fragment: dict[str, Any]) -> dict[str, Any]:
-    """Merge a partial or full JSON spec fragment into ``project.db``."""
+def _item_identity(item: Any) -> str | None:
+    if isinstance(item, dict):
+        for k in ("type", "dictionary", "faction", "id", "model_name", "rel_path", "building", "unit"):
+            if item.get(k):
+                return f"{k}:{item[k]}"
+    return None
+
+
+def diff_fragment_against_db(db_path: Path | str, fragment: dict[str, Any]) -> dict[str, Any]:
+    """Compare an incoming JSON fragment against ``project.db``, ignoring untouched pre-seeded baseline defaults."""
+    conn = connect_project_db(db_path)
+    try:
+        _, sec_patches = _classify_fragment(fragment)
+        bl_row = conn.execute("SELECT value_json FROM project_meta WHERE key = 'baseline_keys'").fetchone()
+        baseline_keys = json.loads(bl_row["value_json"]) if bl_row else {}
+        base_blds = set(baseline_keys.get("buildings") or [])
+
+        added: list[dict[str, Any]] = []
+        modified: list[dict[str, Any]] = []
+        unchanged_count = 0
+        ignored_baseline_count = 0
+
+        for sec, patch in sec_patches.items():
+            row = conn.execute("SELECT payload_json FROM project_sections WHERE section = ?", (sec,)).fetchone()
+            cur_payload = json.loads(row["payload_json"]) if row else {}
+            for k, v in patch.items():
+                cur_v = cur_payload.get(k)
+                if isinstance(v, dict) and isinstance(cur_v, dict):
+                    for sub_k, sub_v in v.items():
+                        if sec == "edb" and k == "buildings" and sub_k in base_blds and cur_v.get(sub_k) == sub_v:
+                            ignored_baseline_count += 1
+                            continue
+                        if sub_k not in cur_v:
+                            added.append({"section": sec, "key": f"{k}.{sub_k}"})
+                        elif cur_v[sub_k] != sub_v:
+                            modified.append({"section": sec, "key": f"{k}.{sub_k}"})
+                        else:
+                            unchanged_count += 1
+                elif isinstance(v, list):
+                    cur_list = cur_v if isinstance(cur_v, list) else []
+                    cur_by_id = {_item_identity(x): x for x in cur_list if _item_identity(x)}
+                    for item in v:
+                        ident = _item_identity(item)
+                        if ident and ident in cur_by_id:
+                            if cur_by_id[ident] != item:
+                                modified.append({"section": sec, "key": f"{k}[{ident}]"})
+                            else:
+                                unchanged_count += 1
+                        elif item in cur_list:
+                            unchanged_count += 1
+                        else:
+                            added.append({"section": sec, "key": f"{k}[{ident or 'item'}]"})
+                else:
+                    if k not in cur_payload:
+                        added.append({"section": sec, "key": k})
+                    elif cur_v != v:
+                        modified.append({"section": sec, "key": k})
+                    else:
+                        unchanged_count += 1
+
+        return {
+            "ok": True,
+            "added": added,
+            "modified": modified,
+            "added_count": len(added),
+            "modified_count": len(modified),
+            "unchanged_count": unchanged_count,
+            "ignored_baseline_count": ignored_baseline_count,
+        }
+    finally:
+        conn.close()
+
+
+def merge_fragment_into_db(
+    db_path: Path | str,
+    fragment: dict[str, Any],
+    *,
+    source_name: str = "manual_import.json",
+) -> dict[str, Any]:
+    """Merge a partial or full JSON spec fragment into ``project.db`` and record a changelog entry."""
+    diff_rep = diff_fragment_against_db(db_path, fragment)
     conn = connect_project_db(db_path)
     now = _utc_now()
     merged_sections: list[str] = []
@@ -258,11 +350,55 @@ def merge_fragment_into_db(db_path: Path | str, fragment: dict[str, Any]) -> dic
                 )
                 added_refs += 1
 
+        conn.execute(
+            "INSERT INTO merge_changelog(merged_at, source_name, sections_json, added_count, updated_count, summary_json) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                now,
+                source_name,
+                json.dumps(merged_sections),
+                int(diff_rep["added_count"]),
+                int(diff_rep["modified_count"]),
+                json.dumps({"added": diff_rep["added"][:30], "modified": diff_rep["modified"][:30]}, ensure_ascii=False),
+            ),
+        )
         conn.commit()
     finally:
         conn.close()
 
-    return {"ok": True, "merged_sections": merged_sections, "indexed_sha256_refs": added_refs}
+    return {
+        "ok": True,
+        "source_name": source_name,
+        "merged_sections": merged_sections,
+        "indexed_sha256_refs": added_refs,
+        "added_count": diff_rep["added_count"],
+        "modified_count": diff_rep["modified_count"],
+    }
+
+
+def get_project_changelog(db_path: Path | str, *, limit: int = 50) -> list[dict[str, Any]]:
+    """Return recent merge changelog entries for ``project.db``."""
+    conn = connect_project_db(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT id, merged_at, source_name, sections_json, added_count, updated_count, summary_json "
+            "FROM merge_changelog ORDER BY id DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "merged_at": r["merged_at"],
+                "source_name": r["source_name"],
+                "sections": json.loads(r["sections_json"]),
+                "added_count": r["added_count"],
+                "updated_count": r["updated_count"],
+                "summary": json.loads(r["summary_json"]),
+            }
+            for r in rows
+        ]
+    finally:
+        conn.close()
 
 
 def export_section_json(db_path: Path | str, section: str) -> dict[str, Any]:

@@ -10,8 +10,10 @@ from m2tw_core.cas import store_object
 from m2tw_core.config import FactoryConfig
 from orchestrator.project_db import (
     audit_missing_sha256,
+    diff_fragment_against_db,
     export_full_spec_json,
     export_section_json,
+    get_project_changelog,
     init_project_db,
     merge_fragment_into_db,
 )
@@ -55,7 +57,28 @@ class TestProjectDbAndUpdater(unittest.TestCase):
                         }
                     ],
                 },
+                source_name="units_fragment.json",
             )
+            diff_rep = diff_fragment_against_db(
+                db_path,
+                {
+                    "custom_units": [
+                        {
+                            "type": "Prussian Line Musketeers",
+                            "dictionary": "Prussian_Line_Musketeers",
+                            "unit_card_sha256": present_sha,
+                            "attack": 15,
+                        },
+                        {
+                            "type": "Prussian Grenadiers",
+                            "dictionary": "Prussian_Grenadiers",
+                        },
+                    ],
+                },
+            )
+            self.assertEqual(diff_rep["added_count"], 1)
+            self.assertEqual(diff_rep["modified_count"], 1)
+
             merge_fragment_into_db(
                 db_path,
                 {
@@ -67,7 +90,12 @@ class TestProjectDbAndUpdater(unittest.TestCase):
                         }
                     ]
                 },
+                source_name="art_fragment.json",
             )
+            changelog = get_project_changelog(db_path)
+            self.assertEqual(len(changelog), 2)
+            self.assertEqual(changelog[0]["source_name"], "art_fragment.json")
+            self.assertEqual(changelog[1]["source_name"], "units_fragment.json")
 
             sec_units = export_section_json(db_path, "custom_units")
             self.assertEqual(len(sec_units["custom_units"]), 1)

@@ -2583,6 +2583,20 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     items.append({"mod_id": p.name, "db_path": str(db_f)})
         return {"ok": True, "projects": items}
 
+    @app.post("/api/project-db/diff")
+    def api_project_db_diff(payload: dict[str, Any]) -> dict[str, Any]:
+        from orchestrator.project_db import diff_fragment_against_db
+
+        cfg = _cfg()
+        mod_id = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(payload.get("mod_id") or "custom_project")).strip("_") or "custom_project"
+        fragment = payload.get("fragment")
+        if not isinstance(fragment, dict):
+            raise HTTPException(status_code=400, detail="fragment must be a JSON object")
+        db_file = cfg.projects_dir / mod_id / "project.db"
+        if not db_file.is_file():
+            raise HTTPException(status_code=404, detail=f"project.db not found for {mod_id}")
+        return diff_fragment_against_db(db_file, fragment)
+
     @app.post("/api/project-db/merge")
     def api_project_db_merge(payload: dict[str, Any]) -> dict[str, Any]:
         from orchestrator.project_db import merge_fragment_into_db
@@ -2592,11 +2606,23 @@ def create_app(config_path: str | None = None) -> FastAPI:
         fragment = payload.get("fragment")
         if not isinstance(fragment, dict):
             raise HTTPException(status_code=400, detail="fragment must be a JSON object")
+        source_name = str(payload.get("source_name") or "manual_import.json").strip() or "manual_import.json"
         db_file = cfg.projects_dir / mod_id / "project.db"
         if not db_file.is_file():
             from orchestrator.project_db import init_project_db
             init_project_db(cfg, db_file, mod_id=mod_id, base_mod_id=str(fragment.get("base_mod_id") or "vanilla@m2tw"))
-        return merge_fragment_into_db(db_file, fragment)
+        return merge_fragment_into_db(db_file, fragment, source_name=source_name)
+
+    @app.get("/api/project-db/changelog")
+    def api_project_db_changelog(mod_id: str, limit: int = 50) -> dict[str, Any]:
+        from orchestrator.project_db import get_project_changelog
+
+        cfg = _cfg()
+        safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", mod_id).strip("_") or "custom_project"
+        db_file = cfg.projects_dir / safe / "project.db"
+        if not db_file.is_file():
+            raise HTTPException(status_code=404, detail=f"project.db not found for {safe}")
+        return {"ok": True, "mod_id": safe, "entries": get_project_changelog(db_file, limit=limit)}
 
     @app.get("/api/project-db/export")
     def api_project_db_export(mod_id: str, section: str = "") -> dict[str, Any]:
