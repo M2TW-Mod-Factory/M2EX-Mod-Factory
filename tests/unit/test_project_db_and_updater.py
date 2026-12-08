@@ -158,6 +158,48 @@ class TestProjectDbAndUpdater(unittest.TestCase):
         self.assertIn(env["runtime"], ("docker", "raw_repo"))
         self.assertIn("local_commit", env)
 
+    def test_browser_upload_ingest_and_tga_preview_404(self) -> None:
+        import base64
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from shells.web.api import create_app
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = FactoryConfig(
+                factory_root=root,
+                data_vault=root / "data_vault",
+                media_vault=root / "media_vault",
+                inbox_dir=root / "inbox",
+                projects_dir=root / "projects",
+            )
+            with patch("shells.web.api.FactoryConfig.load", return_value=cfg):
+                client = TestClient(create_app())
+                b64_edu = base64.b64encode(b"type Peasants\ndictionary Peasants\n").decode("ascii")
+                r1 = client.post(
+                    "/api/factory/upload-chunk",
+                    json={
+                        "session_id": "sess1",
+                        "files": [{"rel_path": "M2TW/data/export_descr_unit.txt", "b64": b64_edu}],
+                    },
+                )
+                self.assertEqual(r1.status_code, 200)
+                d1 = r1.json()
+                self.assertTrue(d1["ok"])
+                self.assertEqual(d1["written"], 1)
+
+                r2 = client.post(
+                    "/api/factory/upload-commit",
+                    json={"session_id": "sess1", "auto_detect_dlc": True},
+                )
+                self.assertEqual(r2.status_code, 200)
+                d2 = r2.json()
+                self.assertTrue(d2["ok"])
+                self.assertTrue(any(item.get("mod_id") == "vanilla@m2tw" for item in d2.get("ingested", [])))
+
+                r3 = client.get("/api/vault/preview-tga", params={"rel_path": "data/ui/nonexistent.tga"})
+                self.assertEqual(r3.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -109,20 +109,22 @@
 
       <div class="card" style="border-color:rgba(88,166,255,0.4);">
         <h3>🚀 Step 1：初始化（抓取原版 + DLC + 自動下載 M2EX）</h3>
-        <div style="display:grid;grid-template-columns:1.8fr auto;gap:10px;align-items:end;">
-          <div class="field"><label>M2TW 原版安裝目錄（自動掃描 <code>data/</code> 與 <code>mods/*</code> DLC）</label><input id="initGameRoot" placeholder="/path/to/Medieval II Total War" /></div>
-          <button class="btn btn-primary" onclick="runFactoryInitialize()">⚡ 一鍵初始化原版與 M2EX</button>
+        <div style="display:grid;grid-template-columns:1.6fr auto auto;gap:10px;align-items:end;">
+          <div class="field"><label>方式 A：本機伺服器路徑（或直接點右側「🌐 瀏覽器選取本機 M2TW 目錄」上傳）</label><input id="initGameRoot" placeholder="/path/to/Medieval II Total War" /></div>
+          <button class="btn btn-primary" onclick="runFactoryInitialize()">⚡ 由路徑初始化</button>
+          <label class="btn btn-ok" style="cursor:pointer;">🌐 瀏覽器選取本機 M2TW 目錄 <input type="file" webkitdirectory directory multiple style="display:none;" onchange="uploadLocalDirectory(this.files, { auto_detect_dlc: true })" /></label>
         </div>
         <div id="updateStatusBox" style="font-size:12px;color:var(--muted);margin-top:8px;">就緒。</div>
       </div>
 
       <div class="card">
         <h3>📥 Step 2：匯入其他 Mod 包 / 美術包（Import）</h3>
-        <div style="display:grid;grid-template-columns:1.6fr 1fr 0.8fr auto;gap:10px;align-items:end;">
-          <div class="field"><label>來源資料夾或壓縮包（.zip / 目錄）</label><input id="simpleImportSource" placeholder="/inbox/art_pack.zip" /></div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr 0.7fr auto auto;gap:10px;align-items:end;">
+          <div class="field"><label>來源資料夾或壓縮包（伺服器路徑或瀏覽器選取）</label><input id="simpleImportSource" placeholder="/inbox/art_pack.zip" /></div>
           <div class="field"><label>Mod ID</label><input id="simpleImportId" placeholder="art_pack@local" /></div>
           <div class="field"><label>類型</label><select id="simpleImportTier"><option value="mod">Mod 包</option><option value="art_pack">美術包</option><option value="dlc">DLC</option></select></div>
-          <button class="btn btn-ok" onclick="runSimpleImport()">📥 匯入至 Vault</button>
+          <button class="btn" onclick="runSimpleImport()">📥 路徑匯入</button>
+          <label class="btn btn-ok" style="cursor:pointer;">🌐 瀏覽器選取資料夾/ZIP <input type="file" webkitdirectory directory multiple style="display:none;" onchange="uploadLocalDirectory(this.files, { auto_detect_dlc: false })" /></label>
         </div>
         <div class="log-box" id="initLog" style="margin-top:10px;">等待操作...</div>
       </div>
@@ -179,16 +181,43 @@
     <!-- TAB 4: IN-GAME UI VISUAL PREVIEWER -->
     <section id="tab-uipreview" class="tab">
       <div class="card">
-        <h3>🖼️ 遊戲內 UI 視覺預覽與換字換圖（所見即所得 → 寫入專案 DB）</h3>
+        <h3>🖼️ 遊戲內 UI 視覺預覽與換字換圖（直讀素材庫 `.tga` ＋ 底圖／插圖抽換 → 寫入專案 DB）</h3>
+        <div class="row" style="margin-bottom:10px;align-items:center;">
+          <label style="font-size:12px;color:var(--muted);">素材來源 Mod：</label>
+          <select id="uiPrevVaultMod" style="width:200px;" onchange="loadVaultUiTgaList()">
+            <option value="vanilla@m2tw">vanilla@m2tw</option>
+          </select>
+          <button class="btn" onclick="loadVaultUiTgaList()">📚 從素材庫載入 .tga 清單</button>
+          <span id="uiVaultCount" class="badge">尚未載入</span>
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:16px;align-items:start;">
           <div>
             <div class="field"><label>事件 ID（寫入 `hoi_events`）</label><input id="uiPrevEventId" value="secularize_prussia" oninput="renderUiMockup()" /></div>
             <div class="field"><label>視窗標題</label><input id="uiPrevTitle" value="Secularization of Prussia" oninput="renderUiMockup()" /></div>
-            <div class="field"><label>內文說明</label><textarea id="uiPrevBody" rows="4" oninput="renderUiMockup()">Proclaim the Duchy of Prussia, accelerate assimilation, and equip the Prussian Line?</textarea></div>
-            <div class="field"><label>插圖名稱 / 路徑</label><input id="uiPrevPic" value="secularize_prussia" oninput="renderUiMockup()" /></div>
+            <div class="field"><label>內文說明</label><textarea id="uiPrevBody" rows="3" oninput="renderUiMockup()">Proclaim the Duchy of Prussia, accelerate assimilation, and equip the Prussian Line?</textarea></div>
+            <div class="field">
+              <label>底圖 / 視窗卷軸 `.tga`（可直接從素材庫挑選或上傳替換）</label>
+              <div class="row">
+                <input id="uiPrevBg" value="" placeholder="例如 data/ui/shared/parchment.tga" oninput="uiPrevBgCustomData='';renderUiMockup()" style="flex:1;" />
+                <label class="btn" style="cursor:pointer;">🖼 換底圖 <input type="file" accept="image/*" style="display:none;" onchange="loadCustomUiImage(this.files[0],'bg')" /></label>
+              </div>
+              <select id="uiPrevBgSelect" style="margin-top:4px;" onchange="if(this.value){document.getElementById('uiPrevBg').value=this.value;uiPrevBgCustomData='';renderUiMockup();}">
+                <option value="">-- 從素材庫選擇底圖 / 背景 .tga --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>事件插圖 `.tga`（可直接從素材庫挑選或上傳替換）</label>
+              <div class="row">
+                <input id="uiPrevPic" value="secularize_prussia" oninput="uiPrevPicCustomData='';renderUiMockup()" style="flex:1;" />
+                <label class="btn" style="cursor:pointer;">🎨 換插圖 <input type="file" accept="image/*" style="display:none;" onchange="loadCustomUiImage(this.files[0],'pic')" /></label>
+              </div>
+              <select id="uiPrevPicSelect" style="margin-top:4px;" onchange="if(this.value){document.getElementById('uiPrevPic').value=this.value;uiPrevPicCustomData='';renderUiMockup();}">
+                <option value="">-- 從素材庫選擇插圖 / 物件 .tga --</option>
+              </select>
+            </div>
             <button class="btn btn-ok" onclick="saveUiMockupToDb()">💾 寫入目前專案 DB</button>
           </div>
-          <div class="mockup-parchment" id="uiMockupCanvas"></div>
+          <div class="mockup-parchment" id="uiMockupCanvas" style="background-size:cover;background-position:center;"></div>
         </div>
       </div>
     </section>
@@ -273,6 +302,8 @@ async function loadIndexes() {
     const list = d.indexes || [];
     document.getElementById("st-indexes").textContent = list.length;
     document.getElementById("newProjBase").innerHTML = list.map(i => `<option value="${i.mod_id}">${i.mod_id}</option>`).join("") || `<option value="vanilla@m2tw">vanilla@m2tw</option>`;
+    const vmSel = document.getElementById("uiPrevVaultMod");
+    if (vmSel && list.length) vmSel.innerHTML = list.map(i => `<option value="${i.mod_id}">${i.mod_id}</option>`).join("");
     document.getElementById("indexesTableBody").innerHTML = list.map(i => `<tr><td><strong>${i.mod_id}</strong></td><td>${i.source_tier || "-"}</td><td>${i.total_files || 0}</td><td>${i.data_files || 0} / ${i.binary_files || 0}</td><td>${i.parent_mod || "-"}</td></tr>`).join("");
   } catch {}
   try {
@@ -315,6 +346,44 @@ async function runFactoryInitialize() {
     await loadIndexes();
     toast("初始化完成");
   } catch (e) { log.textContent = "❌ " + e.message; }
+}
+
+async function uploadLocalDirectory(fileList, opts = {}) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const log = document.getElementById("initLog");
+  const mod_id = document.getElementById("simpleImportId")?.value.trim() || "uploaded_mod@local";
+  const source_tier = document.getElementById("simpleImportTier")?.value || "mod";
+  const sid = "up_" + Date.now();
+  const batchSize = 25;
+  let uploaded = 0;
+  try {
+    for (let i = 0; i < files.length; i += batchSize) {
+      const slice = files.slice(i, i + batchSize);
+      const encoded = await Promise.all(slice.map(async (f) => {
+        const buf = await f.arrayBuffer();
+        let bin = "";
+        const bytes = new Uint8Array(buf);
+        for (let k = 0; k < bytes.length; k += 8192) {
+          bin += String.fromCharCode(...bytes.subarray(k, k + 8192));
+        }
+        return { rel_path: f.webkitRelativePath || f.name, b64: btoa(bin) };
+      }));
+      await api("/api/factory/upload-chunk", { method: "POST", body: JSON.stringify({ session_id: sid, files: encoded }) });
+      uploaded += slice.length;
+      log.textContent = `⏳ 正在透過瀏覽器上傳本機檔案：${uploaded} / ${files.length}...`;
+    }
+    log.textContent = "⏳ 上傳完成，正在寫入 Vault 索引...";
+    const rep = await api("/api/factory/upload-commit", {
+      method: "POST",
+      body: JSON.stringify({ session_id: sid, auto_detect_dlc: !!opts.auto_detect_dlc, mod_id, source_tier }),
+    });
+    log.textContent = JSON.stringify(rep, null, 2);
+    await loadIndexes();
+    toast("瀏覽器本機資料匯入完成");
+  } catch (e) {
+    log.textContent = "❌ 上傳匯入失敗：" + e.message;
+  }
 }
 
 async function runSimpleImport() {
@@ -413,13 +482,61 @@ async function compileProjectDbZip() {
   toast("已匯出 Mod (.zip)");
 }
 
+let uiPrevBgCustomData = "";
+let uiPrevPicCustomData = "";
+
+async function loadVaultUiTgaList() {
+  const mod_id = document.getElementById("uiPrevVaultMod")?.value || "vanilla@m2tw";
+  const badge = document.getElementById("uiVaultCount");
+  try {
+    const d = await api(`/api/ui-art?mod_id=${encodeURIComponent(mod_id)}`);
+    const entries = (d.entries || []).filter(e => String(e.rel_path || "").toLowerCase().endsWith(".tga"));
+    badge.textContent = `已載入 ${entries.length} 個 .tga`;
+    const bgSel = document.getElementById("uiPrevBgSelect");
+    const picSel = document.getElementById("uiPrevPicSelect");
+    const opts = entries.slice(0, 600).map(e => `<option value="${e.rel_path}">${e.rel_path} (${e.category || "ui"})</option>`).join("");
+    bgSel.innerHTML = `<option value="">-- 從素材庫選擇底圖 / 背景 .tga (${entries.length}) --</option>` + opts;
+    picSel.innerHTML = `<option value="">-- 從素材庫選擇插圖 / 物件 .tga (${entries.length}) --</option>` + opts;
+    toast(`已從 ${mod_id} 載入 ${entries.length} 個 UI .tga`);
+  } catch (e) {
+    badge.textContent = "載入失敗";
+    toast("無法載入素材庫：" + e.message);
+  }
+}
+
+function loadCustomUiImage(file, target) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (target === "bg") {
+      uiPrevBgCustomData = reader.result;
+      document.getElementById("uiPrevBg").value = file.name;
+    } else {
+      uiPrevPicCustomData = reader.result;
+      document.getElementById("uiPrevPic").value = file.name;
+    }
+    renderUiMockup();
+  };
+  reader.readAsDataURL(file);
+}
+
 function renderUiMockup() {
   const title = document.getElementById("uiPrevTitle").value;
   const body = document.getElementById("uiPrevBody").value;
-  const pic = document.getElementById("uiPrevPic").value;
-  document.getElementById("uiMockupCanvas").innerHTML = `
-    <div style="text-align:center;font-weight:800;font-size:17px;margin-bottom:10px;">${title}</div>
-    <div style="background:#3a2b18;color:#e8d8b5;padding:34px 12px;text-align:center;border-radius:6px;margin-bottom:10px;font-size:12px;">🖼 事件插圖預覽：${pic}.tga</div>
+  const bgPath = (document.getElementById("uiPrevBg")?.value || "").trim();
+  const pic = (document.getElementById("uiPrevPic")?.value || "").trim();
+  const mod_id = document.getElementById("uiPrevVaultMod")?.value || "vanilla@m2tw";
+  const picNorm = pic.toLowerCase().endsWith(".tga") ? pic : (pic ? pic + ".tga" : "");
+  const tgaUrl = uiPrevPicCustomData || (picNorm ? `/api/vault/preview-tga?rel_path=${encodeURIComponent(picNorm)}&mod_id=${encodeURIComponent(mod_id)}` : "");
+  const bgUrl = uiPrevBgCustomData || (bgPath ? `/api/vault/preview-tga?rel_path=${encodeURIComponent(bgPath)}&mod_id=${encodeURIComponent(mod_id)}` : "");
+  const canvas = document.getElementById("uiMockupCanvas");
+  canvas.style.backgroundImage = bgUrl ? `linear-gradient(rgba(242,229,201,0.72),rgba(242,229,201,0.72)), url("${bgUrl}")` : "";
+  canvas.innerHTML = `
+    <div style="text-align:center;font-weight:800;font-size:17px;margin-bottom:10px;text-shadow:0 1px 0 #fff;">${title}</div>
+    <div style="background:rgba(58,43,24,0.88);color:#e8d8b5;padding:12px;text-align:center;border-radius:6px;margin-bottom:10px;font-size:12px;">
+      ${tgaUrl ? `<img src="${tgaUrl}" style="max-width:100%;max-height:160px;border-radius:4px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />` : ""}
+      <div style="display:${tgaUrl ? "none" : "block"};padding:24px 0;">🖼 素材庫尚未索引 ${picNorm || "(未指定)"}（匯入原版或上傳即可預覽）</div>
+    </div>
     <div style="font-size:13px;line-height:1.5;margin-bottom:14px;">${body}</div>
     <div style="display:flex;justify-content:space-between;">
       <span style="padding:5px 14px;background:#7a2929;color:#fff;border-radius:16px;font-size:12px;">✕ Decline</span>
@@ -437,6 +554,7 @@ async function saveUiMockupToDb() {
       title: document.getElementById("uiPrevTitle").value,
       body: document.getElementById("uiPrevBody").value,
       picture: document.getElementById("uiPrevPic").value.trim(),
+      bg_tga: document.getElementById("uiPrevBg").value.trim(),
       is_choice: true, min_turn: 3, faction: "prussia",
     }],
   };

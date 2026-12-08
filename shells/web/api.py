@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -2511,6 +2512,154 @@ def create_app(config_path: str | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="tree_blueprint.html not found")
         return HTMLResponse(p.read_text(encoding="utf-8"))
 
+    @app.post("/api/factory/upload-chunk")
+    def api_factory_upload_chunk(payload: dict[str, Any]) -> dict[str, Any]:
+        """Receive a batch of base64-encoded files from browser folder/zip picker."""
+        import base64
+
+        cfg = _cfg()
+        sid = re.sub(r"[^A-Za-z0-9_-]+", "_", str(payload.get("session_id") or "")).strip("_")
+        files = payload.get("files") or []
+        if not sid or not isinstance(files, list):
+            raise HTTPException(status_code=400, detail="session_id and files list required")
+        stage_root = (cfg.inbox_dir / "_browser_upload" / sid).resolve()
+        stage_root.mkdir(parents=True, exist_ok=True)
+        written = 0
+        for item in files:
+            if not isinstance(item, dict):
+                continue
+            rel = str(item.get("rel_path") or "").replace("\\", "/").lstrip("/")
+            if not rel or ".." in Path(rel).parts:
+                continue
+            dst = (stage_root / rel).resolve()
+            if stage_root not in dst.parents:
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(base64.b64decode(str(item.get("b64") or "")))
+            written += 1
+        return {"ok": True, "session_id": sid, "written": written}
+
+    @app.post("/api/factory/upload-commit")
+    def api_factory_upload_commit(payload: dict[str, Any]) -> dict[str, Any]:
+        """Finalize a browser upload session: ingest vanilla+DLCs or a single mod/art pack."""
+        import shutil
+        import zipfile
+
+        cfg = _cfg()
+        sid = re.sub(r"[^A-Za-z0-9_-]+", "_", str(payload.get("session_id") or "")).strip("_")
+        stage_root = (cfg.inbox_dir / "_browser_upload" / sid).resolve()
+        if not sid or not stage_root.is_dir():
+            raise HTTPException(status_code=404, detail="upload session not found")
+
+        # Unwrap single top-level directory from webkitdirectory (e.g. "Medieval II Total War/data/...")
+        top_dirs = [p for p in stage_root.iterdir() if p.is_dir()]
+        top_files = [p for p in stage_root.iterdir() if p.is_file()]
+        scan_root = top_dirs[0] if (len(top_dirs) == 1 and not top_files) else stage_root
+
+        def _do_ingest(src: Path, mid: str, tier: str) -> dict[str, Any]:
+            m_name, m_ver = mid.split("@", 1) if "@" in mid else (mid, "local")
+            rep = ingest_mod(
+                source_dir=src,
+                mod_name=m_name,
+                version=m_ver,
+                config=cfg,
+                commit=True,
+                official_base=(tier in {"vanilla", "dlc"}),
+                workers=cfg.workers,
+            )
+            rep_d = rep.to_dict() if hasattr(rep, "to_dict") else dict(rep)
+            return {"mod_id": mid, "status": "ingested", "files": rep_d.get("total_files", 0)}
+
+        results: list[dict[str, Any]] = []
+        try:
+            if payload.get("auto_detect_dlc"):
+                if (scan_root / "data").is_dir():
+                    results.append(_do_ingest(scan_root, "vanilla@m2tw", "vanilla"))
+                mods_dir = scan_root / "mods"
+                if mods_dir.is_dir():
+                    for sub in sorted(mods_dir.iterdir()):
+                        if sub.is_dir() and (sub / "data").is_dir():
+                            mid = f"kingdoms_{sub.name}@official" if sub.name in {"americas", "british_isles", "crusades", "teutonic"} else f"{sub.name}@local"
+                            results.append(_do_ingest(sub, mid, "dlc" if "@official" in mid else "mod"))
+            else:
+                mod_id = str(payload.get("mod_id") or "uploaded_mod@local").strip()
+                tier = str(payload.get("source_tier") or "mod").strip()
+                zips = [p for p in stage_root.rglob("*.zip")]
+                target_src = zips[0] if (len(zips) == 1 and len(top_dirs) == 0) else scan_root
+                if target_src.is_file() and zipfile.is_zipfile(target_src):
+                    unpack = stage_root / "_unzipped"
+                    with zipfile.ZipFile(target_src) as zf:
+                        zf.extractall(unpack)
+                    u_dirs = [p for p in unpack.iterdir() if p.is_dir()]
+                    target_src = u_dirs[0] if (len(u_dirs) == 1 and not [p for p in unpack.iterdir() if p.is_file()]) else unpack
+                results.append(_do_ingest(target_src, mod_id, tier))
+        finally:
+            shutil.rmtree(stage_root, ignore_errors=True)
+
+        return {"ok": True, "ingested": results}
+
+    @app.get("/api/vault/preview-tga")
+    def api_vault_preview_tga(rel_path: str, mod_id: str = Query("vanilla@m2tw")) -> Response:
+        """Render a .tga asset from the vault (index JSON or factory.db) as PNG for browser UI preview."""
+        from PIL import Image
+        from m2tw_indexer import db as fdb
+        from orchestrator.mod_exporter import _read_vault_bytes
+
+        cfg = _cfg()
+        norm = rel_path.replace("\\", "/").lstrip("/").lower()
+        if not norm:
+            raise HTTPException(status_code=400, detail="rel_path is required")
+
+        # 1) Try mod index JSON (media_objects_dir / data_objects_dir) — primary source for vanilla@m2tw
+        if cfg.indexes_dir.is_dir():
+            idx_candidates = [cfg.indexes_dir / f"{mod_id}.json"] if mod_id else []
+            idx_candidates.extend(sorted(cfg.indexes_dir.glob("*.json")))
+            seen_idx: set[Path] = set()
+            for idx_p in idx_candidates:
+                if idx_p in seen_idx or not idx_p.is_file():
+                    continue
+                seen_idx.add(idx_p)
+                try:
+                    idx_obj = load_mod_index(cfg.indexes_dir, idx_p.stem)
+                except Exception:
+                    continue
+                for rec in (idx_obj.get("files") or {}).values():
+                    rp = str(rec.get("rel_path") or "").replace("\\", "/").lower()
+                    if rp == norm or rp.endswith("/" + norm) or rp.endswith(norm):
+                        sha = str(rec.get("sha256") or "")
+                        for base_dir in (cfg.media_objects_dir, cfg.data_objects_dir):
+                            obj_p = object_path(base_dir, sha)
+                            if obj_p.is_file():
+                                png_bytes = _render_tga_to_png(str(obj_p))
+                                if png_bytes:
+                                    return Response(content=png_bytes, media_type="image/png")
+                                im = Image.open(obj_p).convert("RGBA")
+                                buf = io.BytesIO()
+                                im.save(buf, format="PNG")
+                                return Response(content=buf.getvalue(), media_type="image/png")
+
+        # 2) Fallback: factory.db
+        db_p = fdb.db_path(cfg)
+        if db_p.is_file():
+            conn = fdb.connect(cfg, readonly=True)
+            try:
+                row = conn.execute(
+                    "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                    "WHERE LOWER(f.rel_path) LIKE ? LIMIT 1",
+                    (f"%{norm}",),
+                ).fetchone()
+            finally:
+                conn.close()
+            if row:
+                raw = _read_vault_bytes(cfg, row["sha256"], row["vault"])
+                if raw is not None:
+                    im = Image.open(io.BytesIO(raw)).convert("RGBA")
+                    buf = io.BytesIO()
+                    im.save(buf, format="PNG")
+                    return Response(content=buf.getvalue(), media_type="image/png")
+
+        raise HTTPException(status_code=404, detail=f"Asset not found in vault: {rel_path}")
+
     @app.post("/api/factory/initialize")
     def api_factory_initialize(payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """Scan M2TW root for vanilla + DLC packs, ingest into vault, and auto-fetch M2EX."""
@@ -2536,14 +2685,24 @@ def create_app(config_path: str | None = None) -> FastAPI:
                     mid = f"kingdoms_{sub.name}@official" if sub.name in {"americas", "british_isles", "crusades", "teutonic"} else f"{sub.name}@local"
                     targets.append((mid, "dlc" if "@official" in mid else "mod", sub))
 
-        existing_mods = {idx.get("mod_id") for idx in list_indexes(cfg.indexes_dir)}
+        existing_mods = {p.stem for p in cfg.indexes_dir.glob("*.json")} if cfg.indexes_dir.is_dir() else set()
         for mod_id, tier, src_dir in targets:
             if mod_id in existing_mods and not body.get("force"):
                 ingested.append({"mod_id": mod_id, "status": "already_indexed"})
                 continue
             try:
-                rep = ingest_mod(src_dir, mod_id, cfg, source_tier=tier)
-                ingested.append({"mod_id": mod_id, "status": "ingested", "files": rep.get("total_files", 0)})
+                m_name, m_ver = mod_id.split("@", 1) if "@" in mod_id else (mod_id, "local")
+                rep = ingest_mod(
+                    source_dir=src_dir,
+                    mod_name=m_name,
+                    version=m_ver,
+                    config=cfg,
+                    commit=True,
+                    official_base=(tier in {"vanilla", "dlc"}),
+                    workers=cfg.workers,
+                )
+                rep_d = rep.to_dict() if hasattr(rep, "to_dict") else dict(rep)
+                ingested.append({"mod_id": mod_id, "status": "ingested", "files": rep_d.get("total_files", 0)})
             except Exception as exc:
                 ingested.append({"mod_id": mod_id, "status": "error", "error": str(exc)})
 
