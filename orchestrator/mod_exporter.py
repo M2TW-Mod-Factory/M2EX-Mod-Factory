@@ -1289,6 +1289,30 @@ def compile_mod_from_spec_json(
                 f_out = data_dir / "descr_sm_factions.txt"
                 f_out.write_bytes(serialize_descr_sm_factions_text(factions_map).encode("utf-8"))
                 files_written.append(str(f_out))
+                if export_mode == "m2ex_squirrel" and custom_units:
+                    fac_idx = {k: i for i, k in enumerate(factions_map.keys())}
+                    resolved_clones = [
+                        {
+                            **item,
+                            "faction_id": fac_idx.get(item["faction"], -1),
+                            "template_id": fac_idx.get(item["template"], -1),
+                        }
+                        for item in _clone_own
+                    ]
+                    if resolved_clones:
+                        from orchestrator.squirrel_modules import render_squirrel_main_nut
+
+                        main_p = out_path / "script" / "main.nut"
+                        u_paths = [u["path"] for u in (squirrel_report.get("units_from_file") or [])]
+                        main_p.write_bytes(
+                            render_squirrel_main_nut(
+                                u_paths,
+                                generate_sprites=sq_boot.get("generate_sprites"),
+                                voice_sets=sq_boot.get("voice_sets"),
+                                garrison_seeds=sq_boot.get("garrison_seeds"),
+                                clone_faction_ownerships=resolved_clones,
+                            ).encode("utf-8")
+                        )
                 if strat_doc:
                     camp_name = str(strat_doc.get("campaign") or "imperial_campaign").strip()
                     s_out = data_dir / "world" / "maps" / "campaign" / camp_name / "descr_strat.txt"

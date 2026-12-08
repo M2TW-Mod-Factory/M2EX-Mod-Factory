@@ -154,16 +154,10 @@ def render_squirrel_main_nut(
     if ownership_clones:
         parts.extend([
             f"    local clonePairs = {_sq_literal(ownership_clones)}",
-            "    local facIds = {}",
-            "    local recCount = ::game.factionRecordCount()",
-            "    for (local i = 0; i < recCount; i++) {",
-            "        local rec = ::game.factionRecord(i)",
-            "        if (rec != null) facIds[rec.name] <- i",
-            "    }",
             "    local resolvedPairs = []",
             "    foreach (p in clonePairs) {",
-            "        if ((p.faction in facIds) && (p.template in facIds)) {",
-            "            resolvedPairs.append([facIds[p.faction], facIds[p.template]])",
+            '        if (("faction_id" in p) && ("template_id" in p) && p.faction_id >= 0 && p.template_id >= 0) {',
+            "            resolvedPairs.append([p.faction_id, p.template_id])",
             "        }",
             "    }",
             "    if (resolvedPairs.len() > 0) {",
