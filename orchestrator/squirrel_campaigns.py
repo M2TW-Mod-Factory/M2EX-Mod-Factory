@@ -77,14 +77,24 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         '            if (bodyIdx < 0) bodyIdx = ::units.indexOf("SE Bodyguard")\n'
         "            if (bodyIdx < 0) bodyIdx = 0\n"
         '            local leadFirst = ("leader_first_name" in rule && rule.leader_first_name != "") ? rule.leader_first_name : "Founding"\n'
-        '            local leadLast = ("leader_last_name" in rule && rule.leader_last_name != "") ? rule.leader_last_name : rule.faction\n'
+        '            local leadLast = ("leader_last_name" in rule && rule.leader_last_name != "") ? rule.leader_last_name : ""\n'
         '            local leadAge = ("leader_age" in rule) ? rule.leader_age : 32\n'
         "            local offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]\n"
         "            foreach (off in offsets) {\n"
-        '                local spArmy = fac.spawnArmy(leadFirst, leadLast, 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], leadAge, true, -1, bodyIdx, 2, 0, 0, -1)\n'
+        '                local spArmy = fac.spawnArmy(leadFirst, leadLast, 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], leadAge, true, 0, bodyIdx, 2, 0, 0, -1)\n'
         "                if (spArmy != null && spArmy.valid && spArmy.leader != null && spArmy.leader.record != null) {\n"
         "                    fac.setLeader(spArmy.leader.record, true)\n"
+        '                    println("[M2EX-Rebirth] Spawned leader " + leadFirst + " for " + rule.faction + " at offset " + off[0] + "," + off[1])\n'
         "                    break\n"
+        "                }\n"
+        "            }\n"
+        "            if (fac.leader == null) {\n"
+        '                local ch = fac.createCharacter("named character", leadAge, leadFirst, leadFirst, 0, "", targetSett.tileX, targetSett.tileY)\n'
+        "                if (ch != null && ch.record != null) {\n"
+        "                    fac.setLeader(ch.record, true)\n"
+        '                    println("[M2EX-Rebirth] Fallback createCharacter leader for " + rule.faction)\n'
+        "                } else {\n"
+        '                    println("[M2EX-Rebirth] WARNING: failed to spawn leader for " + rule.faction)\n'
         "                }\n"
         "            }\n"
         "        }\n"
