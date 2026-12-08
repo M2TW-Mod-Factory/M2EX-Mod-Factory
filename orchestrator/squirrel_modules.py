@@ -161,7 +161,7 @@ def render_squirrel_main_nut(
             "        }",
             "    }",
             "    if (resolvedPairs.len() > 0) {",
-            "        local uCount = ::units.count",
+            "        local uCount = ::units.count()",
             "        for (local ui = 0; ui < uCount; ui++) {",
             "            local ut = ::units.get(ui)",
             "            if (ut == null) continue",
