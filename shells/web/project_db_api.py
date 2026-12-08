@@ -1,4 +1,4 @@
-"""Atomic FastAPI router for Project SQLite DB, BOM, Acceptance Trace, and System Updates."""
+"""Atomic FastAPI router strictly for Per-Project SQLite DB, BOM Manifest, and Mind-Map State."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from fastapi.responses import Response
 
 from m2tw_core.config import FactoryConfig
 
-router = APIRouter(tags=["project-db", "acceptance", "system"])
+router = APIRouter(prefix="/api/project-db", tags=["project-db"])
 
 
 def _cfg(request: Request) -> FactoryConfig:
@@ -35,23 +35,7 @@ def _require_project_db(cfg: FactoryConfig, mod_id: str) -> tuple[str, Path]:
     return safe, db_file
 
 
-@router.get("/api/system/runtime-and-updates")
-def api_system_runtime_and_updates(request: Request) -> dict[str, Any]:
-    """Detect Docker vs raw repo runtime and check GitHub for asset vs core code updates."""
-    from orchestrator.updater import check_github_updates
-
-    return check_github_updates(_cfg(request).factory_root)
-
-
-@router.post("/api/system/apply-update")
-def api_system_apply_update(request: Request) -> dict[str, Any]:
-    """Apply safe online update (blocks core-code updates inside Docker with rebuild prompt)."""
-    from orchestrator.updater import apply_hot_update
-
-    return apply_hot_update(_cfg(request).factory_root)
-
-
-@router.post("/api/project-db/init")
+@router.post("/init")
 def api_project_db_init(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     from orchestrator.project_db import init_project_db
 
@@ -62,7 +46,7 @@ def api_project_db_init(request: Request, payload: dict[str, Any]) -> dict[str, 
     return init_project_db(cfg, db_file, mod_id=mod_id, base_mod_id=base_mod_id)
 
 
-@router.get("/api/project-db/list")
+@router.get("/list")
 def api_project_db_list(request: Request) -> dict[str, Any]:
     cfg = _cfg(request)
     items: list[dict[str, Any]] = []
@@ -74,7 +58,7 @@ def api_project_db_list(request: Request) -> dict[str, Any]:
     return {"ok": True, "projects": items}
 
 
-@router.post("/api/project-db/diff")
+@router.post("/diff")
 def api_project_db_diff(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     from orchestrator.project_db import diff_fragment_against_db
 
@@ -86,7 +70,7 @@ def api_project_db_diff(request: Request, payload: dict[str, Any]) -> dict[str, 
     return diff_fragment_against_db(db_file, fragment)
 
 
-@router.post("/api/project-db/merge")
+@router.post("/merge")
 def api_project_db_merge(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     from orchestrator.project_db import init_project_db, merge_fragment_into_db
 
@@ -102,7 +86,7 @@ def api_project_db_merge(request: Request, payload: dict[str, Any]) -> dict[str,
     return merge_fragment_into_db(db_file, fragment, source_name=source_name)
 
 
-@router.get("/api/project-db/changelog")
+@router.get("/changelog")
 def api_project_db_changelog(request: Request, mod_id: str, limit: int = 50) -> dict[str, Any]:
     from orchestrator.project_db import get_project_changelog
 
@@ -110,7 +94,7 @@ def api_project_db_changelog(request: Request, mod_id: str, limit: int = 50) -> 
     return {"ok": True, "mod_id": safe, "entries": get_project_changelog(db_file, limit=limit)}
 
 
-@router.get("/api/project-db/bom")
+@router.get("/bom")
 def api_project_db_bom(request: Request, mod_id: str) -> dict[str, Any]:
     from orchestrator.project_db import get_bom_manifest
 
@@ -118,7 +102,7 @@ def api_project_db_bom(request: Request, mod_id: str) -> dict[str, Any]:
     return {"ok": True, "mod_id": safe, "bom": get_bom_manifest(db_file)}
 
 
-@router.get("/api/project-db/tree")
+@router.get("/tree")
 def api_project_db_get_tree(request: Request, mod_id: str) -> dict[str, Any]:
     from orchestrator.project_db import load_tree_state
 
@@ -126,7 +110,7 @@ def api_project_db_get_tree(request: Request, mod_id: str) -> dict[str, Any]:
     return load_tree_state(db_file)
 
 
-@router.post("/api/project-db/tree")
+@router.post("/tree")
 def api_project_db_save_tree(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     from orchestrator.project_db import save_tree_state
 
@@ -137,7 +121,7 @@ def api_project_db_save_tree(request: Request, payload: dict[str, Any]) -> dict[
     return save_tree_state(db_file, tree_state)
 
 
-@router.get("/api/project-db/export")
+@router.get("/export")
 def api_project_db_export(request: Request, mod_id: str, section: str = "") -> dict[str, Any]:
     from orchestrator.project_db import export_full_spec_json, export_section_json
 
@@ -147,7 +131,7 @@ def api_project_db_export(request: Request, mod_id: str, section: str = "") -> d
     return {"ok": True, "spec": export_full_spec_json(db_file)}
 
 
-@router.post("/api/project-db/check-assets")
+@router.post("/check-assets")
 def api_project_db_check_assets(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
     from orchestrator.project_db import audit_missing_sha256
 
@@ -158,7 +142,7 @@ def api_project_db_check_assets(request: Request, payload: dict[str, Any]) -> di
     return audit_missing_sha256(cfg, db_file)
 
 
-@router.post("/api/project-db/compile-zip")
+@router.post("/compile-zip")
 def api_project_db_compile_zip(request: Request, payload: dict[str, Any]) -> Response:
     from orchestrator.project_db import export_full_spec_json
 
@@ -168,35 +152,3 @@ def api_project_db_compile_zip(request: Request, payload: dict[str, Any]) -> Res
     if not callable(compiler):
         raise HTTPException(status_code=500, detail="compile_spec_zip handler not registered")
     return compiler(spec)
-
-
-@router.post("/api/acceptance/test-plan")
-def api_acceptance_test_plan(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
-    """Generate a mod-specific in-game acceptance test plan from spec or project_db."""
-    from orchestrator.acceptance_trace import generate_acceptance_test_plan
-    from orchestrator.project_db import export_full_spec_json
-
-    spec = payload.get("spec")
-    if not isinstance(spec, dict):
-        mod_id = _safe_mod_id(payload.get("mod_id"))
-        db_file = _cfg(request).projects_dir / mod_id / "project.db"
-        spec = export_full_spec_json(db_file) if (mod_id and db_file.is_file()) else payload
-    return generate_acceptance_test_plan(spec)
-
-
-@router.post("/api/acceptance/trace-log")
-def api_acceptance_trace_log(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
-    """Trace and verify a submitted system.log.txt against the mod's acceptance plan."""
-    from orchestrator.acceptance_trace import analyze_system_log
-    from orchestrator.project_db import export_full_spec_json
-
-    log_text = str(payload.get("log_text") or "")
-    if not log_text.strip():
-        raise HTTPException(status_code=400, detail="log_text is required")
-    spec = payload.get("spec")
-    if not isinstance(spec, dict):
-        mod_id = _safe_mod_id(payload.get("mod_id"))
-        db_file = _cfg(request).projects_dir / mod_id / "project.db"
-        if mod_id and db_file.is_file():
-            spec = export_full_spec_json(db_file)
-    return analyze_system_log(log_text, spec)

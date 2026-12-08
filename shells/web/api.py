@@ -265,100 +265,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
-    @app.get("/api/doctor")
-    def api_doctor(fix: bool = Query(False)) -> dict[str, Any]:
-        return run_doctor(_cfg(), fix=fix).to_dict()
-
-    @app.get("/api/status")
-    def api_status() -> dict[str, Any]:
-        cfg = _cfg()
-        indexes = []
-        if cfg.indexes_dir.is_dir():
-            for p in sorted(cfg.indexes_dir.glob("*.json")):
-                try:
-                    raw = json.loads(p.read_text(encoding="utf-8"))
-                    indexes.append({
-                        "mod_id": raw.get("mod_id", p.stem),
-                        "mod_name": raw.get("mod_name", p.stem),
-                        "version": raw.get("version", ""),
-                        "tier": raw.get("tier", "mod"),
-                        "index_only": raw.get("index_only", False),
-                        "parent_mod_id": raw.get("parent_mod_id"),
-                        "stats": raw.get("stats", {}),
-                    })
-                except Exception:
-                    continue
-
-        cat = _load_catalog(cfg)
-        units = cat.get("units", {})
-        grade_counts = {"A": 0, "B": 0, "C": 0}
-        mesh_counts = {"S": 0, "A": 0, "B": 0, "C": 0}
-        skin_counts = {"A": 0, "B": 0, "C": 0}
-        reskin_candidates = 0
-        sources: set[str] = set()
-        for u in units.values():
-            g = u.get("quality_grade", "C")
-            grade_counts[g] = grade_counts.get(g, 0) + 1
-            mg = u.get("mesh_grade", "C")
-            mesh_counts[mg] = mesh_counts.get(mg, 0) + 1
-            sg = u.get("skin_grade", g)
-            skin_counts[sg] = skin_counts.get(sg, 0) + 1
-            if u.get("reskin_candidate"):
-                reskin_candidates += 1
-            sources.add(u.get("source_mod", ""))
-
-        projects = []
-        if cfg.projects_dir.is_dir():
-            for pdir in sorted(cfg.projects_dir.iterdir()):
-                if pdir.is_dir() and (pdir / "project.json").is_file():
-                    meta = json.loads((pdir / "project.json").read_text(encoding="utf-8"))
-                    profs = [x.stem for x in (pdir / "profiles").glob("*.json")] if (pdir / "profiles").is_dir() else []
-                    projects.append({
-                        "name": pdir.name,
-                        "path": str(pdir),
-                        "default_base": meta.get("default_base", ""),
-                        "created_at": meta.get("created_at", ""),
-                        "profiles": profs,
-                        "i18n": meta.get("i18n", {"ui_lang": "zh-TW", "title_mode": "native"}),
-                    })
-
-        return {
-            "version": "0.6.0",
-            "config": cfg.to_dict(),
-            "indexes": indexes,
-            "catalog_stats": {
-                "total_units": len(units),
-                "grades": grade_counts,
-                "mesh_grades": mesh_counts,
-                "skin_grades": skin_counts,
-                "reskin_candidates": reskin_candidates,
-                "sources": sorted(s for s in sources if s),
-            },
-            "fonts": list_fonts_status(cfg),
-            "projects": projects,
-        }
-
-    @app.put("/api/config")
-    def api_update_config(req: ConfigUpdateReq) -> dict[str, Any]:
-        cfg = _cfg()
-        data = cfg.to_dict()
-        data.pop("config_source", None)
-        for k, v in req.paths.items():
-            if k != "factory_root" and k in data["paths"]:
-                data["paths"][k] = v
-        if req.defaults:
-            for k, v in req.defaults.items():
-                if k in data["defaults"]:
-                    data["defaults"][k] = int(v)
-        data["paths"].pop("factory_root", None)
-        out_path = cfg.factory_root / "factory.config.local.json"
-        out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return {"ok": True, "saved": str(out_path)}
-
-    @app.post("/api/fonts/setup")
-    def api_setup_fonts(force: bool = Query(False)) -> dict[str, Any]:
-        return setup_fonts(_cfg(), force=force)
-
     @app.get("/api/base/{mod_id}/meta")
     def api_base_meta(mod_id: str) -> dict[str, Any]:
         cfg = _cfg()
@@ -1212,17 +1118,6 @@ def create_app(config_path: str | None = None) -> FastAPI:
             return res
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-
-    @app.get("/api/logs/tail")
-    def api_logs_tail(lines: int = Query(80, ge=10, le=500)) -> dict[str, Any]:
-        cfg = _cfg()
-        if not cfg.game_root:
-            return {"path": None, "lines": []}
-        log_path = cfg.game_root / "system.log.txt"
-        if not log_path.is_file():
-            return {"path": str(log_path), "lines": []}
-        all_lines = log_path.read_text(encoding="latin-1", errors="ignore").splitlines()
-        return {"path": str(log_path), "lines": all_lines[-lines:]}
 
     @app.get("/api/ui-art")
     def api_list_ui_art(
@@ -2516,6 +2411,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
     app.state.compile_spec_zip = api_mod_compile_spec_zip
 
     from .project_db_api import router as project_db_router
+    from .acceptance_api import router as acceptance_router
+    from .system_api import router as system_router
     from .vault_upload_api import router as vault_upload_router
     from .buildings_api import router as buildings_router
     from .campaign_api import router as campaign_router
@@ -2531,6 +2428,8 @@ def create_app(config_path: str | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(cas_router)
     app.include_router(project_db_router)
+    app.include_router(acceptance_router)
+    app.include_router(system_router)
     app.include_router(vault_upload_router)
 
     return app
