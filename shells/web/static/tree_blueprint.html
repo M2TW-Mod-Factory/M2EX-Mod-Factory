@@ -127,10 +127,10 @@
       <input type="checkbox" id="autoSaveToggle" onchange="saveAutoSavePrefs()" /> Auto-Save
     </label>
     <select id="autoSaveInterval" onchange="saveAutoSavePrefs()" style="padding:4px 6px;border-radius:6px;background:#0d1117;color:var(--text);border:1px solid var(--border);font-size:11px;">
-      <option value="0">即時</option>
-      <option value="15">15s</option>
-      <option value="30">30s</option>
-      <option value="60">60s</option>
+      <option value="300">5 分鐘</option>
+      <option value="900">15 分鐘</option>
+      <option value="1800">30 分鐘</option>
+      <option value="3600">1 小時</option>
     </select>
     <span id="dbSyncBadge" style="font-size:11px;color:var(--muted);">未連結 DB</span>
     <button class="btn" onclick="exportCurrentFragment()">📄 匯出本分樹局部 JSON</button>
@@ -836,20 +836,24 @@ let _autoSaveTimer = null;
 function getAutoSavePrefs() {
   try {
     const raw = localStorage.getItem("m2ex_autosave_cfg");
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Number(parsed.intervalSec) >= 300) return parsed;
+    }
   } catch {}
-  return { enabled: true, intervalSec: 0 };
+  return { enabled: true, intervalSec: 300 };
 }
 
 function saveAutoSavePrefs() {
   const enabled = !!document.getElementById("autoSaveToggle")?.checked;
-  const intervalSec = Number(document.getElementById("autoSaveInterval")?.value || 0);
+  const intervalSec = Number(document.getElementById("autoSaveInterval")?.value || 300);
   try { localStorage.setItem("m2ex_autosave_cfg", JSON.stringify({ enabled, intervalSec })); } catch {}
   clearInterval(_autoSaveTimer);
   if (enabled && intervalSec > 0) {
     _autoSaveTimer = setInterval(syncTreeGraphToDb, intervalSec * 1000);
   }
-  toast(enabled ? `Auto-Save 已開啟 (${intervalSec === 0 ? "即時" : intervalSec + "秒"})` : "Auto-Save 已關閉（手動儲存）");
+  const label = intervalSec >= 3600 ? (intervalSec / 3600) + " 小時" : (intervalSec / 60) + " 分鐘";
+  toast(enabled ? `Auto-Save 已開啟（每 ${label}）` : "Auto-Save 已關閉（手動儲存）");
 }
 
 function initAutoSaveControls() {
@@ -857,7 +861,7 @@ function initAutoSaveControls() {
   const tog = document.getElementById("autoSaveToggle");
   const sel = document.getElementById("autoSaveInterval");
   if (tog) tog.checked = !!prefs.enabled;
-  if (sel) sel.value = String(prefs.intervalSec ?? 0);
+  if (sel) sel.value = String(prefs.intervalSec || 300);
   clearInterval(_autoSaveTimer);
   if (prefs.enabled && prefs.intervalSec > 0) {
     _autoSaveTimer = setInterval(syncTreeGraphToDb, prefs.intervalSec * 1000);
@@ -865,16 +869,8 @@ function initAutoSaveControls() {
 }
 
 function scheduleTreeSync() {
-  const prefs = getAutoSavePrefs();
-  if (!prefs.enabled) {
-    const badge = document.getElementById("dbSyncBadge");
-    if (badge && document.getElementById("pdbSelect")?.value) badge.textContent = "🟡 有未儲存變更";
-    return;
-  }
-  if (prefs.intervalSec === 0) {
-    clearTimeout(_syncTimer);
-    _syncTimer = setTimeout(syncTreeGraphToDb, 700);
-  }
+  const badge = document.getElementById("dbSyncBadge");
+  if (badge && document.getElementById("pdbSelect")?.value) badge.textContent = "🟡 有未儲存變更";
 }
 
 async function syncTreeGraphToDb() {
