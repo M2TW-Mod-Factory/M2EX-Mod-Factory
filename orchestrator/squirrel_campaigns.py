@@ -490,6 +490,57 @@ def render_rearm_upgrade_module_nut(
     )
 
 
+def render_hoi_choice_ui_module_nut(hoi_events: list[dict[str, Any]]) -> str:
+    """Render `script/modules/m2ex_hoi_choice_ui.nut` for multi-option HOI-style horizontal row dialogs."""
+    choice_map: dict[str, dict[str, Any]] = {}
+    for ev in hoi_events:
+        if not isinstance(ev, dict):
+            continue
+        opts = ev.get("options") or []
+        if not opts:
+            continue
+        ev_id = str(ev.get("id") or "custom_event")
+        choice_map[ev_id] = {
+            "id": ev_id,
+            "title": str(ev.get("title") or ev_id),
+            "body": str(ev.get("body") or ""),
+            "picture": str(ev.get("picture") or ""),
+            "bg_tga": str(ev.get("bg_tga") or ""),
+            "btn_bg_tga": str(ev.get("btn_bg_tga") or ""),
+            "options": [
+                {
+                    "id": str(o.get("id") or f"opt_{i + 1}"),
+                    "label": str(o.get("label") or f"Option {i + 1}"),
+                    "effect_hint": str(o.get("effect_hint") or ""),
+                }
+                for i, o in enumerate(opts) if isinstance(o, dict)
+            ],
+        }
+    return (
+        "// Auto-loaded M2EX HOI Multi-Option Choice UI Module (script/modules/m2ex_hoi_choice_ui.nut)\n"
+        "// Fixed-row horizontal button layout sharing bg_tga + btn_bg_tga across all events.\n\n"
+        f"local HOI_CHOICE_UI_EVENTS = {_sq_literal(choice_map)}\n\n"
+        "local hoiChoiceUi = {\n"
+        "    EVENTS = HOI_CHOICE_UI_EVENTS,\n"
+        "    LAYOUT = { width = 560, height = 460, row_height = 34, row_gap = 8, start_y = 260 },\n\n"
+        "    function getDialogSpec(eventId) {\n"
+        "        if (!(eventId in EVENTS)) return null\n"
+        "        return EVENTS[eventId]\n"
+        "    }\n\n"
+        "    function selectOption(eventId, optionIdx, fac = null) {\n"
+        "        if (!(eventId in EVENTS)) return false\n"
+        "        local ev = EVENTS[eventId]\n"
+        "        if (optionIdx < 0 || optionIdx >= ev.options.len()) return false\n"
+        "        local opt = ev.options[optionIdx]\n"
+        '        try { ::m2ex.log("[M2EX-HOI] Selected option " + eventId + ":" + opt.id) } catch (_e) {}\n'
+        "        return true\n"
+        "    }\n"
+        "}\n\n"
+        "::m2ex_hoi_choice_ui <- hoiChoiceUi\n"
+        "return hoiChoiceUi\n"
+    )
+
+
 def emit_campaign_squirrel_modules(
     out_dir: str | Path,
     *,
@@ -526,6 +577,10 @@ def emit_campaign_squirrel_modules(
         p = mod_dir / "m2ex_events.nut"
         p.write_bytes(render_hoi_events_module_nut(hoi_events).encode("utf-8"))
         written.append(str(p))
+        if any(isinstance(e, dict) and (e.get("options") or []) for e in hoi_events):
+            p_ui = mod_dir / "m2ex_hoi_choice_ui.nut"
+            p_ui.write_bytes(render_hoi_choice_ui_module_nut(hoi_events).encode("utf-8"))
+            written.append(str(p_ui))
 
     if include_player_actions:
         p = mod_dir / "m2ex_player_actions.nut"

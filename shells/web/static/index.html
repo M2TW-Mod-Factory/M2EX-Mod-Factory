@@ -215,6 +215,22 @@
                 <option value="">-- 從素材庫選擇插圖 / 物件 .tga --</option>
               </select>
             </div>
+            <div class="field">
+              <label>通用橫條按鈕底圖 `.tga`（HOI 多選項橫列共用）</label>
+              <div class="row">
+                <input id="uiPrevBtnBg" value="" placeholder="例如 data/ui/shared/hoi_bar.tga（可留空用預設木紋）" oninput="uiPrevBtnBgCustomData='';renderUiMockup()" style="flex:1;" />
+                <label class="btn" style="cursor:pointer;">🪵 換橫條圖 <input type="file" accept="image/*" style="display:none;" onchange="loadCustomUiImage(this.files[0],'btn')" /></label>
+              </div>
+              <select id="uiPrevBtnBgSelect" style="margin-top:4px;" onchange="if(this.value){document.getElementById('uiPrevBtnBg').value=this.value;uiPrevBtnBgCustomData='';renderUiMockup();}">
+                <option value="">-- 從素材庫選擇橫條按鈕底圖 .tga --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>HOI 橫列選項（每行格式：`選項文字 | 效果說明`）</label>
+              <textarea id="uiPrevOptions" rows="4" oninput="renderUiMockup()">A. 改制普魯士公國 (Secularize Prussia) | 獲得普魯士線列步兵與改革加成
+B. 維持條頓騎士團體制 (Keep the Order) | 維持教團正統與重騎兵傳統
+C. 折衷議會妥協 (Compromise Diet) | 穩定度 +1、金庫 +1500</textarea>
+            </div>
             <button class="btn btn-ok" onclick="saveUiMockupToDb()">💾 寫入目前專案 DB</button>
           </div>
           <div class="mockup-parchment" id="uiMockupCanvas" style="background-size:cover;background-position:center;"></div>
@@ -484,6 +500,7 @@ async function compileProjectDbZip() {
 
 let uiPrevBgCustomData = "";
 let uiPrevPicCustomData = "";
+let uiPrevBtnBgCustomData = "";
 
 async function loadVaultUiTgaList() {
   const mod_id = document.getElementById("uiPrevVaultMod")?.value || "vanilla@m2tw";
@@ -494,9 +511,11 @@ async function loadVaultUiTgaList() {
     badge.textContent = `已載入 ${entries.length} 個 .tga`;
     const bgSel = document.getElementById("uiPrevBgSelect");
     const picSel = document.getElementById("uiPrevPicSelect");
+    const btnSel = document.getElementById("uiPrevBtnBgSelect");
     const opts = entries.slice(0, 600).map(e => `<option value="${e.rel_path}">${e.rel_path} (${e.category || "ui"})</option>`).join("");
     bgSel.innerHTML = `<option value="">-- 從素材庫選擇底圖 / 背景 .tga (${entries.length}) --</option>` + opts;
     picSel.innerHTML = `<option value="">-- 從素材庫選擇插圖 / 物件 .tga (${entries.length}) --</option>` + opts;
+    if (btnSel) btnSel.innerHTML = `<option value="">-- 從素材庫選擇橫條按鈕底圖 .tga (${entries.length}) --</option>` + opts;
     toast(`已從 ${mod_id} 載入 ${entries.length} 個 UI .tga`);
   } catch (e) {
     badge.textContent = "載入失敗";
@@ -511,6 +530,9 @@ function loadCustomUiImage(file, target) {
     if (target === "bg") {
       uiPrevBgCustomData = reader.result;
       document.getElementById("uiPrevBg").value = file.name;
+    } else if (target === "btn") {
+      uiPrevBtnBgCustomData = reader.result;
+      document.getElementById("uiPrevBtnBg").value = file.name;
     } else {
       uiPrevPicCustomData = reader.result;
       document.getElementById("uiPrevPic").value = file.name;
@@ -520,15 +542,39 @@ function loadCustomUiImage(file, target) {
   reader.readAsDataURL(file);
 }
 
+function parseUiOptionsLines() {
+  const raw = (document.getElementById("uiPrevOptions")?.value || "").split("\n").map(s => s.trim()).filter(Boolean);
+  return raw.map((line, idx) => {
+    const parts = line.split("|");
+    return {
+      id: `opt_${idx + 1}`,
+      label: (parts[0] || `Option ${idx + 1}`).trim(),
+      effect_hint: (parts[1] || "").trim(),
+    };
+  });
+}
+
 function renderUiMockup() {
   const title = document.getElementById("uiPrevTitle").value;
   const body = document.getElementById("uiPrevBody").value;
   const bgPath = (document.getElementById("uiPrevBg")?.value || "").trim();
+  const btnBgPath = (document.getElementById("uiPrevBtnBg")?.value || "").trim();
   const pic = (document.getElementById("uiPrevPic")?.value || "").trim();
   const mod_id = document.getElementById("uiPrevVaultMod")?.value || "vanilla@m2tw";
   const picNorm = pic.toLowerCase().endsWith(".tga") ? pic : (pic ? pic + ".tga" : "");
   const tgaUrl = uiPrevPicCustomData || (picNorm ? `/api/vault/preview-tga?rel_path=${encodeURIComponent(picNorm)}&mod_id=${encodeURIComponent(mod_id)}` : "");
   const bgUrl = uiPrevBgCustomData || (bgPath ? `/api/vault/preview-tga?rel_path=${encodeURIComponent(bgPath)}&mod_id=${encodeURIComponent(mod_id)}` : "");
+  const btnUrl = uiPrevBtnBgCustomData || (btnBgPath ? `/api/vault/preview-tga?rel_path=${encodeURIComponent(btnBgPath)}&mod_id=${encodeURIComponent(mod_id)}` : "");
+  const options = parseUiOptionsLines();
+  const btnBgStyle = btnUrl
+    ? `background-image:linear-gradient(rgba(30,22,14,0.45),rgba(30,22,14,0.45)),url("${btnUrl}");background-size:cover;background-position:center;`
+    : `background:linear-gradient(180deg,#513921,#322112);`;
+  const optionsHtml = options.map(o => `
+    <div title="${o.effect_hint || o.label}" style="${btnBgStyle}border:1.5px solid #c8a25a;border-radius:4px;padding:7px 12px;color:#f7e9c6;font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,0.35);">
+      <span>${o.label}</span>
+      ${o.effect_hint ? `<span style="font-size:10px;color:#d8c394;font-weight:400;">${o.effect_hint}</span>` : ""}
+    </div>
+  `).join("");
   const canvas = document.getElementById("uiMockupCanvas");
   canvas.style.backgroundImage = bgUrl ? `linear-gradient(rgba(242,229,201,0.68),rgba(242,229,201,0.68)), url("${bgUrl}")` : "";
   canvas.style.border = "4px solid #6b4e2b";
@@ -536,13 +582,12 @@ function renderUiMockup() {
   canvas.innerHTML = `
     <div style="text-align:center;font-weight:800;font-size:17px;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid rgba(107,78,43,0.45);text-shadow:0 1px 0 #fff;">📜 ${title}</div>
     <div style="background:rgba(58,43,24,0.9);color:#e8d8b5;padding:8px;text-align:center;border:2px solid #8a693d;border-radius:4px;margin-bottom:10px;font-size:12px;">
-      ${tgaUrl ? `<img src="${tgaUrl}" style="max-width:100%;max-height:160px;border-radius:2px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />` : ""}
-      <div style="display:${tgaUrl ? "none" : "block"};padding:24px 0;">🖼 素材庫尚未索引 ${picNorm || "(未指定)"}（匯入原版或上傳即可預覽）</div>
+      ${tgaUrl ? `<img src="${tgaUrl}" style="max-width:100%;max-height:150px;border-radius:2px;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />` : ""}
+      <div style="display:${tgaUrl ? "none" : "block"};padding:22px 0;">🖼 素材庫尚未索引 ${picNorm || "(未指定)"}（匯入原版或上傳即可預覽）</div>
     </div>
-    <div style="font-size:13px;line-height:1.55;margin-bottom:16px;min-height:48px;">${body}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid rgba(107,78,43,0.3);">
-      <span title="Decline" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:radial-gradient(circle at 30% 30%, #9b3030, #5c1919);color:#f7e4b4;border:2px solid #d4af37;border-radius:20px;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,0.4);">✕ 拒絕 (Decline)</span>
-      <span title="Accept" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;background:radial-gradient(circle at 30% 30%, #377d44, #1e4b27);color:#f7e4b4;border:2px solid #d4af37;border-radius:20px;font-size:12px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,0.4);">✓ 接受 (Accept)</span>
+    <div style="font-size:13px;line-height:1.5;margin-bottom:12px;min-height:40px;">${body}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid rgba(107,78,43,0.3);">
+      ${optionsHtml || '<div style="font-size:12px;color:#7a2929;">請至少輸入 1 行選項</div>'}
     </div>
   `;
 }
@@ -553,15 +598,18 @@ async function saveUiMockupToDb() {
   const fragment = {
     hoi_events: [{
       id: document.getElementById("uiPrevEventId").value.trim() || "custom_event",
+      ui_mode: "hoi_rows",
       title: document.getElementById("uiPrevTitle").value,
       body: document.getElementById("uiPrevBody").value,
       picture: document.getElementById("uiPrevPic").value.trim(),
       bg_tga: document.getElementById("uiPrevBg").value.trim(),
+      btn_bg_tga: (document.getElementById("uiPrevBtnBg")?.value || "").trim(),
+      options: parseUiOptionsLines(),
       is_choice: true, min_turn: 3, faction: "prussia",
     }],
   };
   await api("/api/project-db/merge", { method: "POST", body: JSON.stringify({ mod_id, fragment, source_name: "ui_previewer.json" }) });
-  toast("已寫入專案 DB");
+  toast("已寫入專案 DB（HOI 多選項橫列）");
 }
 
 async function generateAcceptancePlan() {
