@@ -420,6 +420,76 @@ def render_player_actions_module_nut() -> str:
     )
 
 
+def render_rearm_upgrade_module_nut(
+    rearm_chains: dict[str, list[str]] | None = None,
+    upgrade_chains: dict[str, list[dict[str, Any]]] | None = None,
+) -> str:
+    """Render `script/modules/m2ex_rearm_ui.nut` for in-game 'current -> next' Re-arm & Upgrade."""
+    rearms = dict(rearm_chains or {})
+    upgrades = dict(upgrade_chains or {})
+    return (
+        "// Auto-loaded M2EX In-Game Re-arm & Upgrade Module (script/modules/m2ex_rearm_ui.nut)\n"
+        "// Exposes ::m2ex_rearm_ui for 'current -> next' unit conversion & pre-standardization elite upgrades.\n\n"
+        f"local REARM_CHAINS = {_sq_literal(rearms)}\n"
+        f"local UPGRADE_CHAINS = {_sq_literal(upgrades)}\n\n"
+        "local rearmUi = {\n"
+        "    REARM_CHAINS = REARM_CHAINS,\n"
+        "    UPGRADE_CHAINS = UPGRADE_CHAINS,\n\n"
+        "    function getUnitTransitions(unitName, fac, turn) {\n"
+        "        local res = { current = unitName, upgrades = [], rearms = [] }\n"
+        "        if (unitName in UPGRADE_CHAINS) {\n"
+        "            foreach (u in UPGRADE_CHAINS[unitName]) {\n"
+        '                local stdTurn = ("std_min_turn" in u) ? u.std_min_turn : 8\n'
+        '                local cost = ("cost_gold" in u) ? u.cost_gold : 450\n'
+        "                local standardized = (turn >= stdTurn)\n"
+        "                local finalCost = standardized ? (cost / 2) : cost\n"
+        "                local canAfford = (fac != null && fac.valid && fac.money >= finalCost)\n"
+        "                res.upgrades.append({\n"
+        "                    target = u.target,\n"
+        "                    cost_gold = finalCost,\n"
+        "                    standardized = standardized,\n"
+        "                    ready = canAfford,\n"
+        '                    mode = standardized ? "standard_upgrade" : "manual_elite_upgrade",\n'
+        "                })\n"
+        "            }\n"
+        "        }\n"
+        "        if (unitName in REARM_CHAINS) {\n"
+        "            foreach (tgt in REARM_CHAINS[unitName]) {\n"
+        "                local cost = 300\n"
+        "                local canAfford = (fac != null && fac.valid && fac.money >= cost)\n"
+        "                res.rearms.append({\n"
+        "                    target = tgt,\n"
+        "                    cost_gold = cost,\n"
+        "                    ready = canAfford,\n"
+        '                    mode = "rearm",\n'
+        "                })\n"
+        "            }\n"
+        "        }\n"
+        "        return res\n"
+        "    },\n\n"
+        "    function executeUnitTransition(army, unitIdx, targetType, costGold) {\n"
+        "        if (army == null || !army.valid) return false\n"
+        "        local fac = army.faction\n"
+        "        if (fac == null || !fac.valid || fac.money < costGold) return false\n"
+        "        if (unitIdx < 0 || unitIdx >= army.unitCount) return false\n"
+        "        local u = army.unit(unitIdx)\n"
+        "        if (u == null || !u.valid) return false\n"
+        "        local exp = u.experience\n"
+        "        local wpn = u.weaponLevel\n"
+        "        local arm = u.armourLevel\n"
+        "        local nu = army.createUnit(targetType, exp, arm, wpn, -1)\n"
+        "        if (nu == null || !nu.valid) return false\n"
+        "        fac.money = fac.money - costGold\n"
+        "        u.kill()\n"
+        '        println("[M2EX-Rearm] Converted unit to " + targetType + " (cost=" + costGold + ")")\n'
+        "        return true\n"
+        "    },\n"
+        "}\n\n"
+        "::m2ex_rearm_ui <- rearmUi\n"
+        "return rearmUi\n"
+    )
+
+
 def emit_campaign_squirrel_modules(
     out_dir: str | Path,
     *,
@@ -428,6 +498,8 @@ def emit_campaign_squirrel_modules(
     ai_refit_chains: dict[str, list[str]] | None = None,
     hoi_events: list[dict[str, Any]] | None = None,
     include_player_actions: bool = False,
+    rearm_chains: dict[str, list[str]] | None = None,
+    upgrade_chains: dict[str, list[dict[str, Any]]] | None = None,
 ) -> list[str]:
     """Write selected campaign gameplay `.nut` modules under `script/modules/`."""
     out_path = Path(out_dir)
@@ -458,6 +530,11 @@ def emit_campaign_squirrel_modules(
     if include_player_actions:
         p = mod_dir / "m2ex_player_actions.nut"
         p.write_bytes(render_player_actions_module_nut().encode("utf-8"))
+        written.append(str(p))
+
+    if rearm_chains or upgrade_chains:
+        p = mod_dir / "m2ex_rearm_ui.nut"
+        p.write_bytes(render_rearm_upgrade_module_nut(rearm_chains, upgrade_chains).encode("utf-8"))
         written.append(str(p))
 
     return written

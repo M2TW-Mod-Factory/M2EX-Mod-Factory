@@ -97,3 +97,32 @@ def _recommend_action(in_docker: bool, has_update: bool, core_changed: bool) -> 
     if core_changed:
         return "Core code changed in raw repo: pull latest main and restart server."
     return "Only script/schema assets changed: safe for hot online update."
+
+
+def apply_hot_update(repo_root: Path | str) -> dict[str, Any]:
+    """Apply an online update when safe (raw_repo, or asset-only updates)."""
+    root = Path(repo_root)
+    status = check_github_updates(root)
+    if not status.get("ok"):
+        return {"ok": False, "error": status.get("error", "GitHub check failed"), **status}
+    if not status.get("has_update"):
+        return {"ok": True, "updated": False, "message": "Already up to date."}
+    if status.get("in_docker") and status.get("core_code_update"):
+        return {
+            "ok": False,
+            "updated": False,
+            "action_required": "rebuild_docker_image",
+            "message": "Core code changed in Docker runtime. Please rebuild Docker image.",
+        }
+    if not status.get("has_git"):
+        return {"ok": False, "updated": False, "message": "No .git directory available for pull."}
+    try:
+        out = subprocess.check_output(
+            ["git", "pull", "--ff-only", "origin", "main"],
+            cwd=str(root),
+            text=True,
+            stderr=subprocess.STDOUT,
+        )
+        return {"ok": True, "updated": True, "output": out.strip()}
+    except Exception as exc:
+        return {"ok": False, "updated": False, "error": str(exc)}

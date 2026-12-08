@@ -2562,6 +2562,13 @@ def create_app(config_path: str | None = None) -> FastAPI:
 
         return check_github_updates(_cfg().factory_root)
 
+    @app.post("/api/system/apply-update")
+    def api_system_apply_update() -> dict[str, Any]:
+        """Apply safe online update (blocks core-code updates inside Docker with rebuild prompt)."""
+        from orchestrator.updater import apply_hot_update
+
+        return apply_hot_update(_cfg().factory_root)
+
     @app.post("/api/project-db/init")
     def api_project_db_init(payload: dict[str, Any]) -> dict[str, Any]:
         from orchestrator.project_db import init_project_db

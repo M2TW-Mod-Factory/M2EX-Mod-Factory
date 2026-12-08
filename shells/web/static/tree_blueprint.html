@@ -158,22 +158,22 @@ const STATE = {
     units: [
       {
         id: "u_1", label: "Baltic Spearmen", status: "done", x: 40, y: 120,
-        data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia" },
+        data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia", edge_type: "upgrade", cost_gold: 400, std_min_turn: 8 },
         children: [
           {
             id: "u_2", label: "Prussian Line Musketeers", status: "stub", x: 340, y: 50,
-            data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia" },
+            data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia", edge_type: "rearm", cost_gold: 350, std_min_turn: 10 },
             children: [
               {
                 id: "u_3", label: "Prussian Grenadiers", status: "stub", x: 640, y: 50,
-                data: { type: "Prussian Grenadiers", dictionary: "Prussian_Grenadiers", template_unit: "Hand Gunners", category: "infantry", class: "missile", attack: 16, defence: 9, ownership: "prussia" },
+                data: { type: "Prussian Grenadiers", dictionary: "Prussian_Grenadiers", template_unit: "Hand Gunners", category: "infantry", class: "missile", attack: 16, defence: 9, ownership: "prussia", edge_type: "upgrade", cost_gold: 600, std_min_turn: 12 },
                 children: []
               }
             ]
           },
           {
             id: "u_4", label: "Teutonic Order Sergeants", status: "done", x: 340, y: 200,
-            data: { type: "Teutonic Order Sergeants", dictionary: "Teutonic_Order_Sergeants", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order, prussia" },
+            data: { type: "Teutonic Order Sergeants", dictionary: "Teutonic_Order_Sergeants", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order, prussia", edge_type: "upgrade", cost_gold: 450, std_min_turn: 6 },
             children: []
           }
         ]
@@ -350,7 +350,7 @@ function defaultNodeFor(mode, x, y) {
   if (mode === "units") {
     const label = prompt("輸入新兵種節點名稱（草稿骨架）：", "New Custom Unit");
     if (!label) return null;
-    return { id: uid("u"), label, status: "stub", x, y, data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia" }, children: [] };
+    return { id: uid("u"), label, status: "stub", x, y, data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia", edge_type: "rearm", cost_gold: 400, std_min_turn: 8 }, children: [] };
   }
   if (mode === "buildings") {
     const label = prompt("輸入建築或等級名稱：", "new_building_level");
@@ -506,7 +506,10 @@ function renderCanvas() {
       const x2 = (c.x || 0), y2 = (c.y || 0) + 38;
       const cx = Math.round((x1 + x2) / 2);
       const dim = focusSet && !(focusSet.has(p.id) && focusSet.has(c.id)) ? "opacity:0.18;" : "";
-      return `<path style="${dim}pointer-events:none;" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#d4a44a" stroke-opacity="0.65" stroke-width="2.5" />`;
+      const isRearm = (c.data && c.data.edge_type === "rearm");
+      const strokeCol = isRearm ? "#58a6ff" : "#d4a44a";
+      const dash = isRearm ? 'stroke-dasharray="6 4"' : "";
+      return `<path style="${dim}pointer-events:none;" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${strokeCol}" stroke-opacity="0.75" stroke-width="2.5" ${dash} />`;
     }).join("");
   }
 
@@ -737,10 +740,19 @@ function deleteCurrentNode(id) { removeNode(STATE.trees[STATE.mode], id); STATE.
 function buildFragmentPayload() {
   if (STATE.mode === "units") {
     const rearm_chains = {};
+    const upgrade_chains = {};
     for (const [p, c] of collectEdges(STATE.trees.units)) {
       const src = p.data.type || p.label;
       const dst = c.data.type || c.label;
-      if (src && dst) {
+      if (!src || !dst) continue;
+      if (c.data && c.data.edge_type === "upgrade") {
+        upgrade_chains[src] = upgrade_chains[src] || [];
+        upgrade_chains[src].push({
+          target: dst,
+          cost_gold: Number(c.data.cost_gold || 450),
+          std_min_turn: Number(c.data.std_min_turn || 8),
+        });
+      } else {
         rearm_chains[src] = rearm_chains[src] || [];
         if (!rearm_chains[src].includes(dst)) rearm_chains[src].push(dst);
       }
@@ -748,6 +760,7 @@ function buildFragmentPayload() {
     return {
       custom_units: flatten(STATE.trees.units).map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })),
       rearm_chains,
+      upgrade_chains,
     };
   }
   if (STATE.mode === "buildings") {

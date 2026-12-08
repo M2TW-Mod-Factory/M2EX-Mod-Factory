@@ -1048,8 +1048,10 @@ def compile_mod_from_spec_json(
         ai_refit_chains = spec.get("ai_refit_chains") or (
             spec.get("refit_chains") if (spec.get("logistics") or {}).get("ai_auto_refit") else None
         )
+        rearm_chains = spec.get("rearm_chains")
+        upgrade_chains = spec.get("upgrade_chains")
         include_player_actions = bool(spec.get("logistics") or spec.get("refit_chains"))
-        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events or include_player_actions:
+        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events or include_player_actions or rearm_chains or upgrade_chains:
             from orchestrator.squirrel_campaigns import emit_campaign_squirrel_modules
 
             files_written.extend(
@@ -1060,6 +1062,8 @@ def compile_mod_from_spec_json(
                     ai_refit_chains=ai_refit_chains,
                     hoi_events=hoi_events,
                     include_player_actions=include_player_actions,
+                    rearm_chains=rearm_chains,
+                    upgrade_chains=upgrade_chains,
                 )
             )
         if spec.get("transpile_campaign_script"):

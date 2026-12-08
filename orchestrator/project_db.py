@@ -217,7 +217,7 @@ def _classify_fragment(fragment: dict[str, Any]) -> tuple[dict[str, Any], dict[s
     if isinstance(fragment.get("edb"), dict):
         sec_patches.setdefault("edb", {}).update(fragment["edb"])
 
-    for ck in ("reincarnation_rules", "hoi_events", "mongol_invasion", "squirrel_bootstrap", "campaign", "logistics", "refit_chains", "rearm_chains"):
+    for ck in ("reincarnation_rules", "hoi_events", "mongol_invasion", "squirrel_bootstrap", "campaign", "logistics", "refit_chains", "rearm_chains", "upgrade_chains"):
         if ck in fragment:
             sec_patches.setdefault("campaign", {})[ck] = fragment[ck]
 
