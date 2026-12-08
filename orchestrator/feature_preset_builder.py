@@ -230,6 +230,11 @@ def validate_enabled_features(spec: dict[str, Any]) -> list[str]:
         if not isinstance(rules, list) or not rules:
             errors.append("reserve_tag_switch requires non-empty 'reincarnation_rules' list.")
         else:
+            declared_factions = {
+                str(f.get("faction") or "").strip()
+                for f in list(spec.get("new_factions") or []) + list(spec.get("reserve_factions") or [])
+                if isinstance(f, dict) and str(f.get("faction") or "").strip()
+            }
             for idx, rule in enumerate(rules):
                 if not isinstance(rule, dict):
                     errors.append(f"reincarnation_rules[{idx}] must be a dict.")
@@ -237,6 +242,10 @@ def validate_enabled_features(spec: dict[str, Any]) -> list[str]:
                 if not rule.get("faction") or not rule.get("settlement"):
                     errors.append(
                         f"reincarnation_rules[{idx}] must specify non-empty 'faction' and 'settlement'."
+                    )
+                elif declared_factions and str(rule["faction"]).strip() not in declared_factions:
+                    errors.append(
+                        f"reincarnation_rules[{idx}] target faction '{rule['faction']}' must be declared in 'reserve_factions' or 'new_factions'."
                     )
 
     if features.get("vassal_tribute_rebellion"):

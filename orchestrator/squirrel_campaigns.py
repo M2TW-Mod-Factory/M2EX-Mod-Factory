@@ -72,12 +72,16 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "    }\n"
         "    if (targetSett.changeOwner(fac, false)) {\n"
         "        if (fac.leader == null) {\n"
-        '            local bodyIdx = ::units.indexOf("NE Bodyguard")\n'
-        '            if (bodyIdx < 0) bodyIdx = ::units.indexOf("Prussian Cuirassiers")\n'
+        '            local bodyIdx = ("leader_unit" in rule && rule.leader_unit != "") ? ::units.indexOf(rule.leader_unit) : -1\n'
+        '            if (bodyIdx < 0) bodyIdx = ::units.indexOf("NE Bodyguard")\n'
+        '            if (bodyIdx < 0) bodyIdx = ::units.indexOf("SE Bodyguard")\n'
         "            if (bodyIdx < 0) bodyIdx = 0\n"
+        '            local leadFirst = ("leader_first_name" in rule && rule.leader_first_name != "") ? rule.leader_first_name : "Founding"\n'
+        '            local leadLast = ("leader_last_name" in rule && rule.leader_last_name != "") ? rule.leader_last_name : rule.faction\n'
+        '            local leadAge = ("leader_age" in rule) ? rule.leader_age : 32\n'
         "            local offsets = [[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[2,0],[0,2],[-2,0],[0,-2]]\n"
         "            foreach (off in offsets) {\n"
-        '                local spArmy = fac.spawnArmy("Friedrich", "von Hohenzollern", 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], 32, true, -1, bodyIdx, 2, 0, 0, -1)\n'
+        '                local spArmy = fac.spawnArmy(leadFirst, leadLast, 7, "", "", targetSett.tileX + off[0], targetSett.tileY + off[1], leadAge, true, -1, bodyIdx, 2, 0, 0, -1)\n'
         "                if (spArmy != null && spArmy.valid && spArmy.leader != null && spArmy.leader.record != null) {\n"
         "                    fac.setLeader(spArmy.leader.record, true)\n"
         "                    break\n"

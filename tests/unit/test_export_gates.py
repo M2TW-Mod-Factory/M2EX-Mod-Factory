@@ -130,3 +130,53 @@ class TestExportGates(unittest.TestCase):
             self.assertFalse(ok_res["skipped"])
             self.assertEqual(ok_res["checked"], 1)
             self.assertEqual(ok_res["errors"], [])
+
+    def test_generic_tag_switch_standard_and_faction_gate(self) -> None:
+        from orchestrator.mod_exporter import verify_faction_and_tag_switch_outputs
+        from orchestrator.squirrel_campaigns import render_reincarnation_module_nut
+
+        nut = render_reincarnation_module_nut(
+            [
+                {
+                    "faction": "kurland",
+                    "source_faction": "teutonic_order",
+                    "settlement": "Riga_Province",
+                    "min_turn": 5,
+                    "handover_player": True,
+                    "leader_first_name": "Gotthard",
+                    "leader_last_name": "von Kettler",
+                }
+            ]
+        )
+        self.assertNotIn("Friedrich", nut)
+        self.assertNotIn("Prussian Cuirassiers", nut)
+        self.assertIn("leadFirst", nut)
+        self.assertIn("Gotthard", nut)
+        self.assertIn('runConsoleCommand("control"', nut)
+        self.assertIn("setLeader(", nut)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out_dir = Path(tmp)
+            spec = {
+                "reserve_factions": [{"faction": "kurland", "template": "hre"}],
+                "reincarnation_rules": [{"faction": "kurland", "settlement": "Riga_Province", "handover_player": True}],
+            }
+            (out_dir / "data" / "world" / "maps" / "campaign" / "imperial_campaign").mkdir(parents=True, exist_ok=True)
+            (out_dir / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_win_conditions.txt").write_text(
+                "england\n\tkill_faction scotland\n", encoding="utf-8"
+            )
+            (out_dir / "data" / "descr_event_images.txt").write_text("historic_event\n{\n}\n", encoding="utf-8")
+            bad = verify_faction_and_tag_switch_outputs(spec, out_dir)
+            self.assertFalse(bad["ok"])
+            self.assertGreaterEqual(len(bad["errors"]), 3)
+
+            (out_dir / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_win_conditions.txt").write_text(
+                "kurland\n\tkill_faction poland\n", encoding="utf-8"
+            )
+            (out_dir / "data" / "descr_event_images.txt").write_text(
+                "historic_event\n{\n\taccept right\n\tdecline left\n}\n", encoding="utf-8"
+            )
+            (out_dir / "script" / "modules").mkdir(parents=True, exist_ok=True)
+            (out_dir / "script" / "modules" / "m2ex_reincarnation.nut").write_text(nut, encoding="utf-8")
+            good = verify_faction_and_tag_switch_outputs(spec, out_dir)
+            self.assertTrue(good["ok"])

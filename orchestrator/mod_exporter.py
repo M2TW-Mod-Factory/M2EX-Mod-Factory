@@ -774,6 +774,59 @@ def verify_edu_modeldb_refs(spec: dict[str, Any], out_dir: str | Path) -> dict[s
     }
 
 
+def verify_faction_and_tag_switch_outputs(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
+    """Generic export gate enforcing all lessons learned from custom factions & tag-switch:
+    win conditions, localized expanded.txt strings, choice event accept/decline buttons,
+    and reincarnation leader/handover Squirrel hooks.
+    """
+    out_path = Path(out_dir)
+    added = list(spec.get("new_factions") or []) + list(spec.get("reserve_factions") or [])
+    rules = list(spec.get("reincarnation_rules") or [])
+    hoi_events = list(spec.get("hoi_events") or [])
+    if not added and not rules and not hoi_events:
+        return {"ok": True, "skipped": True, "errors": []}
+
+    errors: list[str] = []
+    if added:
+        wc_path = out_path / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_win_conditions.txt"
+        if wc_path.is_file():
+            wc_txt = wc_path.read_text(encoding="utf-8", errors="replace").lower()
+            for f in added:
+                fn = str(f.get("faction") or "").strip().lower()
+                if fn and fn not in wc_txt:
+                    errors.append(f"descr_win_conditions.txt missing added/reserve faction '{fn}'")
+        exp_path = out_path / "data" / "text" / "expanded.txt"
+        if exp_path.is_file():
+            exp_txt = exp_path.read_text(encoding="utf-16-le", errors="replace").lower()
+            for f in added:
+                fn = str(f.get("faction") or "").strip().lower()
+                if fn and f"{{{fn}}}" not in exp_txt:
+                    errors.append(f"expanded.txt missing localized key '{{{fn}}}'")
+
+    has_choices = any(bool(ev.get("is_choice")) for ev in hoi_events if isinstance(ev, dict)) or any(
+        bool(r.get("handover_player")) and r.get("ask_choice", True) for r in rules if isinstance(r, dict)
+    )
+    if has_choices:
+        ei_path = out_path / "data" / "descr_event_images.txt"
+        if ei_path.is_file():
+            ei_txt = ei_path.read_text(encoding="utf-8", errors="replace").lower()
+            if "accept" not in ei_txt or "decline" not in ei_txt:
+                errors.append("descr_event_images.txt lacks accept/decline buttons for choice events")
+
+    if rules:
+        reinc_path = out_path / "script" / "modules" / "m2ex_reincarnation.nut"
+        if not reinc_path.is_file():
+            errors.append("reincarnation_rules specified but script/modules/m2ex_reincarnation.nut was not emitted")
+        else:
+            r_txt = reinc_path.read_text(encoding="utf-8", errors="replace")
+            if "setLeader(" not in r_txt:
+                errors.append("m2ex_reincarnation.nut missing fac.setLeader(...) for revived faction")
+            if any(bool(r.get("handover_player")) for r in rules if isinstance(r, dict)) and 'runConsoleCommand("control"' not in r_txt:
+                errors.append("m2ex_reincarnation.nut missing runConsoleCommand(\"control\", ...) for handover_player")
+
+    return {"ok": len(errors) == 0, "skipped": False, "errors": errors}
+
+
 def _strip_edu_comments(block: str) -> str:
     """Remove `;` comment lines because `units.createFromFile` expects a single comment-free record."""
     cleaned: list[str] = []
@@ -1868,6 +1921,10 @@ def compile_mod_from_spec_json(
             summary = "; ".join(f"{e['file']}: {e['message']}" for e in sq_lint["errors"][:5])
             raise ValueError(f"Generated Squirrel scripts failed sq_check ({len(sq_lint['errors'])} error(s)): {summary}")
         result["ref_lint"] = verify_edu_modeldb_refs(spec, out_path)
+        faction_gate = verify_faction_and_tag_switch_outputs(spec, out_path)
+        result["faction_gate"] = faction_gate
+        if not faction_gate["ok"]:
+            raise ValueError(f"Faction/tag-switch export gate failed: {'; '.join(faction_gate['errors'][:5])}")
     return result
 
 
