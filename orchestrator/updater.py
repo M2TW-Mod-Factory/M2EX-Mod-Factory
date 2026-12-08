@@ -92,8 +92,11 @@ def check_github_updates(repo_root: Path | str, *, timeout: float = 5.0) -> dict
 def _recommend_action(in_docker: bool, has_update: bool, core_changed: bool) -> str:
     if not has_update:
         return "Already up to date."
-    if core_changed and in_docker:
-        return "Core code changed in Docker runtime: please rebuild the Docker image (docker compose build --no-cache)."
+    if in_docker:
+        return (
+            "New Docker image available on GHCR (ghcr.io/m2tw-mod-factory/m2ex-mod-factory:main). "
+            "Run: docker compose pull && docker compose up -d"
+        )
     if core_changed:
         return "Core code changed in raw repo: pull latest main and restart server."
     return "Only script/schema assets changed: safe for hot online update."

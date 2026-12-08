@@ -8,6 +8,7 @@ import "struct"
 	hoi_logistics_refit:      *false | bool
 	reserve_tag_switch:       *false | bool
 	vassal_tribute_rebellion: *false | bool
+	rearm_upgrade_ui:         *false | bool
 }
 
 #LogisticsGoods: {
@@ -75,6 +76,19 @@ import "struct"
 			vassal_tribute_ratio:     number & >0 & <=1
 			decline_region_threshold: int & >=1
 			...
+		}
+	}
+
+	if features.rearm_upgrade_ui {
+		rearm_chains?: {
+			[string & !=""]: [string & !="", ...]
+		}
+		upgrade_chains?: {
+			[string & !=""]: [...{
+				target:       string & !=""
+				cost_gold:    number & >=0
+				std_min_turn: int & >=1
+			}]
 		}
 	}
 

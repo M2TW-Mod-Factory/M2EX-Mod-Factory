@@ -1,6 +1,9 @@
 name: Docker Multi-Arch CI (GHCR)
 
 on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 env:
