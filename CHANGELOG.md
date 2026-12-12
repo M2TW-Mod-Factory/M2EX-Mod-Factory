@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] - 2026-12-12
+
+### Fixed (from live playtests b11-b14)
+- `main.nut`: no longer calls out-of-phase `factionRecordCount()` in `unitDbParsed`; `faction_id/template_id` are pre-resolved at export time.
+- `main.nut`: `::units.count` -> `::units.count()` (was `comparison between integer and function`).
+- `m2ex_reincarnation.nut`: `spawnArmy` subFaction `0`, `createCharacter` fallback, `[M2EX-Rebirth]` spawn logging. (Hover-jump / missing troops still **unverified/unresolved**, see HANDOFF.)
+
+### Added
+- `verify_squirrel_phase_safety()` export gate + 2 regression tests (91 passed).
+- `docs/planning/HANDOFF_2026-12-12.md` (status, open issues, plan).
+
+### Changed
+- `api.py` split into single-responsibility routers (see HANDOFF section 1).
+
 All notable changes to **M2EX-Mod-Factory** are documented in this file.
 
 ## [Unreleased] - 2026-12-08

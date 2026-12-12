@@ -688,6 +688,48 @@ def verify_squirrel_scripts(out_dir: str | Path) -> dict[str, Any]:
     }
 
 
+def _extract_squirrel_handler_body(text: str, event: str) -> str:
+    """Return the brace-matched body of ``::events.on("<event>", function(...) { ... })`` or ''."""
+    m = re.search(r'::events\.on\(\s*"' + re.escape(event) + r'"\s*,\s*function\s*\([^)]*\)\s*\{', text)
+    if not m:
+        return ""
+    depth, i = 1, m.end()
+    while i < len(text) and depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return text[m.end():i - 1]
+
+
+# Script API members that only exist from a later phase; using them earlier raises
+# "out of phase" (see 2026-12-08 playtest: factionRecordCount inside unitDbParsed).
+_SQUIRREL_PHASE_RULES: tuple[tuple[str, str, str], ...] = (
+    ("unitDbParsed", r"factionRecord(?:Count)?\b", "DataBuild phase: ::game.factionRecord*/factionRecordCount are only available from CampaignStart; pre-resolve ids at export time"),
+    ("unitDbParsed", r"::game\.campaign\s*\(", "DataBuild phase: ::game.campaign() is not available before CampaignStart"),
+)
+
+
+def verify_squirrel_phase_safety(out_dir: str | Path) -> dict[str, Any]:
+    """Static gate (no sq_check needed) for Squirrel mistakes learned from live playtests.
+
+    Rules: (1) phase-restricted APIs inside early hooks; (2) ``::units.count`` used as a value
+    instead of being called (``comparison between integer and function``).
+    """
+    out_path = Path(out_dir)
+    script_dir = out_path / "script"
+    errors: list[dict[str, str]] = []
+    nut_files = sorted(script_dir.rglob("*.nut")) if script_dir.is_dir() else []
+    for nut in nut_files:
+        rel = nut.relative_to(out_path).as_posix()
+        txt = nut.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"::units\.count(?!\s*\()", txt):
+            errors.append({"file": rel, "rule": "units_count_not_called", "message": "::units.count must be called as ::units.count()"})
+        for event, pattern, msg in _SQUIRREL_PHASE_RULES:
+            body = _extract_squirrel_handler_body(txt, event)
+            if body and re.search(pattern, body):
+                errors.append({"file": rel, "rule": f"phase_{event}", "message": msg})
+    return {"ok": not errors, "skipped": False, "checked": [p.relative_to(out_path).as_posix() for p in nut_files], "errors": errors}
+
+
 def verify_edu_modeldb_refs(spec: dict[str, Any], out_dir: str | Path) -> dict[str, Any]:
     """Verify custom EDU unit ``soldier_model`` and ``dismount_model`` refs exist in ``modeldb.models`` or ``mesh_syntheses``."""
     _ = Path(out_dir)
@@ -1949,6 +1991,11 @@ def compile_mod_from_spec_json(
             summary = "; ".join(f"{e['file']}: {e['message']}" for e in sq_lint["errors"][:5])
             raise ValueError(f"Generated Squirrel scripts failed sq_check ({len(sq_lint['errors'])} error(s)): {summary}")
         result["ref_lint"] = verify_edu_modeldb_refs(spec, out_path)
+        phase_gate = verify_squirrel_phase_safety(out_path)
+        result["squirrel_phase_gate"] = phase_gate
+        if not phase_gate["ok"]:
+            summary = "; ".join(f"{e['file']}: {e['rule']}" for e in phase_gate["errors"][:5])
+            raise ValueError(f"Squirrel phase-safety gate failed ({len(phase_gate['errors'])} error(s)): {summary}")
         faction_gate = verify_faction_and_tag_switch_outputs(spec, out_path)
         result["faction_gate"] = faction_gate
         if not faction_gate["ok"]:

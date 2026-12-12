@@ -180,3 +180,48 @@ class TestExportGates(unittest.TestCase):
             (out_dir / "script" / "modules" / "m2ex_reincarnation.nut").write_text(nut, encoding="utf-8")
             good = verify_faction_and_tag_switch_outputs(spec, out_dir)
             self.assertTrue(good["ok"])
+
+    def test_squirrel_phase_safety_gate_catches_playtest_regressions(self) -> None:
+        """Regression for 2026-12-08 playtest: out-of-phase factionRecordCount and ::units.count w/o ()."""
+        from orchestrator.mod_exporter import verify_squirrel_phase_safety
+
+        bad_main = (
+            '::events.on("unitDbParsed", function(...) {\n'
+            "    local recCount = ::game.factionRecordCount()\n"
+            "    local uCount = ::units.count\n"
+            "})\n"
+        )
+        good_main = (
+            '::events.on("unitDbParsed", function(...) {\n'
+            "    local uCount = ::units.count()\n"
+            "})\n"
+            '::events.on("campaignMapLoaded", function(...) {\n'
+            "    local n = ::game.factionRecordCount()\n"
+            "})\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "script").mkdir()
+            (out / "script" / "main.nut").write_text(bad_main, encoding="utf-8")
+            bad = verify_squirrel_phase_safety(out)
+            self.assertFalse(bad["ok"])
+            rules = {e["rule"] for e in bad["errors"]}
+            self.assertIn("units_count_not_called", rules)
+            self.assertIn("phase_unitDbParsed", rules)
+
+            (out / "script" / "main.nut").write_text(good_main, encoding="utf-8")
+            self.assertTrue(verify_squirrel_phase_safety(out)["ok"])
+
+    def test_generated_main_nut_passes_phase_safety_gate(self) -> None:
+        from orchestrator.mod_exporter import verify_squirrel_phase_safety
+        from orchestrator.squirrel_modules import render_squirrel_main_nut
+
+        text = render_squirrel_main_nut(
+            ["data/custom_units/01_X.txt"],
+            clone_faction_ownerships=[{"faction": "a", "template": "b", "faction_id": 24, "template_id": 2}],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "script").mkdir()
+            (out / "script" / "main.nut").write_text(text, encoding="utf-8")
+            self.assertTrue(verify_squirrel_phase_safety(out)["ok"], text)
