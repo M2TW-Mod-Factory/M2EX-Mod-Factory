@@ -29,6 +29,7 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
     faction_ethnicity = dict(cfg.get("faction_ethnicity") or {})
     aor_units = dict(cfg.get("aor_units") or {})
     aor_to_standard = dict(cfg.get("aor_to_standard_map") or {})
+    unit_max_armour = {str(k): max(0, int(v)) for k, v in (cfg.get("unit_max_armour") or {}).items()}
     total_aor_cap = float(cfg.get("total_aor_cap", 3.0))
     min_eth_threshold = float(cfg.get("min_eth_threshold", 0.15))
     absorb_threshold = float(cfg.get("absorb_threshold", 0.80))
@@ -56,6 +57,7 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         f"local FACTION_ETHNICITY = {_sq_literal(faction_ethnicity)}\n"
         f"local AOR_UNIT_ETHNICITY = {_sq_literal(aor_units)}\n"
         f"local AOR_TO_STANDARD_MAP = {_sq_literal(aor_to_standard)}\n"
+        f"local UNIT_MAX_ARMOUR = {_sq_literal(unit_max_armour)}\n"
         f"local TOTAL_AOR_CAP = {total_aor_cap}\n"
         f"local MIN_ETH_THRESHOLD = {min_eth_threshold}\n"
         f"local ABSORB_THRESHOLD = {absorb_threshold}\n"
@@ -154,6 +156,11 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         "    if (army == null || !army.valid) return false\n"
         "    local sett = army.inSettlement()\n"
         "    if (sett == null) return false\n"
+        '    local uName = (unit.type != null) ? unit.type.name : ""\n'
+        "    local maxArmour = (uName in UNIT_MAX_ARMOUR) ? UNIT_MAX_ARMOUR[uName] : 0\n"
+        "    local canArmour = raiseArmour && (unit.armourLevel < maxArmour)\n"
+        "    local canWeapon = raiseWeapon && (unit.weaponLevel < 1)\n"
+        "    if (!canArmour && !canWeapon) return false\n"
         "    local st = _ensureStock(_state().settlements, sett.name)\n"
         '    local costMap = (goodsCost != null) ? goodsCost : { armor = 15.0, melee = 10.0 }\n'
         "    foreach (g, amt in costMap) {\n"
@@ -162,8 +169,8 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         "    foreach (g, amt in costMap) {\n"
         "        _stockAdd(st, g, -amt.tofloat())\n"
         "    }\n"
-        "    if (raiseArmour) unit.armourLevel = unit.armourLevel + 1\n"
-        "    if (raiseWeapon) unit.weaponLevel = unit.weaponLevel + 1\n"
+        "    if (canArmour) unit.armourLevel = unit.armourLevel + 1\n"
+        "    if (canWeapon) unit.weaponLevel = unit.weaponLevel + 1\n"
         "    return true\n"
         "}\n\n"
         "local function attemptUnitRefit(unit, targetEduName, goodsCost = null, dropExp = true) {\n"

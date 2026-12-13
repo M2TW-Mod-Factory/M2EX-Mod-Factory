@@ -150,9 +150,12 @@ def render_squirrel_main_nut(
         "",
         '::events.on("unitDbParsed", function(...) {',
         f"    factory.registerCustomUnits(customUnitFiles, {int(key_base)})",
+        "})",
     ]
     if ownership_clones:
         parts.extend([
+            "",
+            '::events.on("gameInit", function(...) {',
             f"    local clonePairs = {_sq_literal(ownership_clones)}",
             "    local resolvedPairs = []",
             "    foreach (p in clonePairs) {",
@@ -163,7 +166,7 @@ def render_squirrel_main_nut(
             "    if (resolvedPairs.len() > 0) {",
             "        local uCount = ::units.count()",
             "        for (local ui = 0; ui < uCount; ui++) {",
-            "            local ut = ::units.get(ui)",
+            "            local ut = ::units.at(ui)",
             "            if (ut == null) continue",
             "            foreach (pair in resolvedPairs) {",
             "                local fid = pair[0]",
@@ -179,8 +182,8 @@ def render_squirrel_main_nut(
             "            }",
             "        }",
             "    }",
+            "})",
         ])
-    parts.append("})")
 
     if sprites:
         parts.extend([

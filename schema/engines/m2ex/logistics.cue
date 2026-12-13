@@ -54,4 +54,6 @@ package m2ex
 	}]
 
 	ai_policy: "strict" | "relaxed" | "custom"
+
+	unit_max_armour?: [string]: int & >=0
 }

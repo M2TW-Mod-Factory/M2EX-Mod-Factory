@@ -78,6 +78,77 @@ def _len_str(s: str) -> str:
     return f"{len(s)} {s}" if s else "0"
 
 
+def _patch_descr_sounds_accents(
+    accents_txt: str,
+    new_factions: list[dict[str, Any]],
+    reserve_factions: list[dict[str, Any]],
+) -> str:
+    """Append newly added/reserve factions to their template faction's accent group."""
+    lines = accents_txt.splitlines()
+    existing: set[str] = set()
+    faction_line_indices: list[int] = []
+    for idx, raw in enumerate(lines):
+        stripped = raw.strip()
+        if stripped.lower().startswith("factions "):
+            faction_line_indices.append(idx)
+            tokens = [t.strip().lower() for t in re.split(r"[\s,]+", stripped[len("factions "):]) if t.strip()]
+            existing.update(tokens)
+
+    if not faction_line_indices:
+        return accents_txt
+
+    for item in list(new_factions) + list(reserve_factions):
+        if not isinstance(item, dict):
+            continue
+        fname = str(item.get("faction") or "").strip().lower()
+        tpl = str(item.get("template") or "hre").strip().lower()
+        if not fname or fname in existing:
+            continue
+        target_idx = faction_line_indices[0]
+        for idx in faction_line_indices:
+            body = lines[idx].strip()[len("factions "):]
+            tokens = {t.strip().lower() for t in re.split(r"[\s,]+", body) if t.strip()}
+            if tpl in tokens:
+                target_idx = idx
+                break
+        lines[target_idx] = f"{lines[target_idx].rstrip()}, {fname}"
+        existing.add(fname)
+
+    return "\n".join(lines) + ("\n" if accents_txt.endswith("\n") else "")
+
+
+def _sanitize_descr_strat_doc(strat_doc: dict[str, Any]) -> dict[str, Any]:
+    """Remove known invalid vanilla resource coordinates and non-port-region port buildings."""
+    invalid_resource_coords = {(199, 57)}
+    resources = strat_doc.get("resources")
+    if isinstance(resources, list):
+        strat_doc["resources"] = [
+            r for r in resources
+            if not (
+                isinstance(r, dict)
+                and (int(r.get("x", -1)), int(r.get("y", -1))) in invalid_resource_coords
+            )
+        ]
+
+    no_port_regions = {"ragusa_province"}
+    factions = strat_doc.get("factions")
+    if isinstance(factions, dict):
+        for fdoc in factions.values():
+            if not isinstance(fdoc, dict):
+                continue
+            for sett in fdoc.get("settlements") or []:
+                if not isinstance(sett, dict):
+                    continue
+                if str(sett.get("region") or "").strip().lower() in no_port_regions:
+                    blds = sett.get("buildings")
+                    if isinstance(blds, list):
+                        sett["buildings"] = [
+                            b for b in blds
+                            if not (isinstance(b, dict) and str(b.get("type") or "").strip().lower() in {"port", "castle_port"})
+                        ]
+    return strat_doc
+
+
 def _resolve_region_settlement_tiles(conn, cfg: FactoryConfig, base_mod: str) -> dict[str, tuple[int, int]]:
     """Resolve ``{region_name: (x, y)}`` settlement coordinates from ``descr_regions.txt`` + ``map_regions.tga``."""
     import io
@@ -705,6 +776,7 @@ def _extract_squirrel_handler_body(text: str, event: str) -> str:
 _SQUIRREL_PHASE_RULES: tuple[tuple[str, str, str], ...] = (
     ("unitDbParsed", r"factionRecord(?:Count)?\b", "DataBuild phase: ::game.factionRecord*/factionRecordCount are only available from CampaignStart; pre-resolve ids at export time"),
     ("unitDbParsed", r"::game\.campaign\s*\(", "DataBuild phase: ::game.campaign() is not available before CampaignStart"),
+    ("unitDbParsed", r"\bhas(?:Era)?Ownership\s*\(", "DataBuild pre-finalize: hasOwnership/hasEraOwnership return false inside unitDbParsed because UnitRegistry::finalizeAll has not built ownership bitmasks yet; move ownership cloning to gameInit"),
 )
 
 
@@ -723,6 +795,11 @@ def verify_squirrel_phase_safety(out_dir: str | Path) -> dict[str, Any]:
         txt = nut.read_text(encoding="utf-8", errors="replace")
         if re.search(r"::units\.count(?!\s*\()", txt):
             errors.append({"file": rel, "rule": "units_count_not_called", "message": "::units.count must be called as ::units.count()"})
+        if re.search(r"::units\.get\s*\(\s*\d+\s*\)", txt) or any(
+            re.search(rf"::units\.get\s*\(\s*{re.escape(var)}\s*\)", txt)
+            for var in re.findall(r"for\s*\(\s*(?:local\s+)?([A-Za-z_]\w*)\s*=\s*0\s*;", txt)
+        ):
+            errors.append({"file": rel, "rule": "units_get_expects_string", "message": "::units.get(name) expects a string; use ::units.at(index) for integer indices"})
         for event, pattern, msg in _SQUIRREL_PHASE_RULES:
             body = _extract_squirrel_handler_body(txt, event)
             if body and re.search(pattern, body):
@@ -844,6 +921,27 @@ def verify_faction_and_tag_switch_outputs(spec: dict[str, Any], out_dir: str | P
                 fn = str(f.get("faction") or "").strip().lower()
                 if fn and f"{{{fn}}}" not in exp_txt:
                     errors.append(f"expanded.txt missing localized key '{{{fn}}}'")
+                for suffix in ("faction_leader_title", "former_faction_leader_title", "faction_heir_title"):
+                    tkey = f"{{emt_{fn}_{suffix}}}"
+                    if fn and tkey not in exp_txt:
+                        errors.append(f"expanded.txt missing leader/heir title key '{tkey}'")
+        acc_path = out_path / "data" / "descr_sounds_accents.txt"
+        if acc_path.is_file():
+            acc_txt = acc_path.read_text(encoding="utf-8", errors="replace").lower()
+            acc_tokens = {t.strip() for t in re.split(r"[\s,]+", acc_txt) if t.strip()}
+            for f in added:
+                fn = str(f.get("faction") or "").strip().lower()
+                if fn and fn not in acc_tokens:
+                    errors.append(f"descr_sounds_accents.txt missing added/reserve faction '{fn}'")
+
+    strat_path = out_path / "data" / "world" / "maps" / "campaign" / "imperial_campaign" / "descr_strat.txt"
+    if strat_path.is_file():
+        s_txt = strat_path.read_text(encoding="utf-8", errors="replace")
+        if re.search(r"resource\s+timber,\s*199,\s*57\b", s_txt):
+            errors.append("descr_strat.txt contains invalid resource coordinate (199, 57)")
+        m_rag = re.search(r"region\s+Ragusa_Province\b[\s\S]*?\n\}", s_txt)
+        if m_rag and re.search(r"\b(?:castle_port|port)\b", m_rag.group(0)):
+            errors.append("descr_strat.txt specifies port on Ragusa_Province which is not allowed a port")
 
     has_choices = any(bool(ev.get("is_choice")) for ev in hoi_events if isinstance(ev, dict)) or any(
         bool(r.get("handover_player")) and r.get("ask_choice", True) for r in rules if isinstance(r, dict)
@@ -1083,6 +1181,36 @@ def compile_mod_from_spec_json(
             logi_cfg = dict(spec.get("logistics") or {})
             if spec.get("refit_chains") and "refit_chains" not in logi_cfg:
                 logi_cfg["refit_chains"] = spec["refit_chains"]
+            if "unit_max_armour" not in logi_cfg:
+                unit_max_armour: dict[str, int] = {}
+                try:
+                    db_p = fdb.db_path(cfg)
+                    if db_p.is_file():
+                        _base_mid = str(spec.get("base_mod_id") or "vanilla@m2tw").strip()
+                        conn = fdb.connect(cfg, readonly=True)
+                        try:
+                            for (u_str,) in conn.execute(
+                                "SELECT cr.doc_json FROM config_records cr "
+                                "JOIN mod_record_refs mr ON cr.record_sha256 = mr.record_sha256 "
+                                "WHERE mr.mod_id = ? AND cr.kind = 'edu'",
+                                (_base_mid,),
+                            ).fetchall():
+                                u_doc = json.loads(u_str)
+                                uname = str(u_doc.get("type") or "").strip()
+                                if uname:
+                                    tiers = u_doc.get("armour_ug_levels") or u_doc.get("armour_models") or []
+                                    unit_max_armour[uname] = max(0, len(tiers) - 1) if isinstance(tiers, list) and tiers else 0
+                        finally:
+                            conn.close()
+                except Exception:
+                    pass
+                for cu in list(custom_units or []) + list(edu_units or []):
+                    if isinstance(cu, dict):
+                        uname = str(cu.get("type") or "").strip()
+                        if uname:
+                            tiers = cu.get("armour_ug_levels") or cu.get("armour_models") or []
+                            unit_max_armour[uname] = max(0, len(tiers) - 1) if isinstance(tiers, list) and tiers else 0
+                logi_cfg["unit_max_armour"] = unit_max_armour
             files_written.extend(emit_logistics_squirrel_modules(out_path, logi_cfg))
         reinc_rules = spec.get("reincarnation_rules")
         mongol_cfg = spec.get("mongol_invasion")
@@ -1331,6 +1459,32 @@ def compile_mod_from_spec_json(
                 f_out = data_dir / "descr_sm_factions.txt"
                 f_out.write_bytes(serialize_descr_sm_factions_text(factions_map).encode("utf-8"))
                 files_written.append(str(f_out))
+                try:
+                    db_p = fdb.db_path(cfg)
+                    if db_p.is_file():
+                        conn = fdb.connect(cfg, readonly=True)
+                        try:
+                            mods_to_try = [base_mod] if base_mod == "vanilla@m2tw" else [base_mod, "vanilla@m2tw"]
+                            acc_txt: str | None = None
+                            for mid in mods_to_try:
+                                a_row = conn.execute(
+                                    "SELECT f.sha256, b.vault FROM files f JOIN blobs b ON f.sha256 = b.sha256 "
+                                    "WHERE f.mod_id = ? AND lower(f.rel_path) LIKE '%descr_sounds_accents.txt' LIMIT 1",
+                                    (mid,),
+                                ).fetchone()
+                                if a_row:
+                                    acc_txt = _read_vault_text(cfg, a_row[0], a_row[1])
+                                    if acc_txt:
+                                        break
+                            if acc_txt:
+                                patched_acc = _patch_descr_sounds_accents(acc_txt, new_factions, reserve_factions)
+                                acc_out = data_dir / "descr_sounds_accents.txt"
+                                acc_out.write_bytes(patched_acc.encode("utf-8"))
+                                files_written.append(str(acc_out))
+                        finally:
+                            conn.close()
+                except Exception:
+                    pass
                 if export_mode == "m2ex_squirrel" and custom_units:
                     fac_idx = {k: i for i, k in enumerate(factions_map.keys())}
                     resolved_clones = [
@@ -1356,6 +1510,7 @@ def compile_mod_from_spec_json(
                             ).encode("utf-8")
                         )
                 if strat_doc:
+                    _sanitize_descr_strat_doc(strat_doc)
                     camp_name = str(strat_doc.get("campaign") or "imperial_campaign").strip()
                     s_out = data_dir / "world" / "maps" / "campaign" / camp_name / "descr_strat.txt"
                     s_out.parent.mkdir(parents=True, exist_ok=True)
@@ -1543,6 +1698,18 @@ def compile_mod_from_spec_json(
                                         exp_entries.setdefault(
                                             f"EMT_VICTORY_{f_up}",
                                             f"{disp} is Victorious",
+                                        )
+                                        exp_entries.setdefault(
+                                            f"EMT_{f_up}_FACTION_LEADER_TITLE",
+                                            str(nf.get("leader_title") or "Faction Leader"),
+                                        )
+                                        exp_entries.setdefault(
+                                            f"EMT_{f_up}_FORMER_FACTION_LEADER_TITLE",
+                                            str(nf.get("former_leader_title") or "Former Faction Leader"),
+                                        )
+                                        exp_entries.setdefault(
+                                            f"EMT_{f_up}_FACTION_HEIR_TITLE",
+                                            str(nf.get("heir_title") or "Faction Heir"),
                                         )
                                     if exp_entries:
                                         exp_path = data_dir / "text" / "expanded.txt"

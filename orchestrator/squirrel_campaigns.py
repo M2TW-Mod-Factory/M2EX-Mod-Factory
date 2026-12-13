@@ -104,7 +104,7 @@ def render_reincarnation_module_nut(rules: list[dict[str, Any]]) -> str:
         "                local os = oldFac.settlement(k)\n"
         "                if (os != null && os.valid) toMove.append(os)\n"
         "            }\n"
-        "            foreach (os in toMove) os.changeOwner(fac, true)\n"
+        "            foreach (os in toMove) os.changeOwner(fac, false)\n"
         "        }\n"
         "        local army = (targetSett.army != null) ? targetSett.army : targetSett.createGarrisonArmy()\n"
         '        if (army != null && ("units" in rule)) {\n'
@@ -254,7 +254,7 @@ def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> s
         "        if (sett == null || !sett.valid) continue\n"
         "        local army = sett.army\n"
         "        if (army == null || !army.valid) continue\n"
-        "        army.mergeUnits()\n"
+        "        if (army.unitCount >= 2) army.mergeUnits()\n"
         "        local uCount = army.unitCount\n"
         "        for (local j = 0; j < uCount; j++) {\n"
         "            local u = army.unit(j)\n"

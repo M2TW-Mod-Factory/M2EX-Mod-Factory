@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased] - 2026-12-13
+
+### Fixed (from live playtests b15-b18)
+- `main.nut` (`squirrel_modules.py`): use `::units.at(ui)` instead of `::units.get(ui)` (integer index vs string name), and move ownership cloning (`hasOwnership`/`setOwnership`/`hasEraOwnership`/`setEraOwnership`) from `unitDbParsed` to `gameInit` so `UnitRegistry::finalizeAll()` has already built the ownership bitmasks.
+- `expanded.txt` (`mod_exporter.py`): emit `EMT_<FACTION>_FACTION_LEADER_TITLE`, `EMT_<FACTION>_FORMER_FACTION_LEADER_TITLE`, and `EMT_<FACTION>_FACTION_HEIR_TITLE` for all added/reserve factions (fixes null-pointer crash when hovering leader in family tree).
+- `descr_sounds_accents.txt` (`mod_exporter.py`): patch added/reserve factions into their template faction's accent group (fixes `24 vs 26` faction count mismatch).
+- `descr_strat.txt` (`mod_exporter.py`): sanitize invalid vanilla resource coordinate `(199, 57)` and strip disallowed `castle_port`/`port` on `Ragusa_Province`.
+- `m2ex_logistics_runtime.nut` (`squirrel_logistics.py`, `mod_exporter.py`): export `UNIT_MAX_ARMOUR` from EDU `armour_ug_levels`/`armour_models` and check `unit.armourLevel < maxArmour` & `unit.weaponLevel < 1` before deducting stockpile (fixes `unit.armourLVL: refused` spam).
+- `m2ex_reincarnation.nut` & `m2ex_ai_refit_rotation.nut` (`squirrel_campaigns.py`): pass `changeOwner(fac, false)` and guard `if (army.unitCount >= 2) army.mergeUnits()`.
+
+### Added
+- CUE schema updates: `mod_output_format.cue` (`expanded_txt_leader_titles`, `sounds_accents_all_factions`, `descr_strat_valid_resources`, `descr_strat_valid_ports`), `squirrel_mod.cue` (`#SquirrelGameInitOwnership`), and `logistics.cue` (`unit_max_armour`).
+- Export gates & unit tests (`test_export_gates.py`, 93 passed).
+
 ## [Unreleased] - 2026-12-12
 
 ### Fixed (from live playtests b11-b14)

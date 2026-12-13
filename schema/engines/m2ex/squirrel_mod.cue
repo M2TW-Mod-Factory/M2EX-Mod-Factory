@@ -12,9 +12,17 @@ package m2ex
 	key:  int & >=1
 }
 
+#SquirrelGameInitOwnership: {
+	hook:        "gameInit"
+	index_fn:    "::units.at"
+	count_fn:    "::units.count()"
+	require_not: "unitDbParsed"
+}
+
 #SquirrelUnitBootstrap: {
 	manifest:         #SquirrelManifest
 	hook:             "unitDbParsed"
+	ownership_hook?:  #SquirrelGameInitOwnership
 	units_from_file:  [...#UnitCreateFromFileCall]
 	generate_sprites: [...string]
 }
