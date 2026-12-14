@@ -90,7 +90,7 @@ def parse_descr_regions_text(text: str) -> dict[str, Any]:
         rebel_type = lines[i + 3].strip()
 
         rgb_parts = lines[i + 4].split()
-        if len(rgb_parts) >= 3:
+        if len(rgb_parts) >= 3 and all(p.lstrip("-").isdigit() for p in rgb_parts[:3]):
             rgb = {"r": int(rgb_parts[0]), "g": int(rgb_parts[1]), "b": int(rgb_parts[2])}
         else:
             rgb = {"r": 0, "g": 0, "b": 0}

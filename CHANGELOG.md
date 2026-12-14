@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.7.1] - 2026-12-15
+
+### Added
+- **ROCSS & Belotool Integration (`m2tw-linter`)**:
+  - Integrated `Medieval2-GUI-Toolkit/unittransfer` (131 files from `rocss_m2ex@1.00`) as `packages/m2tw-linter/m2tw_linter/rocss_toolkit/` with `ATTRIBUTION.md`.
+  - Integrated `belotool` (18 files from `roc_lma_ix@1.0`) as `packages/m2tw-linter/m2tw_linter/belotool/` with `ATTRIBUTION.md`.
+  - Added unified audit & repair adapter `packages/m2tw-linter/m2tw_linter/rocss_audit.py` (`audit_mod_with_rocss`, `fix_edu_armory`, `check_descr_ex_factions`, `check_campaign_ai_db`, `check_modeldb_asset_files`, `check_settlement_coordinates`, `scan_eop_lua`, `parse_api_d_nut_catalog`).
+- **Declarative CUE Audit Rules & API Reference**:
+  - Added `schema/engines/m2ex/rocss_audit_rules.cue` (`#RocssAuditSnapshot`, `#CrashRuleInvariants`, `#ArmoryUnitCheck`, `#FactionAuditCheck`, `#SquirrelApiCheck`, `#DescrExCheck`, `#CampaignAiDbCheck`).
+  - Added `schema/engines/m2ex/reference/api.d.nut` and `events_conditions_commands.txt` (from `rocss_m2ex@1.00`, with `ATTRIBUTION.md`).
+- **Web API & UI**:
+  - Added `shells/web/rocss_api.py` (`/api/rocss/audit`, `/api/rocss/armory-fix`, `/api/rocss/faction-repair-plan`, `/api/rocss/lua-scan`, `/api/rocss/map-check`, `/api/rocss/squirrel-api-symbols`).
+  - Added mobile-friendly collapsible sidebar drawer and `🛠️ 深度健檢與修復工具` tab in `shells/web/static/index.html`.
+- **Mod Digestion & `kiwi_mod_v1_0` Docs**:
+  - Added `docs/inbox_digest/` (20-mod inventory, merged events, `1086+` `PURE_NEWS_EVENTS_TIMELINE.md`).
+  - Split `docs/planning/DLV_KIWI_MASTER_PLAN.md` (`v1.1+`) and `docs/kiwi_mod_v1_0/` (`README.md`, `KIWI_MOD_V1_0_SPEC.md`, `NAMING_AND_TAXONOMY.md`, `FACTIONS_MAPPING.md`, `BUILDING_TREES.md`, `UNIT_TREES.md`, 38 `factions/*.md`).
+
+### Fixed
+- **`orchestrator/legacy/convert.py`**: `Launch_M2EX.bat` now clears `data\text\*.strings.bin` and campaign `map.rwm` caches on startup so updated `.txt` tables are never shadowed by stale binaries.
+- **`shells/web/static/index.html`**: Fixed `loadIndexes()` and `onProjectSelected()` DB/index loading.
+- **`kiwi_mod_v1_0` Live Playtest Fixes** (captured in `patch_01`–`patch_05`):
+  - `data/descr_ex.txt`: raised `max_factions` from `31` to `38` (`FACTION_MASK` dynamic limit in M2EX).
+  - `data/descr_campaign_ai_db.xml` & `descr_campaign_ai_db_ex.xml`, `descr_faction_standing.txt`, `export_descr_character_traits.txt` (`Combat_V_Faction_*`), `export_descr_ancillaries.txt`, and `descr_sounds_accents.txt` / `descr_sounds_music_types.txt`: remapped all faction references to 4-char codes while keeping accent names (`Jerusalem`) and settlement names (`Venice`, `Milan`, `Genoa`, `Jerusalem`) intact.
+  - `data/menu/mtw2.lnt`: restored full `confirm_yes_no` Quit dialog (`782 KB`) and all 38 faction `fe_buttons_48/24` shields (including `gen0` and `geo0`).
+  - `data/text/expanded.txt` & `imperial_campaign_regions_and_settlement_names.txt`: added `_STRENGTH`/`_WEAKNESS`/`_SPECIAL_UNIT` keys and `world_a` region/settlement stringtables.
+  - `descr_win_conditions.txt` & `descr_strat.txt`: fixed `hold_regions`/`take_regions` syntax and added `heir` characters for all 37 playable factions.
+
+### Changed
+- Disabled `.github/workflows/docker-ci.yml` (`docker-ci.yml.disabled`).
+
 ## [Unreleased] - 2026-12-13
 
 ### Fixed (from live playtests b15-b18)

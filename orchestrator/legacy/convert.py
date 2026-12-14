@@ -164,6 +164,9 @@ def _generate_launch_bats(out_dir: Path, mod_name: str, needs_sound_cache: bool)
     launch_bat = out_dir / "Launch_M2EX.bat"
     launch_bat.write_text(
         "@echo off\r\n"
+        "del /q \"%~dp0data\\text\\*.strings.bin\" 2>nul\r\n"
+        "del /q \"%~dp0data\\world\\maps\\campaign\\imperial_campaign\\map.rwm\" 2>nul\r\n"
+        "del /q \"%~dp0data\\world\\maps\\campaign\\custom\\world_a\\map.rwm\" 2>nul\r\n"
         "cd /d \"%~dp0..\\..\"\r\n"
         f"M2EX.exe @mods\\{mod_name}\\configuration.cfg\r\n",
         encoding="utf-8",

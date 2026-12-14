@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "m2ex-mod-factory"
-version = "0.7.0"
+version = "0.7.1"
 description = "Content-addressable Mod Dissection, Asset Vault, Layered Mod Builder, and Paperdoll Composer for Medieval II: Total War (M2EX x64)"
 readme = "README.md"
 license = { text = "Apache-2.0" }

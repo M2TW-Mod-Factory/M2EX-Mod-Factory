@@ -109,6 +109,8 @@ def analyze_system_log(log_text: str, spec: dict[str, Any] | None = None) -> dic
     fatal_asserts: list[str] = []
     building_ownership_errors: list[str] = []
     squirrel_errors: list[str] = []
+    accessor_warnings: list[str] = []
+    mod_data_errors: list[str] = []
     relevant_missing: list[str] = []
 
     for ln in lines:
@@ -116,8 +118,25 @@ def analyze_system_log(log_text: str, spec: dict[str, Any] | None = None) -> dic
             fatal_asserts.append(ln.strip())
         if "BuildingRegistry.cpp(59)" in ln or "settlement.cpp(4346)" in ln:
             building_ownership_errors.append(ln.strip())
-        if "[script.err]" in ln and "Squirrel" in ln:
+        if (
+            ("[script.err]" in ln and "Squirrel" in ln)
+            or "[script.squirrel] [error]" in ln
+            or "[script.hooks] [error]" in ln
+            or "[script.phase]" in ln
+        ):
             squirrel_errors.append(ln.strip())
+        if "[script.accessor] [warning]" in ln and (
+            "armourLVL: refused" in ln
+            or "convertGarrison is not served" in ln
+            or "mergeUnits: no effect" in ln
+        ):
+            accessor_warnings.append(ln.strip())
+        if (
+            "accent_types: wrong number of factions" in ln
+            or "resource timber positioned on 199,57" in ln
+            or "Settlement specifies port, but this region is not allowed a port" in ln
+        ):
+            mod_data_errors.append(ln.strip())
         if "[data.missing]" in ln and not any(p in ln for p in _HARMLESS_MISSING_PATTERNS):
             relevant_missing.append(ln.strip())
 
@@ -138,6 +157,7 @@ def analyze_system_log(log_text: str, spec: dict[str, Any] | None = None) -> dic
         len(fatal_asserts) == 0
         and len(building_ownership_errors) == 0
         and len(squirrel_errors) == 0
+        and len(mod_data_errors) == 0
         and all(r["passed"] for r in step_results)
     )
 
@@ -148,6 +168,8 @@ def analyze_system_log(log_text: str, spec: dict[str, Any] | None = None) -> dic
         "fatal_asserts": fatal_asserts[:20],
         "building_ownership_errors_count": len(building_ownership_errors),
         "squirrel_errors": squirrel_errors[:20],
+        "accessor_warnings": accessor_warnings[:20],
+        "mod_data_errors": mod_data_errors[:20],
         "relevant_missing_assets": relevant_missing[:20],
         "step_results": step_results,
     }

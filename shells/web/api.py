@@ -282,6 +282,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
     from .project_db_api import router as project_db_router
     from .acceptance_api import router as acceptance_router
     from .system_api import router as system_router
+    from .rocss_api import router as rocss_router
     from .vault_upload_api import router as vault_upload_router
     from .auth import auth_router, cas_router
 
@@ -306,6 +307,7 @@ def create_app(config_path: str | None = None) -> FastAPI:
         project_db_router,
         acceptance_router,
         system_router,
+        rocss_router,
         vault_upload_router,
         auth_router,
         cas_router,

@@ -273,9 +273,25 @@ class TestExportGates(unittest.TestCase):
         reinc_nut = render_reincarnation_module_nut([{"faction": "prussia", "settlement": "Berlin", "min_turn": 1}])
         self.assertIn("os.changeOwner(fac, false)", reinc_nut)
         self.assertNotIn("os.changeOwner(fac, true)", reinc_nut)
+        self.assertIn("local offsets = [[1,0]", reinc_nut)
 
         ai_nut = render_ai_refit_rotation_module_nut({"Town Militia": ["Spear Militia"]})
         self.assertIn("if (army.unitCount >= 2) army.mergeUnits()", ai_nut)
+
+        from orchestrator.squirrel_campaigns import (
+            render_hoi_choice_ui_module_nut,
+            render_rearm_upgrade_module_nut,
+        )
+
+        rearm_nut = render_rearm_upgrade_module_nut({"Town Militia": ["Spear Militia"]}, {})
+        self.assertIn("::UI.window(", rearm_nut)
+        self.assertIn("function openForArmy(", rearm_nut)
+
+        hoi_ui_nut = render_hoi_choice_ui_module_nut(
+            [{"id": "ev1", "title": "Choice", "options": [{"id": "a", "label": "Opt A"}]}]
+        )
+        self.assertIn("::UI.modal(", hoi_ui_nut)
+        self.assertIn("function openDialog(", hoi_ui_nut)
 
     def test_squirrel_phase_safety_gate_catches_playtest_regressions(self) -> None:
         """Regression for 2026-12-08 playtest: out-of-phase factionRecordCount and ::units.count w/o ()."""
