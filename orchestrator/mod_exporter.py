@@ -1212,6 +1212,10 @@ def compile_mod_from_spec_json(
                             unit_max_armour[uname] = max(0, len(tiers) - 1) if isinstance(tiers, list) and tiers else 0
                 logi_cfg["unit_max_armour"] = unit_max_armour
             files_written.extend(emit_logistics_squirrel_modules(out_path, logi_cfg))
+        if spec.get("tech"):
+            from orchestrator.squirrel_tech import emit_tech_squirrel_module
+
+            files_written.extend(emit_tech_squirrel_module(out_path, spec.get("tech")))
         reinc_rules = spec.get("reincarnation_rules")
         mongol_cfg = spec.get("mongol_invasion")
         hoi_events = spec.get("hoi_events")
@@ -1219,9 +1223,11 @@ def compile_mod_from_spec_json(
             spec.get("refit_chains") if (spec.get("logistics") or {}).get("ai_auto_refit") else None
         )
         rearm_chains = spec.get("rearm_chains")
+        rearm_edges = spec.get("rearm_edges")
+        rearm_policy = spec.get("rearm_policy")
         upgrade_chains = spec.get("upgrade_chains")
         include_player_actions = bool(spec.get("logistics") or spec.get("refit_chains"))
-        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events or include_player_actions or rearm_chains or upgrade_chains:
+        if reinc_rules or mongol_cfg or ai_refit_chains or hoi_events or include_player_actions or rearm_chains or rearm_edges or rearm_policy or upgrade_chains:
             from orchestrator.squirrel_campaigns import emit_campaign_squirrel_modules
 
             files_written.extend(
@@ -1234,6 +1240,8 @@ def compile_mod_from_spec_json(
                     include_player_actions=include_player_actions,
                     rearm_chains=rearm_chains,
                     upgrade_chains=upgrade_chains,
+                    rearm_edges=rearm_edges,
+                    rearm_policy=rearm_policy,
                 )
             )
         if spec.get("transpile_campaign_script"):

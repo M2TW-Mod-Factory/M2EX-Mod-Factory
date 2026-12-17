@@ -9,6 +9,14 @@
 - [`NAMING_AND_TAXONOMY.md`](NAMING_AND_TAXONOMY.md)：固定四碼勢力代碼規範，兵種 4 大分類（傭兵／地區民族／通用標準／國家專屬）與建築 3 大分類（基礎／宗教／國家專屬）。
 - [`FACTIONS_MAPPING.md`](FACTIONS_MAPPING.md)：38 勢力代碼對照表、來源 Mod 與美術資產映射。
 - [`BUILDING_TREES.md`](BUILDING_TREES.md) 與 [`UNIT_TREES.md`](UNIT_TREES.md)：建築與兵種分類總覽。
+- [`UNIT_MATRIX_AND_TECH_BIAS.md`](UNIT_MATRIX_AND_TECH_BIAS.md)：**去 AOR 四層軍制、7 大文化 4×8 兵種矩陣與 38 勢力開局科技偏置／騎士團總表**。
+- [`TECH_GOODS_AND_REARM_SPEC.md`](TECH_GOODS_AND_REARM_SPEC.md)：**5 類物資、8 科技線每回合累積、大學發明／戰術與 M2EX `ImGui` Re-arm 技術規格**。
+- [`FACTION_UNIQUE_MECHANICS.md`](FACTION_UNIQUE_MECHANICS.md)：**37 勢力專屬軍事機制與「騎士團爭權」設計總表**。
+- [`ETHNICITIES.md`](ETHNICITIES.md)：**全圖 30 大軍事民族（`eth_*`）與時代演進總表**。
+- [`MERCENARIES_FRAMEWORK.md`](MERCENARIES_FRAMEWORK.md)：**12 個區域傭兵池設計框架**。
+- [`NAVAL_FRAMEWORK.md`](NAVAL_FRAMEWORK.md)、[`SIEGE_FRAMEWORK.md`](SIEGE_FRAMEWORK.md) 與 [`SHIPS_AND_SIEGE_CATALOG.md`](SHIPS_AND_SIEGE_CATALOG.md)：**海軍（31 船艦母體）與攻城器械框架總表**。
+- [`KING_HERO_MESHES.md`](KING_HERO_MESHES.md)：**單一國王／皇帝／英雄／將軍人物 `.mesh` 盤點（`factory.db` 實測）**。
+- [`military_systems/README.md`](military_systems/README.md)：**38 勢力歷史軍事特色與軍隊基礎文檔（`1080–1680`）**。
 - `factions/*.md`：各勢力獨立說明文件（38 份）。
 
 ## 3. 實機測試與關鍵經驗（M2EX x64）

@@ -1,0 +1,171 @@
+{
+  "version": "1.0-draft",
+  "era": "1080-1680",
+  "turns_per_year": 4,
+  "scope": "kiwi_mod siege & artillery framework (14 engine templates separated into engine .cas + cultural crew .mesh across 38 factions)",
+  "crew_cultures": {
+    "west_eu": ["eng0", "sco0", "ire0", "fra0", "fla0", "hre0", "den0", "nor0", "swe0", "cas0", "ara0", "por0", "elo0", "hos0", "tem0"],
+    "med_latin": ["ven0", "mil0", "gen0", "sic0", "pap0"],
+    "east_eu": ["pol0", "lit0", "teu0", "hun0", "rus0", "kie0", "bul0"],
+    "greek_caucasus": ["byz0", "geo0", "arm0"],
+    "islamic": ["tur0", "egy0", "moo0", "hed0", "ilk0", "tim0"],
+    "steppe": ["mon0"],
+    "rebel": ["slave"]
+  },
+  "siege_templates": [
+    {
+      "id": "std_ballista",
+      "name_zh": "重型弩砲 (Ballista)",
+      "category": "std_",
+      "tier": "T1",
+      "engine_type": "ballista",
+      "db_keys": ["NE Ballista", "EE Ballista", "GR Ballista", "ME Ballista", "AS Ballista", "bc ballista"],
+      "ownership": ["eng0", "sco0", "ire0", "fra0", "fla0", "hre0", "den0", "nor0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "lit0", "teu0", "rus0", "kie0", "bul0", "elo0", "hos0", "tem0", "byz0", "geo0", "arm0", "tur0", "egy0", "moo0", "hed0", "mon0", "ilk0", "tim0", "slave"],
+      "faction_aliases": {"byz0": "Cheiroballistra", "rus0": "Samostrel"},
+      "crew_by_culture": {"west_eu": "NE_Ballista_Crew", "east_eu": "EE_Ballista_Crew", "greek_caucasus": "Greek_Ballista_Crew", "islamic": "ME_Ballista_Crew", "steppe": "Mongol_Ballista_Crew"}
+    },
+    {
+      "id": "std_catapult",
+      "name_zh": "扭力投石機 (Catapult / Mangonel)",
+      "category": "std_",
+      "tier": "T1",
+      "engine_type": "catapult",
+      "db_keys": ["NE Catapult", "EE Catapult", "GR Catapult", "ME Catapult", "AS Catapult", "NE Mangonel", "bc catapult"],
+      "ownership": ["eng0", "sco0", "ire0", "fra0", "fla0", "hre0", "den0", "nor0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "lit0", "teu0", "rus0", "kie0", "bul0", "elo0", "hos0", "tem0", "byz0", "geo0", "arm0", "tur0", "egy0", "moo0", "hed0", "mon0", "ilk0", "tim0", "slave"],
+      "faction_aliases": {"eng0": "Mangonel", "byz0": "Manganon", "tur0": "Mancınık"},
+      "crew_by_culture": {"west_eu": "NE_Catapult_Crew", "east_eu": "EE_Catapult_Crew", "greek_caucasus": "Greek_Catapult_Crew", "islamic": "ME_Catapult_Crew", "steppe": "Mongol_Catapult_Crew"}
+    },
+    {
+      "id": "std_trebuchet",
+      "name_zh": "配重投石機 (Trebuchet)",
+      "category": "std_",
+      "tier": "T2",
+      "engine_type": "trebuchet",
+      "db_keys": ["NE Trebuchet", "EE Trebuchet", "GR Trebuchet", "ME Trebuchet", "AS Trebuchet", "bc trebuchet"],
+      "ownership": ["eng0", "sco0", "fra0", "fla0", "hre0", "den0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "teu0", "rus0", "kie0", "bul0", "elo0", "hos0", "tem0", "byz0", "geo0", "arm0", "tur0", "egy0", "moo0", "ilk0", "tim0", "mon0"],
+      "faction_aliases": {"fra0": "Trébuchet", "hre0": "Blide", "tur0": "Mağrip Mancınığı"},
+      "crew_by_culture": {"west_eu": "NE_Trebuchet_Crew", "east_eu": "EE_Trebuchet_Crew", "greek_caucasus": "Greek_Trebuchet_Crew", "islamic": "ME_Trebuchet_Crew", "steppe": "Mongol_Trebuchet_Crew"}
+    },
+    {
+      "id": "std_bombard",
+      "name_zh": "早期射石砲 (Bombard)",
+      "category": "std_",
+      "tier": "T2",
+      "engine_type": "bombard",
+      "db_keys": ["NE Bombard", "EE Bombard", "GR Bombard", "ME Bombard", "AS Bombard"],
+      "ownership": ["eng0", "sco0", "fra0", "fla0", "hre0", "den0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "lit0", "teu0", "rus0", "kie0", "bul0", "hos0", "byz0", "tur0", "egy0", "moo0", "ilk0", "tim0", "mon0"],
+      "faction_aliases": {"fra0": "Bombarde", "hre0": "Steinbüchse", "tur0": "Darbzen / Şahi"},
+      "crew_by_culture": {"west_eu": "NE_Bombard_Crew", "east_eu": "EE_Bombard_Crew", "greek_caucasus": "Greek_Bombard_Crew", "islamic": "ME_Bombard_Crew", "steppe": "Mongol_Bombard_Crew"}
+    },
+    {
+      "id": "grp_grand_bombard",
+      "name_zh": "巨型攻城射石砲 (Grand Bombard)",
+      "category": "grp_",
+      "tier": "T3",
+      "engine_type": "huge_bombard",
+      "db_keys": ["NE Grand Bombard", "EE Grand Bombard", "ME Grand Bombard", "AS Grand Bombard"],
+      "ownership": ["tur0", "egy0", "tim0", "hre0", "fra0", "cas0", "ven0", "gen0", "hun0", "pol0", "rus0"],
+      "faction_aliases": {"tur0": "Şahi Topu (Dardanelles Gun)", "sco0": "Mons Meg", "hre0": "Faule Metze"},
+      "crew_by_culture": {"west_eu": "NE_Cannon_Crew", "east_eu": "EE_Cannon_Crew", "islamic": "ME_Cannon_Crew", "steppe": "Mongol_Cannon_Crew"}
+    },
+    {
+      "id": "std_ribault",
+      "name_zh": "多管管風琴砲 (Ribault)",
+      "category": "std_",
+      "tier": "T3",
+      "engine_type": "ribault",
+      "db_keys": ["NE Ribault", "EE Ribault", "ME Ribault"],
+      "ownership": ["eng0", "fra0", "fla0", "hre0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "teu0", "rus0", "tur0"],
+      "faction_aliases": {"fra0": "Ribaudequin", "hre0": "Orgelgeschütz"},
+      "crew_by_culture": {"west_eu": "NE_Ribault_Crew", "east_eu": "EE_Ribault_Crew", "islamic": "ME_Ribault_Crew"}
+    },
+    {
+      "id": "grp_monster_ribault",
+      "name_zh": "重型多管排砲 (Monster Ribault)",
+      "category": "grp_",
+      "tier": "T3",
+      "engine_type": "monster_ribault",
+      "db_keys": ["NE Monster Ribault", "EE Monster Ribault", "ME Monster Ribault"],
+      "ownership": ["fra0", "fla0", "hre0", "ven0", "mil0", "pol0", "hun0", "tur0"],
+      "faction_aliases": {"fra0": "Grand Ribaudequin", "hre0": "Totenorgel"},
+      "crew_by_culture": {"west_eu": "NE_Monster_Ribault_Crew", "east_eu": "EE_Monster_Ribault_Crew", "islamic": "ME_Monster_Ribault_Crew"}
+    },
+    {
+      "id": "std_serpentine",
+      "name_zh": "輕型長管蛇形砲 (Serpentine)",
+      "category": "std_",
+      "tier": "T3",
+      "engine_type": "serpentine",
+      "db_keys": ["NE Serpentine", "EE Serpentine", "ME Serpentine", "Serpentine"],
+      "ownership": ["eng0", "sco0", "fra0", "fla0", "hre0", "den0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "teu0", "rus0", "kie0", "hos0", "tur0", "egy0", "moo0"],
+      "faction_aliases": {"fra0": "Couleuvrine Bâtarde", "hre0": "Feldschlange"},
+      "crew_by_culture": {"west_eu": "NE_Serpentine_Crew", "east_eu": "EE_Serpentine_Crew", "islamic": "ME_Serpentine_Crew"}
+    },
+    {
+      "id": "std_mortar",
+      "name_zh": "攻城臼砲 (Mortar)",
+      "category": "std_",
+      "tier": "T3",
+      "engine_type": "mortar",
+      "db_keys": ["NE Mortar", "EE Mortar", "ME Mortar", "Western_Mortar"],
+      "ownership": ["eng0", "fra0", "fla0", "hre0", "den0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "pap0", "hun0", "pol0", "teu0", "rus0", "tur0", "egy0"],
+      "faction_aliases": {"hre0": "Mörser", "fra0": "Mortier", "tur0": "Havan Topu"},
+      "crew_by_culture": {"west_eu": "NE_Mortar_Crew", "east_eu": "EE_Mortar_Crew", "islamic": "ME_Mortar_Crew"}
+    },
+    {
+      "id": "std_cannon",
+      "name_zh": "標準加農野戰砲 (Cannon)",
+      "category": "std_",
+      "tier": "T3",
+      "engine_type": "cannon",
+      "db_keys": ["NE Cannon", "EE Cannon", "ME Cannon", "AS Cannon"],
+      "ownership": ["eng0", "sco0", "fra0", "fla0", "hre0", "den0", "nor0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "lit0", "teu0", "rus0", "kie0", "hos0", "tur0", "egy0", "moo0", "ilk0", "tim0"],
+      "faction_aliases": {"hre0": "Kartaune", "fra0": "Canon de Siège", "tur0": "Baljemez"},
+      "crew_by_culture": {"west_eu": "NE_Cannon_Crew", "east_eu": "EE_Cannon_Crew", "islamic": "ME_Cannon_Crew", "steppe": "Mongol_Cannon_Crew"}
+    },
+    {
+      "id": "std_culverin",
+      "name_zh": "長管重砲／半蛇砲 (Culverin)",
+      "category": "std_",
+      "tier": "T4",
+      "engine_type": "culverin",
+      "db_keys": ["NE Culverin", "EE Culverin", "ME Culverin", "Western_Culverin"],
+      "ownership": ["eng0", "sco0", "fra0", "fla0", "hre0", "den0", "swe0", "cas0", "ara0", "por0", "ven0", "mil0", "gen0", "sic0", "pap0", "hun0", "pol0", "teu0", "rus0", "hos0", "tur0", "egy0"],
+      "faction_aliases": {"fra0": "Couleuvrine Royale", "hre0": "Notschlange"},
+      "crew_by_culture": {"west_eu": "NE_Culverin_Crew", "east_eu": "EE_Culverin_Crew", "islamic": "ME_Culverin_Crew"}
+    },
+    {
+      "id": "grp_basilisk",
+      "name_zh": "超重型長管巨砲 (Basilisk)",
+      "category": "grp_",
+      "tier": "T4",
+      "engine_type": "basilisk",
+      "db_keys": ["NE Basilisk", "EE Basilisk", "ME Basilisk", "Western_Basilisk"],
+      "ownership": ["eng0", "fra0", "fla0", "hre0", "swe0", "cas0", "por0", "ven0", "gen0", "pol0", "rus0", "tur0"],
+      "faction_aliases": {"hre0": "Basilisk (Scharfmetze)", "tur0": "Ejderha"},
+      "crew_by_culture": {"west_eu": "NE_Basilisk_Crew", "east_eu": "EE_Basilisk_Crew", "islamic": "ME_Basilisk_Crew"}
+    },
+    {
+      "id": "grp_rocket_launcher",
+      "name_zh": "火藥火箭發射架 (Rocket / Huochong)",
+      "category": "grp_",
+      "tier": "T2",
+      "engine_type": "rocket_launcher",
+      "db_keys": ["NE Rocket Launcher", "EE Rocket Launcher", "AS Rocket Launcher", "ming_rocketer"],
+      "ownership": ["mon0", "ilk0", "tim0", "tur0", "rus0", "kie0", "pol0", "hun0"],
+      "faction_aliases": {"mon0": "Huo Jian Che", "tur0": "Fişenk"},
+      "crew_by_culture": {"east_eu": "ee_rocket_launcher_crew", "steppe": "Mongol_Cannon_Crew"}
+    },
+    {
+      "id": "merc_siege_train",
+      "name_zh": "僱傭兵砲隊／攻城技師團",
+      "category": "merc_",
+      "tier": "T2",
+      "engine_type": "cannon",
+      "db_keys": ["Mercenary Monster Ribault", "Mercenary Cannon"],
+      "ownership": ["slave"],
+      "faction_aliases": {},
+      "crew_by_culture": {"west_eu": "NE_Cannon_Crew"}
+    }
+  ]
+}

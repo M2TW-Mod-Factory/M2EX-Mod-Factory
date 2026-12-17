@@ -25,13 +25,23 @@
 - [x] **M2EX 官方模組匯出、原版下馬與三套 Docker Compose（`test_v47`, `test_v49`, `test_v54`）**
   - 9 個 M2EX 官方模組、已於 `M2EX.exe` 實機通過的 `Alt+3` 戰術下馬。
   - `M2EX_APP_MODE`（`single_user` / `multi_user` / `demo`）與 `docker-compose.simple.yml` / `docker-compose.yml` / `docker-compose.external-traefik.yml` + `Dockerfile.remote`。
+- [x] **ROCSS / Belotool 深度健檢、8 線累積科技與 Re-arm 運行時（`v0.7.2`, `tests/unit` 100 passed）**
+  - 整合 `rocss_audit.py` + `rocss_audit_rules.cue` + `/api/rocss/*` 自動化健檢與修復工具。
+  - 新增 `orchestrator/squirrel_tech.py`（`m2ex_tech.nut` 8 科技線每回合累積、建築／資源產出與發明戰術解鎖）並對接 `squirrel_campaigns.py` / `squirrel_logistics.py`。
+- [x] **30 Mod 視覺圖鑑（`codex.kiwireich.com`）與去重 Mesh 反向索引**
+  - 完成 30 個 Mod 去重後 **10,704 個獨立 Mesh**、**24,542 組派系皮膚**之視覺圖鑑（含 `SK-STR` 戰略圖模型、坐騎／攻城器、頭盔變體去重與 `SK-01` 女性策展篩選）。
+  - 實作 `enrich_roles.py`、`mesh_crossref.py`、`/api/catalog/meshes`、Web 端 Mesh 詳情與 `tree_blueprint.html` 2D 兵種矩陣產生器。
+- [x] **`kiwi_mod_v1_0` 完整軍制、外交轉型與海陸攻城藍圖（[`docs/kiwi_mod_v1_0/`](../kiwi_mod_v1_0/README.md)）**
+  - 完成 `UNIT_MATRIX_AND_TECH_BIAS.md`、`TECH_GOODS_AND_REARM_SPEC.md`、38 國 `military_systems/*.md`、`FACTION_UNIQUE_MECHANICS.md`、`ETHNICITIES.md`、`MERCENARIES_FRAMEWORK.md`、`NAVAL_FRAMEWORK.md`、`SIEGE_FRAMEWORK.md`、`KING_HERO_MESHES.md` 與 `UI_ARCHITECTURE_AND_MOD_CORPUS.md`。
 
 ---
 
 ## 1. 剩餘待辦項目
 
+- [ ] **Phase 1 PIM 三欄式 UI 與 2D 矩陣 Mesh 綁定流水線**
+  - 依 [`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](UI_ARCHITECTURE_AND_MOD_CORPUS.md) 實作三欄式矩陣工作台、國家別名覆寫表與 Vault 3D 快速配對流水線。
 - [ ] **`M2EX.exe` 戰役層實機驗證（`E1`–`E8`）**
-  - 實機壓測 449 省回合效能（`E3`）、條頓轉普魯士實機換皮（`E5`）、Squirrel 存檔持久化（`E6`）等項目。
+  - 實機壓測 449 省回合效能（`E3`）、條頓轉普魯士實機換皮（`E5`）、Squirrel 存檔持久化（`E6`）與 `kiwi_mod_v1_0` 981 省開局／科技 Re-arm 實測。
 - [ ] **多人模式（`multi_user`）積木審核與回滾持久化**
   - 將 `campaign_block.json` 的合併歷史寫入 `runtime.db` 以支援團隊審核（Approval）與回滾（Rollback）。
 - [ ] **Layer 4 歷史 Mod 內容匯入整理**

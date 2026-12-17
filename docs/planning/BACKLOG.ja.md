@@ -19,11 +19,18 @@
 - [x] **No-Code キャンペーン編集・バニラ 112 プロビンス解析・ブロックマージ（`test_v53` – `test_v61`）**
   - `map_regions.tga` + `descr_regions.txt`（112 プロビンス）解析 & DB-only 選択（`test_v56`）、4 次元編集 & `.nut` 出力（`test_v58`）、ブロック Diff/Merge（`test_v55`）、Demo 用アセットレス `.zip` ダウンロード（`test_v61`）。
 - [x] **M2EX 公式モジュール・下馬機能・3 つの Docker Compose 構成（`test_v47`, `test_v49`, `test_v54`）**
+- [x] **ROCSS / Belotool 監査・8 系統累積テクノロジー & Re-arm ランタイム（`v0.7.2`, `tests/unit` 100 passed）**
+  - `rocss_audit.py` + `rocss_audit_rules.cue` + `/api/rocss/*`、および `orchestrator/squirrel_tech.py`（`m2ex_tech.nut`）を実装。
+- [x] **30 Mod ビジュアル図鑑（`codex.kiwireich.com`）と重複排除メッシュ逆引き索引**
+  - 30 Mod 重複排除 **10,704 メッシュ**・**24,542 スキン組合せ**を公開し、`enrich_roles.py`、`mesh_crossref.py`、`/api/catalog/meshes`、2D ユニットマトリクス生成器を実装。
+- [x] **`kiwi_mod_v1_0` 軍制マトリクス・勢力固有機構・海戦/攻城設計書（[`docs/kiwi_mod_v1_0/`](../kiwi_mod_v1_0/README.md)）**
+  - `UNIT_MATRIX_AND_TECH_BIAS.md`、`TECH_GOODS_AND_REARM_SPEC.md`、38 勢力 `military_systems/*.md`、`UI_ARCHITECTURE_AND_MOD_CORPUS.md` 等を整備。
 
 ---
 
 ## 1. 今後の残タスク
 
+- [ ] **Phase 1 PIM 3 カラム UI と 2D マトリクス Mesh バインドパイプライン**
 - [ ] **`M2EX.exe` キャンペーン実機ベンチマーク（`E1`–`E8`）**
 - [ ] **`multi_user` モード向けブロック承認・ロールバック履歴の永続化**
 - [ ] **Layer 4 歴史 Mod コンテンツのローカル Vault 整理**

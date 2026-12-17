@@ -36,10 +36,11 @@
 ## 3. Architecture Audits & Planning
 
 - **Architecture Audits (`docs/architecture/`)**: [`ARCHITECTURE_CONVERGENCE.md`](architecture/ARCHITECTURE_CONVERGENCE.md), [`ATOMICITY_AUDIT.md`](architecture/ATOMICITY_AUDIT.md), [`SPEC_DRIFT_REPORT.md`](architecture/SPEC_DRIFT_REPORT.md), [`PROJECT_ROADMAP_BLUEPRINT.md`](architecture/PROJECT_ROADMAP_BLUEPRINT.md)
-- **Planning & Logs (`docs/planning/`)**: [`BACKLOG.md`](planning/BACKLOG.md), [`DEV_DIARY.md`](planning/DEV_DIARY.md), [`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
+- **Planning & Logs (`docs/planning/`)**: [`BACKLOG.md`](planning/BACKLOG.md), [`DEV_DIARY.md`](planning/DEV_DIARY.md), [`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](planning/UI_ARCHITECTURE_AND_MOD_CORPUS.md), [`DLV_KIWI_MASTER_PLAN.md`](planning/DLV_KIWI_MASTER_PLAN.md), [`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
+- **`kiwi_mod_v1_0` Mod Blueprints (`docs/kiwi_mod_v1_0/`)**: [`README.md`](kiwi_mod_v1_0/README.md) (38-faction military systems, 8-line tech/re-arm, mercenaries/naval/siege frameworks)
 
 ---
 
-## 3. Code Index
+## 4. Code Index
 
 See [`docs/code/INDEX.md`](code/INDEX.md) for the per-file technical reference.

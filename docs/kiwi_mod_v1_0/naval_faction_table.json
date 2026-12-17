@@ -1,0 +1,2050 @@
+{
+  "factions": {
+    "eng0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "弗萊特遠洋商戰船 (Fleute)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "Pinnace",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "sco0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_knarr",
+        "display_name": "卡爾遠洋運輸船",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      }
+    ],
+    "ire0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_knarr",
+        "display_name": "卡爾遠洋運輸船",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "fra0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "Caravelle",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "Caraque",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "Galion",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "弗萊特遠洋商戰船 (Fleute)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "輕型三桅帆船 (Pinasse)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "Chebec",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "fla0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "Kog",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "Fluit",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "Pinas",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_kaffenkahn",
+        "display_name": "內河平底駁船 (Kaffenkahn / Laedine)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "cas0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "Coca",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "Carabela",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "Carraca",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "Galeón",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "Galeaza",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "Jabeque",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "ara0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "Galera",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "加萊賽重砲戰艦 (Galleass / Galea Grosa)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "提燈旗艦漿帆船 (Lanternas)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "謝貝克三桅三角帆船 (Xebec)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "por0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "Caravela",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "Nau",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "Grande Nau",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "Galeão",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "ven0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "Nave Tonda",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "Galeone",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "Galea Sottile",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "Galeotta",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "Galea Bastarda",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "Galeazza",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "Galea Capitana",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "mil0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      }
+    ],
+    "gen0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "巨型克拉克旗艦 (Grande Carrack)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "加萊賽重砲戰艦 (Galleass / Galea Grosa)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "提燈旗艦漿帆船 (Lanternas)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "sic0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "加萊賽重砲戰艦 (Galleass / Galea Grosa)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "提燈旗艦漿帆船 (Lanternas)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "謝貝克三桅三角帆船 (Xebec)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "pap0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "加萊賽重砲戰艦 (Galleass / Galea Grosa)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "提燈旗艦漿帆船 (Lanternas)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      }
+    ],
+    "hre0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "Kogge",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "Kraweel / Holk",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "弗萊特遠洋商戰船 (Fleute)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "輕型三桅帆船 (Pinasse)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_kaffenkahn",
+        "display_name": "內河平底駁船 (Kaffenkahn / Laedine)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "hun0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      }
+    ],
+    "den0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_knarr",
+        "display_name": "卡爾遠洋運輸船",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_dragon_boat",
+        "display_name": "Drage",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "弗萊特遠洋商戰船 (Fleute)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "輕型三桅帆船 (Pinasse)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "nor0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_knarr",
+        "display_name": "卡爾遠洋運輸船",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_dragon_boat",
+        "display_name": "Dreki",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "swe0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "維京／北方長船",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_knarr",
+        "display_name": "卡爾遠洋運輸船",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_dragon_boat",
+        "display_name": "Drakskepp",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_fleute",
+        "display_name": "弗萊特遠洋商戰船 (Fleute)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pinasse",
+        "display_name": "輕型三桅帆船 (Pinasse)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "pol0": [
+      {
+        "ship_id": "grp_ladya",
+        "display_name": "羅斯連桅划槳船 (Ladya)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "aor_chaika",
+        "display_name": "哥薩克柴卡快艇 (Chaika)",
+        "tier": "T2",
+        "category": "aor_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galleon",
+        "display_name": "蓋倫戰艦 (Galleon)",
+        "tier": "T4",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_kaffenkahn",
+        "display_name": "內河平底駁船 (Kaffenkahn / Laedine)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "lit0": [
+      {
+        "ship_id": "grp_ladya",
+        "display_name": "羅斯連桅划槳船 (Ladya)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "aor_chaika",
+        "display_name": "哥薩克柴卡快艇 (Chaika)",
+        "tier": "T2",
+        "category": "aor_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "teu0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_holk",
+        "display_name": "霍爾克大帆船 (Holk)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_gun_holk",
+        "display_name": "武裝火砲霍爾克 (Gun Holk)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_kaffenkahn",
+        "display_name": "內河平底駁船 (Kaffenkahn / Laedine)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "rus0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "Ushkuy",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_ladya",
+        "display_name": "羅斯連桅划槳船 (Ladya)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      }
+    ],
+    "kie0": [
+      {
+        "ship_id": "std_longboat",
+        "display_name": "Monoxyla",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "nordic_baltic",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_ladya",
+        "display_name": "羅斯連桅划槳船 (Ladya)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "aor_chaika",
+        "display_name": "哥薩克柴卡快艇 (Chaika)",
+        "tier": "T2",
+        "category": "aor_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      }
+    ],
+    "bul0": [
+      {
+        "ship_id": "grp_ladya",
+        "display_name": "羅斯連桅划槳船 (Ladya)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_ousiakon",
+        "display_name": "拜占庭奧西亞康輕戰船 (Ousiakon)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "elo0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      }
+    ],
+    "hos0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_caravel",
+        "display_name": "卡拉維爾快帆船 (Caravel)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_grande_carrack",
+        "display_name": "Santa Anna",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "加萊賽重砲戰艦 (Galleass / Galea Grosa)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "提燈旗艦漿帆船 (Lanternas)",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "tem0": [
+      {
+        "ship_id": "std_cog",
+        "display_name": "柯克帆船 (Cog)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "atlantic_north_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_carrack",
+        "display_name": "克拉克帆船 (Carrack)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "iberian_atlantic_med",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      }
+    ],
+    "byz0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_ousiakon",
+        "display_name": "拜占庭奧西亞康輕戰船 (Ousiakon)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pamphilon",
+        "display_name": "拜占庭帕姆菲倫中戰船 (Pamphilon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "Greek Fire Ship",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "geo0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_ousiakon",
+        "display_name": "拜占庭奧西亞康輕戰船 (Ousiakon)",
+        "tier": "T1",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pamphilon",
+        "display_name": "拜占庭帕姆菲倫中戰船 (Pamphilon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "arm0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_dromon",
+        "display_name": "拜占庭德羅蒙戰艦 (Dromon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_pamphilon",
+        "display_name": "拜占庭帕姆菲倫中戰船 (Pamphilon)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "byzantine_black_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "tur0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "Kadırga",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "Kalita",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "Baştarda",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_galleass",
+        "display_name": "Mavna",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_lanternas",
+        "display_name": "Fenerli Kadırga",
+        "tier": "T3",
+        "category": "grp_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "謝貝克三桅三角帆船 (Xebec)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "egy0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "謝貝克三桅三角帆船 (Xebec)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_fire_ship",
+        "display_name": "縱火船 (Fire Ship)",
+        "tier": "T3",
+        "category": "std_",
+        "family": "special",
+        "status": "existing_in_db"
+      }
+    ],
+    "moo0": [
+      {
+        "ship_id": "std_galley",
+        "display_name": "地中海漿帆戰艦 (Galley)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_galiot",
+        "display_name": "輕型快槳船 (Galiot)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_war_galley",
+        "display_name": "重裝漿帆戰艦 (War Galley / Galea Bastarda)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "italian_mediterranean",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "grp_xebec",
+        "display_name": "謝貝克三桅三角帆船 (Xebec)",
+        "tier": "T4",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "hed0": [
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "mon0": [
+      {
+        "ship_id": "aor_chaika",
+        "display_name": "哥薩克柴卡快艇 (Chaika)",
+        "tier": "T2",
+        "category": "aor_",
+        "family": "baltic_slavic_rus",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "ilk0": [
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "tim0": [
+      {
+        "ship_id": "std_dhow",
+        "display_name": "阿拉伯單桅三角帆船 (Dhow)",
+        "tier": "T1",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "std_baghlah",
+        "display_name": "大型阿拉伯帆船 (Baghlah)",
+        "tier": "T2",
+        "category": "std_",
+        "family": "islamic_med_red_sea",
+        "status": "existing_in_db"
+      }
+    ],
+    "slave": [
+      {
+        "ship_id": "grp_fusta",
+        "display_name": "地中海突擊快槳船 (Fusta)",
+        "tier": "T2",
+        "category": "grp_",
+        "family": "islamic_med_red_sea",
+        "status": "historical_gap_new"
+      },
+      {
+        "ship_id": "merc_cog",
+        "display_name": "傭兵柯克帆船",
+        "tier": "T1",
+        "category": "merc_",
+        "family": "mercenary_pirate",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "merc_galley",
+        "display_name": "傭兵漿帆戰艦",
+        "tier": "T1",
+        "category": "merc_",
+        "family": "mercenary_pirate",
+        "status": "existing_in_db"
+      },
+      {
+        "ship_id": "pirate_ship",
+        "display_name": "海盜帆船／海盜漿帆",
+        "tier": "T1",
+        "category": "aor_",
+        "family": "mercenary_pirate",
+        "status": "existing_in_db"
+      }
+    ]
+  },
+  "total_ships": 31,
+  "total_factions": 38
+}

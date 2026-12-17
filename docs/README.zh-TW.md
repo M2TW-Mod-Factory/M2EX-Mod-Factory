@@ -34,10 +34,11 @@
 ## 三、架構稽核與開發規劃
 
 - **架構稽核（`docs/architecture/`）**：[`ARCHITECTURE_CONVERGENCE.md`](architecture/ARCHITECTURE_CONVERGENCE.md)、[`ATOMICITY_AUDIT.md`](architecture/ATOMICITY_AUDIT.md)、[`SPEC_DRIFT_REPORT.md`](architecture/SPEC_DRIFT_REPORT.md)、[`PROJECT_ROADMAP_BLUEPRINT.md`](architecture/PROJECT_ROADMAP_BLUEPRINT.md)
-- **開發規劃（`docs/planning/`）**：[`BACKLOG.zh-TW.md`](planning/BACKLOG.zh-TW.md)、[`DEV_DIARY.md`](planning/DEV_DIARY.md)、[`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
+- **開發規劃（`docs/planning/`）**：[`BACKLOG.zh-TW.md`](planning/BACKLOG.zh-TW.md)、[`DEV_DIARY.md`](planning/DEV_DIARY.md)、[`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](planning/UI_ARCHITECTURE_AND_MOD_CORPUS.md)、[`DLV_KIWI_MASTER_PLAN.md`](planning/DLV_KIWI_MASTER_PLAN.md)、[`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
+- **`kiwi_mod_v1_0` 專案規格（`docs/kiwi_mod_v1_0/`）**：[`README.md`](kiwi_mod_v1_0/README.md)（含 38 勢力軍制、8 線科技／Re-arm、傭兵／海軍／攻城框架）
 
 ---
 
-## 三、逐檔程式碼手冊
+## 四、逐檔程式碼手冊
 
 請見 [`docs/code/INDEX.md`](code/INDEX.md)。

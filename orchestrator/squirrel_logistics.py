@@ -22,6 +22,7 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
     # HOI processing & gating tables
     auto_refit_chains = dict(cfg.get("refit_chains") or {})
     default_refit_cost = dict(cfg.get("default_refit_cost") or {"supply": 40.0})
+    initial_stock = dict(cfg.get("initial_stock") or {"supply": 0.0, "armor": 0.0, "melee": 0.0, "firearm": 0.0, "mount": 0.0})
     equip_gated_units = dict(cfg.get("equip_gated_units") or {})
 
     # Ethnicity AOR & assimilation tables
@@ -52,6 +53,7 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         f"local AUTO_REPLENISH = {'true' if auto_replenish else 'false'}\n"
         f"local REFIT_CHAINS = {_sq_literal(auto_refit_chains)}\n"
         f"local DEFAULT_REFIT_COST = {_sq_literal(default_refit_cost)}\n"
+        f"local INITIAL_STOCK = {_sq_literal(initial_stock)}\n"
         f"local EQUIP_GATED_UNITS = {_sq_literal(equip_gated_units)}\n"
         f"local INIT_SETTLEMENT_ETHNICITY = {_sq_literal(settlement_ethnicity)}\n"
         f"local FACTION_ETHNICITY = {_sq_literal(faction_ethnicity)}\n"
@@ -89,7 +91,13 @@ def render_logistics_runtime_nut(config: dict[str, Any] | None = None) -> str:
         "}\n\n"
         "local function _ensureStock(tbl, key) {\n"
         "    if (!(key in tbl)) {\n"
-        '        tbl[key] <- { supply = 0.0, armor = 0.0, melee = 0.0, firearm = 0.0, mount = 0.0 }\n'
+        "        tbl[key] <- {\n"
+        '            supply = ("supply" in INITIAL_STOCK) ? INITIAL_STOCK.supply.tofloat() : 0.0,\n'
+        '            armor = ("armor" in INITIAL_STOCK) ? INITIAL_STOCK.armor.tofloat() : 0.0,\n'
+        '            melee = ("melee" in INITIAL_STOCK) ? INITIAL_STOCK.melee.tofloat() : 0.0,\n'
+        '            firearm = ("firearm" in INITIAL_STOCK) ? INITIAL_STOCK.firearm.tofloat() : 0.0,\n'
+        '            mount = ("mount" in INITIAL_STOCK) ? INITIAL_STOCK.mount.tofloat() : 0.0,\n'
+        "        }\n"
         "    }\n"
         "    return tbl[key]\n"
         "}\n\n"

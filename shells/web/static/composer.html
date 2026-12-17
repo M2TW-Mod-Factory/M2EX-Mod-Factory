@@ -1366,6 +1366,7 @@ function _applySkeletonFrame(geom, basePos, skinnedPos, posBuf, baseNorm, skinne
     st.saddleWorldPos = [wm[12], wm[13], wm[14]];
   }
   for (let k = nb; k < 26; k++) skinMats[k] = skinMats[Math.min(12, nb - 1)];
+  const smLeft = skinMats[Math.min(16, nb - 1)];
 
   const vc = geom.vertex_count, bi = geom.bone_indices, bw = geom.bone_weights;
   for (let v = 0; v < vc; v++) {
@@ -1373,9 +1374,12 @@ function _applySkeletonFrame(geom, basePos, skinnedPos, posBuf, baseNorm, skinne
     const nx = baseNorm[v*3], ny = baseNorm[v*3+1], nz = baseNorm[v*3+2];
     let bPrim = bi[v*2+1], bSec = bi[v*2];
     let wPrim = bw[v*2], wSec = bw[v*2+1];
+    const useLeft = (bPrim >= nb && x < -0.15);
+    const useLeftSec = (bSec >= nb && x < -0.15);
     if (bPrim >= 26) { bPrim = 0; wPrim = 1; wSec = 0; }
     if (bSec >= 26) { bSec = bPrim; wSec = 0; }
-    const m0 = skinMats[bPrim], m1 = skinMats[bSec];
+    const m0 = useLeft ? smLeft : skinMats[bPrim];
+    const m1 = useLeftSec ? smLeft : skinMats[bSec];
     const sx0 = m0[0]*x + m0[4]*y + m0[8]*z + m0[12];
     const sy0 = m0[1]*x + m0[5]*y + m0[9]*z + m0[13];
     const sz0 = m0[2]*x + m0[6]*y + m0[10]*z + m0[14];

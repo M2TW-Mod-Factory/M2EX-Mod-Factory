@@ -27,13 +27,23 @@
 - [x] **Official M2EX Modular Exporter, Native Dismount & 3 Docker Compose Topologies (`test_v47`, `test_v49`, `test_v54`)**
   - `orchestrator/m2ex_modules.py` (all 9 M2EX official modules), native `can_dismount` + `dismount_*` verified live in `M2EX.exe`.
   - Unified `M2EX_APP_MODE` (`single_user`, `multi_user`, `demo`) and 3 compose presets (`docker-compose.simple.yml`, `docker-compose.yml`, `docker-compose.external-traefik.yml` + `Dockerfile.remote`).
+- [x] **ROCSS / Belotool Deep Audit, 8-Line Cumulative Tech & Re-Arm Runtime (`v0.7.2`, `tests/unit` 100 passed)**
+  - Integrated `rocss_audit.py` + `rocss_audit_rules.cue` + `/api/rocss/*` automated audit and repair endpoints.
+  - Added `orchestrator/squirrel_tech.py` (`m2ex_tech.nut` per-turn 8-line tech accumulation, building/resource yields, and invention/doctrine unlocks) wired into `squirrel_campaigns.py` / `squirrel_logistics.py`.
+- [x] **30-Mod Visual Codex (`codex.kiwireich.com`) & Deduplicated Mesh Cross-Reference**
+  - Published deduplicated visual catalog across 30 M2TW mods (**10,704** unique meshes, **24,542** faction skin combinations) with `SK-STR` stratmap skinned `.cas`, T-pose mounts/siege props, head/helmet variant dedup, and `SK-01` female curation filters.
+  - Implemented `enrich_roles.py`, `mesh_crossref.py`, `/api/catalog/meshes`, Web UI mesh detail modal, and `tree_blueprint.html` 2D unit matrix generator.
+- [x] **`kiwi_mod_v1_0` Military Matrix, Faction Mechanics & Naval/Siege Blueprints ([`docs/kiwi_mod_v1_0/`](../kiwi_mod_v1_0/README.md))**
+  - Completed `UNIT_MATRIX_AND_TECH_BIAS.md`, `TECH_GOODS_AND_REARM_SPEC.md`, 38-faction `military_systems/*.md`, `FACTION_UNIQUE_MECHANICS.md`, `ETHNICITIES.md`, `MERCENARIES_FRAMEWORK.md`, `NAVAL_FRAMEWORK.md`, `SIEGE_FRAMEWORK.md`, `KING_HERO_MESHES.md`, and `UI_ARCHITECTURE_AND_MOD_CORPUS.md`.
 
 ---
 
 ## 1. Remaining Active Backlog (True Open Items)
 
+- [ ] **Phase 1 PIM 3-Column UI & 2D Matrix Mesh Binding Pipeline**
+  - Implement the 3-column PIM matrix workbench, faction alias override table, and Vault 3D rapid pairing pipeline per [`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](UI_ARCHITECTURE_AND_MOD_CORPUS.md).
 - [ ] **Live `M2EX.exe` Runtime Verification (`E1`–`E8` Campaign Benchmarks)**
-  - Run `M2EX.exe` runtime benchmarks for fort 3D visuals (`E1`), 449-province turn timing (`E3`), multi-culture tags (`E4`), Teutonic->Prussia transition (`E5`), Squirrel save persistence (`E6`), and building level checks (`E8`).
+  - Run `M2EX.exe` runtime benchmarks for fort 3D visuals (`E1`), 449-province turn timing (`E3`), multi-culture tags (`E4`), Teutonic->Prussia transition (`E5`), Squirrel save persistence (`E6`), building level checks (`E8`), and `kiwi_mod_v1_0` 981-province tech/re-arm playtests.
 - [ ] **Multi-User Approval & Rollback Persistence**
   - Wire composable `campaign_block.json` merge history into persistent `multi_user` review/approval & rollback logs in `runtime.db` (optional future team workflow).
 - [ ] **Layer 4 Historical Mod Content Curation**

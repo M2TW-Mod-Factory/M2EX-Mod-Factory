@@ -12,9 +12,11 @@ from pydantic import BaseModel
 from m2tw_core.backup import load_backup_manifest, pack_cloud_backup
 from m2tw_core.cas import object_path
 from m2tw_indexer.catalog import enrich_units_catalog_from_cas, list_base_factions_and_mounts
+from m2tw_indexer.db import connect as _db_connect
 from m2tw_indexer.fetch_url import FetchJobManager, get_fetch_job, list_fetch_jobs, start_fetch_and_ingest_job
 from m2tw_indexer.gc import gc_orphaned_objects, remove_mod_index
 from m2tw_indexer.ingest import ingest_mod
+from m2tw_indexer.mesh_crossref import export_mesh_crossref, get_mesh_crossref_detail, query_mesh_crossrefs
 from m2tw_indexer.reconstruct import reconstruct_mod
 from m2tw_atlas.material_upgrade import upgrade_normal_image
 from m2tw_atlas.reskin import list_unit_textures_from_cas
@@ -202,6 +204,64 @@ def api_unit_mesh3d(unit_id: str, model_key: str = Query("")) -> dict[str, Any]:
         return get_unit_mesh3d_bundle(_cfg(), unit_id, model_key=model_key)
     except (KeyError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get("/api/catalog/meshes")
+def api_catalog_meshes(
+    q: str = Query(""),
+    mod_id: str = Query(""),
+    rig_family: str = Query(""),
+    min_mods: int = Query(0, ge=0),
+    only_with_units: bool = Query(True),
+    group_lods: bool = Query(True),
+    limit: int = Query(30, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> dict[str, Any]:
+    cfg = _cfg()
+    conn = _db_connect(config=cfg, readonly=True)
+    try:
+        return query_mesh_crossrefs(
+            conn,
+            q=q,
+            mod_id=mod_id,
+            rig_family=rig_family,
+            min_mods=min_mods,
+            only_with_units=only_with_units,
+            group_lods=group_lods,
+            limit=limit,
+            offset=offset,
+        )
+    finally:
+        conn.close()
+
+
+@router.get("/api/catalog/mesh/{sha256}/usages")
+def api_catalog_mesh_usages(sha256: str) -> dict[str, Any]:
+    cfg = _cfg()
+    conn = _db_connect(config=cfg, readonly=True)
+    try:
+        detail = get_mesh_crossref_detail(conn, sha256)
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"Mesh not found: {sha256}")
+        return detail
+    finally:
+        conn.close()
+
+
+@router.post("/api/catalog/meshes/export")
+def api_catalog_meshes_export(unit_models_only: bool = Query(True)) -> dict[str, Any]:
+    cfg = _cfg()
+    out_dir = cfg.exports_dir if hasattr(cfg, "exports_dir") else (cfg.workspace_root / "exports")
+    conn = _db_connect(config=cfg, readonly=True)
+    try:
+        return export_mesh_crossref(
+            conn,
+            json_path=out_dir / "mesh_cross_mod_units.json",
+            csv_path=out_dir / "mesh_cross_mod_units.csv",
+            unit_models_only=unit_models_only,
+        )
+    finally:
+        conn.close()
 
 @router.post("/api/reconstruct")
 def api_reconstruct(req: ReconstructReq) -> dict[str, Any]:

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.7.2] - 2026-12-17
+
+### Added
+- **8-Line Cumulative Tech & Re-Arm Runtime (`orchestrator/squirrel_tech.py`)**:
+  - Added `render_tech_runtime_nut()` generating `script/modules/m2ex_tech.nut` for per-turn cumulative 8-line tech points (`melee_short`, `polearm`, `ranged`, `firearm`, `cavalry`, `metallurgy`, `engineering`, `doctrine`), building/resource yields, and invention/doctrine unlocks.
+  - Updated `orchestrator/squirrel_campaigns.py`, `orchestrator/squirrel_logistics.py`, and `orchestrator/mod_exporter.py` with tech/re-arm integration and `tests/unit/test_tech_and_rearm.py`.
+- **Indexer & Mesh Cross-Reference (`packages/m2tw-indexer`, `packages/m2tw-mesh`)**:
+  - Added `m2tw_indexer/enrich_roles.py` (+ `tests/unit/test_enrich_roles.py`) for incremental DB enrichment of EDU `officer`/`engine` roles and `descr_character` `battle_model` references.
+  - Added `m2tw_indexer/mesh_crossref.py` (+ `tests/unit/test_mesh_crossref.py`) for cross-mod `.mesh` deduplication, LOD grouping, and path-keyword extraction.
+  - Extended `m2tw_mesh/cas_anim.py` (`parse_descr_skeleton_text`), `m2tw_mesh/cas_mesh.py` (`parse_cas_skinned_bytes`), and added `m2tw_mesh/curation_rules.json` (SK-01 female curation rules).
+- **Web Catalog API & Mind-Map 2D Matrix (`shells/web`)**:
+  - Added `/api/catalog/meshes`, `/api/catalog/mesh/{sha256}/usages`, and `/api/catalog/meshes/export` in `shells/web/catalog_vault_api.py`, plus `showMeshDetail()` in `shells/web/static/index.html` and `generate2DUnitMatrix()` in `shells/web/static/tree_blueprint.html`.
+- **`kiwi_mod_v1_0` Design Specs & 38-Faction Military Blueprints**:
+  - Added `docs/planning/UI_ARCHITECTURE_AND_MOD_CORPUS.md` (PIM 3-column UI architecture & 30-mod `factory.db` corpus stats).
+  - Added `docs/kiwi_mod_v1_0/UNIT_MATRIX_AND_TECH_BIAS.md`, `TECH_GOODS_AND_REARM_SPEC.md`, `FACTION_UNIQUE_MECHANICS.md`, `ETHNICITIES.md`, `KING_HERO_MESHES.md`, `MERCENARIES_FRAMEWORK.md`, `NAVAL_FRAMEWORK.md`, `SIEGE_FRAMEWORK.md`, `SHIPS_AND_SIEGE_CATALOG.md`, and 38 faction files under `docs/kiwi_mod_v1_0/military_systems/`.
+- **Visual Codex (`unit_model_catalog` / `codex.kiwireich.com`)**:
+  - Completed 30-mod deduplicated visual catalog (**10,704** unique meshes, **24,542** faction skin combinations) with `SK-STR` stratmap skinned `.cas` + mount pairing, T-pose mounts & siege props, head/helmet variant dedup, and `SK-01` female curation filter pills.
+
+### Verified
+- Unit test suite (`pytest tests/unit`): **100 passed**.
+
 ## [0.7.1] - 2026-12-15
 
 ### Added

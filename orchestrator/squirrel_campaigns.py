@@ -240,14 +240,31 @@ def render_mongol_invasion_module_nut(config: dict[str, Any]) -> str:
 
 
 def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> str:
-    """Render `script/modules/m2ex_ai_refit_rotation.nut` for AI settlement garrison refit."""
+    """Render `script/modules/m2ex_ai_refit_rotation.nut` for AI settlement garrison refit & Re-arm."""
     return (
         "// Auto-loaded M2EX AI Refit Rotation Module (script/modules/m2ex_ai_refit_rotation.nut)\n"
         'local logi = require("lib/m2ex_logistics_runtime")\n'
         f"local CHAINS = {_sq_literal(refit_chains)}\n\n"
+        "local function _scoreCandidate(rm, uCount, rangedCnt, cavCnt) {\n"
+        "    if (!rm.ready) return -1\n"
+        "    local score = 10\n"
+        '    local kind = ("kind" in rm) ? rm.kind : "rearm"\n'
+        '    if (kind == "rearm_ennoble" || kind == "rearm_order") score += 25\n'
+        '    else if (kind == "rearm_armour") score += 15\n'
+        "    local tgtType = ::units.get(rm.target)\n"
+        "    if (tgtType != null) {\n"
+        "        local isCav = (tgtType.mount != null)\n"
+        "        local isRanged = tgtType.isMissile(0)\n"
+        "        if (isCav && cavCnt * 4 < uCount) score += 20\n"
+        "        else if (isRanged && !isCav && rangedCnt * 3 < uCount) score += 18\n"
+        "    }\n"
+        "    return score\n"
+        "}\n\n"
         '::events.on("FactionTurnStart", function(e) {\n'
         '    local fac = ("faction" in e) ? e.faction : null\n'
+        '    local turn = ("turn" in e) ? e.turn : 0\n'
         "    if (fac == null || !fac.valid || fac.isPlayerControlled != 0) return\n"
+        '    local hasRearmUi = ("m2ex_rearm_ui" in getroottable() && ::m2ex_rearm_ui != null)\n'
         "    local sCount = fac.settlementCount\n"
         "    for (local i = 0; i < sCount; i++) {\n"
         "        local sett = fac.settlement(i)\n"
@@ -256,15 +273,40 @@ def render_ai_refit_rotation_module_nut(refit_chains: dict[str, list[str]]) -> s
         "        if (army == null || !army.valid) continue\n"
         "        if (army.unitCount >= 2) army.mergeUnits()\n"
         "        local uCount = army.unitCount\n"
+        "        local rangedCnt = 0\n"
+        "        local cavCnt = 0\n"
+        "        for (local k = 0; k < uCount; k++) {\n"
+        "            local uk = army.unit(k)\n"
+        "            if (uk == null || !uk.valid || uk.type == null) continue\n"
+        "            if (uk.type.mount != null) cavCnt += 1\n"
+        "            else if (uk.type.isMissile(0)) rangedCnt += 1\n"
+        "        }\n"
+        "        local converted = 0\n"
         "        for (local j = 0; j < uCount; j++) {\n"
+        "            if (converted >= 2) break\n"
         "            local u = army.unit(j)\n"
         "            if (u == null || !u.valid || u.isGeneralUnit || u.type == null) continue\n"
         "            logi.attemptEquipmentUpgrade(u, null, true, true)\n"
         "            local tName = u.type.name\n"
+        "            if (hasRearmUi) {\n"
+        "                local tr = ::m2ex_rearm_ui.getUnitTransitions(tName, fac, turn, army)\n"
+        "                local bestRm = null\n"
+        "                local bestScore = -1\n"
+        "                foreach (rm in tr.rearms) {\n"
+        "                    local sc = _scoreCandidate(rm, uCount, rangedCnt, cavCnt)\n"
+        "                    if (sc > bestScore) { bestScore = sc; bestRm = rm }\n"
+        "                }\n"
+        "                if (bestRm != null) {\n"
+        "                    if (::m2ex_rearm_ui.executeUnitTransition(army, j, bestRm.target, bestRm.cost_gold, bestRm.goods_cost, bestRm.xp_drop, bestRm.required_tech, bestRm.required_invention, bestRm.requires_buildings, bestRm.requires_leader)) {\n"
+        "                        converted += 1\n"
+        "                        continue\n"
+        "                    }\n"
+        "                }\n"
+        "            }\n"
         "            if (tName in CHAINS && CHAINS[tName].len() > 0) {\n"
         "                local nextEdu = CHAINS[tName][0]\n"
         "                local res = logi.attemptUnitRefit(u, nextEdu, null, true)\n"
-        "                if (res.ok) break\n"
+        "                if (res.ok) { converted += 1 }\n"
         "            }\n"
         "        }\n"
         "    }\n"
@@ -433,19 +475,111 @@ def render_player_actions_module_nut() -> str:
 def render_rearm_upgrade_module_nut(
     rearm_chains: dict[str, list[str]] | None = None,
     upgrade_chains: dict[str, list[dict[str, Any]]] | None = None,
+    rearm_edges: list[dict[str, Any]] | None = None,
+    rearm_policy: dict[str, Any] | None = None,
 ) -> str:
     """Render `script/modules/m2ex_rearm_ui.nut` for in-game 'current -> next' Re-arm & Upgrade."""
     rearms = dict(rearm_chains or {})
     upgrades = dict(upgrade_chains or {})
+    policy = dict(rearm_policy or {})
+    nobility_only_factions = {str(f).strip(): True for f in (policy.get("nobility_only_general_factions") or []) if str(f).strip()}
+    noble_units = {str(u).strip(): True for u in (policy.get("noble_unit_names") or []) if str(u).strip()}
+    bodyguard_map = {str(k).strip(): str(v).strip() for k, v in (policy.get("general_bodyguard_map") or {}).items() if str(k).strip() and str(v).strip()}
+    reform_inv = str(policy.get("reform_invention") or "inv_centralized_standing_army").strip()
+    promote_cost = int(policy.get("promote_cost_gold") or 600)
+    edge_map: dict[str, list[dict[str, Any]]] = {}
+    for e in rearm_edges or []:
+        if not isinstance(e, dict):
+            continue
+        src = str(e.get("from") or "").strip()
+        dst = str(e.get("to") or "").strip()
+        if not src or not dst or src == dst:
+            continue
+        edge_map.setdefault(src, []).append(
+            {
+                "target": dst,
+                "kind": str(e.get("kind") or "rearm"),
+                "cost_gold": int(e.get("cost_gold") or 300),
+                "xp_drop": int(e.get("xp_drop") or 0),
+                "required_tech": dict(e.get("required_tech") or {}),
+                "required_invention": str(e.get("required_invention") or "").strip(),
+                "requires_buildings": [str(b).strip() for b in (e.get("requires_buildings") or []) if str(b).strip()],
+                "requires_leader": bool(e.get("requires_leader")),
+                "goods_cost": dict(e.get("goods_cost") or {"supply": 4}),
+            }
+        )
     return (
         "// Auto-loaded M2EX In-Game Re-arm & Upgrade Module (script/modules/m2ex_rearm_ui.nut)\n"
-        "// Exposes ::m2ex_rearm_ui for 'current -> next' unit conversion & pre-standardization elite upgrades.\n\n"
+        "// Uses UNIT::retype (u.type = targetType), ::m2ex_tech gates, and ::m2ex_logistics goods.\n\n"
         f"local REARM_CHAINS = {_sq_literal(rearms)}\n"
-        f"local UPGRADE_CHAINS = {_sq_literal(upgrades)}\n\n"
+        f"local REARM_EDGES = {_sq_literal(edge_map)}\n"
+        f"local UPGRADE_CHAINS = {_sq_literal(upgrades)}\n"
+        f"local NOBILITY_ONLY_GENERAL_FACTIONS = {_sq_literal(nobility_only_factions)}\n"
+        f"local NOBLE_UNITS = {_sq_literal(noble_units)}\n"
+        f"local GENERAL_BODYGUARD_MAP = {_sq_literal(bodyguard_map)}\n"
+        f"local REFORM_INVENTION = {_sq_literal(reform_inv)}\n"
+        f"local PROMOTE_COST_GOLD = {promote_cost}\n\n"
         "local rearmUi = {\n"
         "    REARM_CHAINS = REARM_CHAINS,\n"
+        "    REARM_EDGES = REARM_EDGES,\n"
         "    UPGRADE_CHAINS = UPGRADE_CHAINS,\n\n"
-        "    function getUnitTransitions(unitName, fac, turn) {\n"
+        "    function _isRoyaltyChar(ch) {\n"
+        "        if (ch == null || !ch.valid) return false\n"
+        "        local rec = ch.record\n"
+        "        if (rec == null || !rec.valid) return false\n"
+        "        return (rec.isLeader() || rec.isHeir())\n"
+        "    },\n\n"
+        "    function _stackHasRoyalty(stk) {\n"
+        "        if (stk == null || !stk.valid) return false\n"
+        "        if (::m2ex_rearm_ui._isRoyaltyChar(stk.leader)) return true\n"
+        "        local cCount = stk.characterCount\n"
+        "        for (local ci = 0; ci < cCount; ci++) {\n"
+        "            if (::m2ex_rearm_ui._isRoyaltyChar(stk.character(ci))) return true\n"
+        "        }\n"
+        "        return false\n"
+        "    },\n\n"
+        "    function _hasRoyaltyPresent(army) {\n"
+        "        if (army == null || !army.valid) return false\n"
+        "        if (::m2ex_rearm_ui._stackHasRoyalty(army)) return true\n"
+        "        local sett = army.inSettlement()\n"
+        "        if (sett != null && sett.valid) {\n"
+        "            if (::m2ex_rearm_ui._stackHasRoyalty(sett.army)) return true\n"
+        "            local scCount = sett.characterCount\n"
+        "            for (local sci = 0; sci < scCount; sci++) {\n"
+        "                if (::m2ex_rearm_ui._isRoyaltyChar(sett.character(sci))) return true\n"
+        "            }\n"
+        "            local fac = army.faction\n"
+        "            if (fac != null && fac.valid) {\n"
+        "                foreach (rec in [fac.leader, fac.heir]) {\n"
+        "                    if (rec != null && rec.valid && rec.character != null && rec.character.valid) {\n"
+        "                        local rch = rec.character\n"
+        "                        if (rch.x == sett.tileX && rch.y == sett.tileY) return true\n"
+        "                    }\n"
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        "        return false\n"
+        "    },\n\n"
+        "    function _checkUnlock(fac, reqTech, reqInv, army = null, reqBlds = null, reqLeader = false) {\n"
+        "        if (fac == null || !fac.valid) return { ok = false, reason = \"invalid_faction\" }\n"
+        "        if (reqLeader && !::m2ex_rearm_ui._hasRoyaltyPresent(army)) {\n"
+        '            return { ok = false, reason = "requires_king_or_heir" }\n'
+        "        }\n"
+        "        if (reqBlds != null && reqBlds.len() > 0) {\n"
+        "            local sett = (army != null && army.valid) ? army.inSettlement() : null\n"
+        '            if (sett == null || !sett.valid) return { ok = false, reason = "requires_settlement" }\n'
+        "            foreach (bLvl in reqBlds) {\n"
+        "                if (!sett.hasBuildingLevel(bLvl, false)) {\n"
+        '                    return { ok = false, reason = "missing_building:" + bLvl }\n'
+        "                }\n"
+        "            }\n"
+        "        }\n"
+        '        if ("m2ex_tech" in getroottable() && ::m2ex_tech != null) {\n'
+        "            return ::m2ex_tech.canUnlockTransition(fac.name, reqTech, reqInv)\n"
+        "        }\n"
+        '        return { ok = true, reason = "ok" }\n'
+        "    },\n\n"
+        "    function getUnitTransitions(unitName, fac, turn, army = null) {\n"
         "        local res = { current = unitName, upgrades = [], rearms = [] }\n"
         "        if (unitName in UPGRADE_CHAINS) {\n"
         "            foreach (u in UPGRADE_CHAINS[unitName]) {\n"
@@ -457,98 +591,476 @@ def render_rearm_upgrade_module_nut(
         "                res.upgrades.append({\n"
         "                    target = u.target,\n"
         "                    cost_gold = finalCost,\n"
+        "                    goods_cost = null,\n"
+        "                    xp_drop = 0,\n"
+        "                    required_tech = null,\n"
+        '                    required_invention = "",\n'
         "                    standardized = standardized,\n"
         "                    ready = canAfford,\n"
+        '                    lock_reason = canAfford ? "ok" : "insufficient_gold",\n'
         '                    mode = standardized ? "standard_upgrade" : "manual_elite_upgrade",\n'
+        "                })\n"
+        "            }\n"
+        "        }\n"
+        "        local seenRearm = {}\n"
+        "        if (unitName in REARM_EDGES) {\n"
+        "            foreach (ed in REARM_EDGES[unitName]) {\n"
+        "                local tgt = ed.target\n"
+        "                seenRearm[tgt] <- true\n"
+        "                local cost = ed.cost_gold\n"
+        "                local unlock = ::m2ex_rearm_ui._checkUnlock(fac, ed.required_tech, ed.required_invention, army, ed.requires_buildings, ed.requires_leader)\n"
+        "                local canGold = (fac != null && fac.valid && fac.money >= cost)\n"
+        "                local canGoods = true\n"
+        '                if (ed.goods_cost != null && army != null && army.valid && army.inSettlement() != null && "m2ex_logistics" in getroottable() && ::m2ex_logistics != null && "getSettlementStock" in ::m2ex_logistics) {\n'
+        "                    local sStock = ::m2ex_logistics.getSettlementStock(army.inSettlement().name)\n"
+        "                    if (sStock != null) {\n"
+        "                        foreach (gName, gAmt in ed.goods_cost) {\n"
+        "                            local curAmt = (gName in sStock) ? sStock[gName].tofloat() : 0.0\n"
+        "                            if (curAmt < gAmt.tofloat()) { canGoods = false; break }\n"
+        "                        }\n"
+        "                    }\n"
+        "                }\n"
+        "                res.rearms.append({\n"
+        "                    target = tgt,\n"
+        "                    kind = ed.kind,\n"
+        "                    cost_gold = cost,\n"
+        "                    goods_cost = ed.goods_cost,\n"
+        "                    xp_drop = ed.xp_drop,\n"
+        "                    required_tech = ed.required_tech,\n"
+        "                    required_invention = ed.required_invention,\n"
+        "                    requires_buildings = ed.requires_buildings,\n"
+        "                    requires_leader = ed.requires_leader,\n"
+        "                    ready = (unlock.ok && canGold && canGoods),\n"
+        '                    lock_reason = !unlock.ok ? unlock.reason : (!canGold ? "insufficient_gold" : (canGoods ? "ok" : "insufficient_goods")),\n'
+        '                    mode = ed.kind,\n'
         "                })\n"
         "            }\n"
         "        }\n"
         "        if (unitName in REARM_CHAINS) {\n"
         "            foreach (tgt in REARM_CHAINS[unitName]) {\n"
+        "                if (tgt in seenRearm) continue\n"
         "                local cost = 300\n"
         "                local canAfford = (fac != null && fac.valid && fac.money >= cost)\n"
         "                res.rearms.append({\n"
         "                    target = tgt,\n"
+        '                    kind = "rearm",\n'
         "                    cost_gold = cost,\n"
+        "                    goods_cost = null,\n"
+        "                    xp_drop = 0,\n"
+        "                    required_tech = null,\n"
+        '                    required_invention = "",\n'
+        "                    requires_buildings = null,\n"
+        "                    requires_leader = false,\n"
         "                    ready = canAfford,\n"
+        '                    lock_reason = canAfford ? "ok" : "insufficient_gold",\n'
         '                    mode = "rearm",\n'
         "                })\n"
         "            }\n"
         "        }\n"
         "        return res\n"
         "    },\n\n"
-        "    function executeUnitTransition(army, unitIdx, targetType, costGold) {\n"
-        "        if (army == null || !army.valid) return false\n"
+        "    lastStatus = \"Ready\",\n\n"
+        "    function executeUnitTransition(army, unitIdx, targetTypeName, costGold, goodsCost = null, xpDrop = 0, reqTech = null, reqInv = \"\", reqBlds = null, reqLeader = false) {\n"
+        '        if (army == null || !army.valid) { ::m2ex_rearm_ui.lastStatus = "Invalid army"; return false }\n'
         "        local fac = army.faction\n"
-        "        if (fac == null || !fac.valid || fac.money < costGold) return false\n"
-        "        if (unitIdx < 0 || unitIdx >= army.unitCount) return false\n"
+        '        if (fac == null || !fac.valid || fac.money < costGold) { ::m2ex_rearm_ui.lastStatus = "Not enough gold (" + costGold + "g)"; return false }\n'
+        '        if (unitIdx < 0 || unitIdx >= army.unitCount) { ::m2ex_rearm_ui.lastStatus = "Invalid unit index"; return false }\n'
         "        local u = army.unit(unitIdx)\n"
-        "        if (u == null || !u.valid) return false\n"
-        "        local exp = u.experience\n"
-        "        local wpn = u.weaponLevel\n"
-        "        local arm = u.armourLevel\n"
-        "        local nu = army.createUnit(targetType, exp, arm, wpn, -1)\n"
-        "        if (nu == null || !nu.valid) return false\n"
+        '        if (u == null || !u.valid) { ::m2ex_rearm_ui.lastStatus = "Invalid unit"; return false }\n'
+        '        if (u.isGeneralUnit) { ::m2ex_rearm_ui.lastStatus = "Cannot rearm general bodyguard"; return false }\n'
+        '        if (u.index in ::m2ex_rearm_ui.rearmedThisTurn) { ::m2ex_rearm_ui.lastStatus = "Already rearmed this turn"; return false }\n'
+        '        if (army.inSettlement() == null) { ::m2ex_rearm_ui.lastStatus = "Must be inside a settlement"; return false }\n'
+        "        local unlock = ::m2ex_rearm_ui._checkUnlock(fac, reqTech, reqInv, army, reqBlds, reqLeader)\n"
+        '        if (!unlock.ok) { ::m2ex_rearm_ui.lastStatus = "Locked: " + unlock.reason; return false }\n'
+        "        local targetType = ::units.get(targetTypeName)\n"
+        '        if (targetType == null) { ::m2ex_rearm_ui.lastStatus = "Unknown unit: " + targetTypeName; return false }\n'
+        '        if ("m2ex_logistics" in getroottable() && ::m2ex_logistics != null && "attemptUnitRefit" in ::m2ex_logistics) {\n'
+        "            local refitRes = ::m2ex_logistics.attemptUnitRefit(u, targetTypeName, goodsCost, (xpDrop > 0))\n"
+        "            if (!refitRes.ok) {\n"
+        '                ::m2ex_rearm_ui.lastStatus = "Logistics failed: " + refitRes.code\n'
+        '                println("[M2EX-Rearm] Failed: " + refitRes.code)\n'
+        "                return false\n"
+        "            }\n"
+        "            fac.money = fac.money - costGold\n"
+        "            ::m2ex_rearm_ui.rearmedThisTurn[u.index] <- true\n"
+        '            ::m2ex_rearm_ui.lastStatus = "Rearmed -> " + targetTypeName\n'
+        '            println("[M2EX-Rearm] Retyped unit to " + targetTypeName + " via logistics (cost=" + costGold + ")")\n'
+        "            return true\n"
+        "        }\n"
+        "        local oldExp = u.experience\n"
+        "        u.type = targetType\n"
+        "        if (xpDrop > 0 && oldExp > 0) {\n"
+        "            local nextExp = oldExp - xpDrop\n"
+        "            u.experience = (nextExp >= 0) ? nextExp : 0\n"
+        "        }\n"
         "        fac.money = fac.money - costGold\n"
-        "        u.kill()\n"
-        '        println("[M2EX-Rearm] Converted unit to " + targetType + " (cost=" + costGold + ")")\n'
+        "        ::m2ex_rearm_ui.rearmedThisTurn[u.index] <- true\n"
+        '        ::m2ex_rearm_ui.lastStatus = "Rearmed -> " + targetTypeName\n'
+        '        println("[M2EX-Rearm] Retyped unit to " + targetTypeName + " (cost=" + costGold + ")")\n'
         "        return true\n"
         "    },\n\n"
-        "    activeWin = 0,\n\n"
+        "    function canPromoteToGeneral(army, unitIdx) {\n"
+        "        if (army == null || !army.valid) return { ok = false, reason = \"invalid_army\" }\n"
+        "        local fac = army.faction\n"
+        '        if (fac == null || !fac.valid) return { ok = false, reason = "invalid_faction" }\n'
+        '        if (!::m2ex_rearm_ui._hasRoyaltyPresent(army)) return { ok = false, reason = "requires_king_or_heir" }\n'
+        "        if (unitIdx < 0 || unitIdx >= army.unitCount) return { ok = false, reason = \"invalid_unit\" }\n"
+        "        local u = army.unit(unitIdx)\n"
+        '        if (u == null || !u.valid || u.type == null || u.isGeneralUnit) return { ok = false, reason = "already_general" }\n'
+        "        local facName = fac.name\n"
+        "        local reformed = false\n"
+        '        if ("m2ex_tech" in getroottable() && ::m2ex_tech != null && REFORM_INVENTION != "") {\n'
+        "            reformed = ::m2ex_tech.hasInvention(facName, REFORM_INVENTION)\n"
+        "        }\n"
+        "        if ((facName in NOBILITY_ONLY_GENERAL_FACTIONS) && !reformed) {\n"
+        "            if (!(u.type.name in NOBLE_UNITS)) {\n"
+        '                return { ok = false, reason = "requires_noble_before_reform" }\n'
+        "            }\n"
+        "        }\n"
+        '        if (fac.money < PROMOTE_COST_GOLD) return { ok = false, reason = "insufficient_gold" }\n'
+        '        return { ok = true, reason = "ok" }\n'
+        "    },\n\n"
+        "    function promoteToGeneral(army, unitIdx) {\n"
+        "        local chk = ::m2ex_rearm_ui.canPromoteToGeneral(army, unitIdx)\n"
+        '        if (!chk.ok) { ::m2ex_rearm_ui.lastStatus = "Promote locked: " + chk.reason; return false }\n'
+        "        local fac = army.faction\n"
+        "        local sett = army.inSettlement()\n"
+        '        if (sett == null || !sett.valid) { ::m2ex_rearm_ui.lastStatus = "Must be inside a settlement"; return false }\n'
+        "        local u = army.unit(unitIdx)\n"
+        "        local uExp = u.experience\n"
+        "        local uWpn = u.weaponLevel\n"
+        "        local uArm = u.armourLevel\n"
+        '        local ch = fac.createCharacter("named character", 25, "Captain", "Promoted", -1, "", sett.tileX, sett.tileY)\n'
+        '        if (ch == null || !ch.valid) { ::m2ex_rearm_ui.lastStatus = "createCharacter failed"; println("[M2EX-Rearm] promoteToGeneral: createCharacter failed"); return false }\n'
+        "        if (!ch.setBodyguard(u)) {\n"
+        '            ::m2ex_rearm_ui.lastStatus = "setBodyguard failed"\n'
+        '            println("[M2EX-Rearm] promoteToGeneral: setBodyguard failed")\n'
+        "            return false\n"
+        "        }\n"
+        '        local bgName = (fac.name in GENERAL_BODYGUARD_MAP) ? GENERAL_BODYGUARD_MAP[fac.name] : ""\n'
+        '        if (bgName != "" && ::units.get(bgName) != null) {\n'
+        "            ch.swapBodyguard(bgName, uExp, uWpn, uArm)\n"
+        "        }\n"
+        "        fac.money = fac.money - PROMOTE_COST_GOLD\n"
+        '        ::m2ex_rearm_ui.lastStatus = "Promoted to General"\n'
+        '        println("[M2EX-Rearm] Promoted unit to General (cost=" + PROMOTE_COST_GOLD + ")")\n'
+        "        return true\n"
+        "    },\n\n"
+        "    rearmedThisTurn = {},\n"
+        "    activeWin = 0,\n"
+        "    activeNeedsRefresh = false,\n"
+        "    activeArmy = null,\n"
+        "    activeFac = null,\n"
+        "    activeTurn = 0,\n\n"
         "    function closePanel() {\n"
-        "        if (activeWin != 0) {\n"
-        '            try { if ("UI" in getroottable() && ::UI != null) ::UI.destroy(activeWin) } catch (_e) {}\n'
-        "            activeWin = 0\n"
+        "        if (::m2ex_rearm_ui.activeWin != 0) {\n"
+        '            try { if ("UI" in getroottable() && ::UI != null) ::UI.destroy(::m2ex_rearm_ui.activeWin) } catch (_e) {}\n'
+        "            ::m2ex_rearm_ui.activeWin = 0\n"
         "        }\n"
         "    },\n\n"
         "    function openForArmy(army, fac, turn) {\n"
         '        if (!("UI" in getroottable()) || ::UI == null) return false\n'
         "        if (army == null || !army.valid) return false\n"
-        "        closePanel()\n"
-        '        local win = ::UI.window("Unit Re-arm & Upgrade", 520, 420)\n'
-        "        activeWin = win\n"
+        "        ::m2ex_rearm_ui.closePanel()\n"
+        "        ::m2ex_rearm_ui.activeArmy = army\n"
+        "        ::m2ex_rearm_ui.activeFac = fac\n"
+        "        ::m2ex_rearm_ui.activeTurn = turn\n"
+        "        ::UI.pushStyle({\n"
+        "            [::UI.Surface.window] = [24, 28, 36, 238],\n"
+        "            [::UI.Surface.button] = [48, 64, 88, 255],\n"
+        "            [::UI.Colour.text] = [235, 228, 210, 255],\n"
+        "            [::UI.Metric.rounding] = 6,\n"
+        "        })\n"
+        '        local win = ::UI.window("Unit Re-arm & Upgrade##rearm_panel", 560, 480, 120, 90, [::UI.WindowFlag.closable, ::UI.WindowFlag.stackVertical])\n'
+        "        ::m2ex_rearm_ui.activeWin = win\n"
         "        ::UI.windowOnClose(win, function() { ::m2ex_rearm_ui.activeWin = 0 })\n"
+        '        ::UI.addChild(win, ::UI.label("Status: " + ::m2ex_rearm_ui.lastStatus + "##status", 520, 22))\n'
+        "        if (army.inSettlement() == null) {\n"
+        '            ::UI.addChild(win, ::UI.label("Army must garrison a settlement to Re-arm.##no_sett", 520, 22))\n'
+        "            ::UI.popStyle()\n"
+        "            return true\n"
+        "        }\n"
         "        local anyRow = false\n"
         "        local uCount = army.unitCount\n"
         "        for (local i = 0; i < uCount; i++) {\n"
         "            local u = army.unit(i)\n"
-        "            if (u == null || !u.valid || u.type == null) continue\n"
-        "            local tr = getUnitTransitions(u.type.name, fac, turn)\n"
-        "            if (tr.upgrades.len() == 0 && tr.rearms.len() == 0) continue\n"
+        "            if (u == null || !u.valid || u.type == null || u.isGeneralUnit) continue\n"
+        "            local tr = ::m2ex_rearm_ui.getUnitTransitions(u.type.name, fac, turn, army)\n"
+        "            local prChk = ::m2ex_rearm_ui.canPromoteToGeneral(army, i)\n"
+        '            local showPromote = (prChk.reason != "already_general" && prChk.reason != "invalid_army" && prChk.reason != "invalid_faction" && prChk.reason != "invalid_unit")\n'
+        "            if (tr.upgrades.len() == 0 && tr.rearms.len() == 0 && !showPromote) continue\n"
         "            anyRow = true\n"
-        "            ::UI.addChild(win, ::UI.text(u.type.name))\n"
+        "            local alreadyDone = (u.index in ::m2ex_rearm_ui.rearmedThisTurn)\n"
+        '            ::UI.addChild(win, ::UI.label("[" + (i + 1) + "] " + u.type.name + "##hdr_" + i, 520, 22))\n'
+        "            local upIdx = 0\n"
         "            foreach (up in tr.upgrades) {\n"
         "                local tgt = up.target\n"
         "                local cost = up.cost_gold\n"
         "                local idx = i\n"
-        '                local lbl = "[Upgrade] -> " + tgt + " (" + cost + "g)"\n'
-        "                local btn = ::UI.button(lbl, 480, 28)\n"
-        "                ::UI.buttonClick(btn, function() {\n"
-        "                    if (::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost)) {\n"
-        "                        ::m2ex_rearm_ui.openForArmy(army, fac, turn)\n"
-        "                    }\n"
-        "                })\n"
+        "                local uReady = up.ready && !alreadyDone\n"
+        '                local uReason = alreadyDone ? "rearmed_this_turn" : up.lock_reason\n'
+        '                local uTag = uReady ? "[Upgrade]" : ("[Locked:" + uReason + "]")\n'
+        '                local lbl = uTag + " -> " + tgt + " (" + cost + "g)##up_" + i + "_" + upIdx\n'
+        "                upIdx += 1\n"
+        "                local btn = ::UI.button(lbl, 520, 28)\n"
+        "                if (uReady) {\n"
+        "                    ::UI.buttonClick(btn, function() {\n"
+        "                        ::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost)\n"
+        "                        ::m2ex_rearm_ui.activeNeedsRefresh = true\n"
+        "                    })\n"
+        "                } else {\n"
+        "                    ::UI.setEnabled(btn, false)\n"
+        "                }\n"
         "                ::UI.addChild(win, btn)\n"
         "            }\n"
+        "            local rmIdx = 0\n"
         "            foreach (rm in tr.rearms) {\n"
         "                local tgt = rm.target\n"
         "                local cost = rm.cost_gold\n"
+        "                local gCost = rm.goods_cost\n"
+        "                local xpD = rm.xp_drop\n"
+        "                local rTech = rm.required_tech\n"
+        "                local rInv = rm.required_invention\n"
+        "                local rBlds = rm.requires_buildings\n"
+        "                local rLeader = rm.requires_leader\n"
         "                local idx = i\n"
-        '                local lbl = "[Re-arm] -> " + tgt + " (" + cost + "g)"\n'
-        "                local btn = ::UI.button(lbl, 480, 28)\n"
-        "                ::UI.buttonClick(btn, function() {\n"
-        "                    if (::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost)) {\n"
-        "                        ::m2ex_rearm_ui.openForArmy(army, fac, turn)\n"
-        "                    }\n"
-        "                })\n"
+        "                local rReady = rm.ready && !alreadyDone\n"
+        '                local rReason = alreadyDone ? "rearmed_this_turn" : rm.lock_reason\n'
+        '                local tag = rReady ? "[Re-arm]" : ("[Locked:" + rReason + "]")\n'
+        '                local lbl = tag + " -> " + tgt + " (" + cost + "g)##rm_" + i + "_" + rmIdx\n'
+        "                rmIdx += 1\n"
+        "                local btn = ::UI.button(lbl, 520, 28)\n"
+        "                if (rReady) {\n"
+        "                    ::UI.buttonClick(btn, function() {\n"
+        "                        ::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost, gCost, xpD, rTech, rInv, rBlds, rLeader)\n"
+        "                        ::m2ex_rearm_ui.activeNeedsRefresh = true\n"
+        "                    })\n"
+        "                } else {\n"
+        "                    ::UI.setEnabled(btn, false)\n"
+        "                }\n"
         "                ::UI.addChild(win, btn)\n"
         "            }\n"
+        "            if (showPromote) {\n"
+        "                local idx = i\n"
+        '                local pTag = prChk.ok ? "[Promote General]" : ("[General Locked:" + prChk.reason + "]")\n'
+        '                local pLbl = pTag + " (" + PROMOTE_COST_GOLD + "g)##gen_" + i\n'
+        "                local pBtn = ::UI.button(pLbl, 520, 28)\n"
+        "                if (prChk.ok) {\n"
+        "                    ::UI.buttonClick(pBtn, function() {\n"
+        "                        ::m2ex_rearm_ui.promoteToGeneral(army, idx)\n"
+        "                        ::m2ex_rearm_ui.activeNeedsRefresh = true\n"
+        "                    })\n"
+        "                } else {\n"
+        "                    ::UI.setEnabled(pBtn, false)\n"
+        "                }\n"
+        "                ::UI.addChild(win, pBtn)\n"
+        "            }\n"
         "        }\n"
-        '        if (!anyRow) ::UI.addChild(win, ::UI.text("No re-arm or upgrade transitions available for this army."))\n'
+        '        if (!anyRow) ::UI.addChild(win, ::UI.label("No re-arm or upgrade transitions available for this army.##none", 520, 22))\n'
+        "        ::UI.popStyle()\n"
+        "        return true\n"
+        "    },\n\n"
+        "    function openForSelected(turn = 0) {\n"
+        '        if (!("ui" in getroottable()) || ::ui == null) return false\n'
+        "        local cm = ::ui.cardManager()\n"
+        "        if (cm == null) return false\n"
+        "        local army = null\n"
+        "        if (cm.selectedUnitCount > 0) {\n"
+        "            local su = cm.selectedUnit(0)\n"
+        "            if (su != null && su.valid) army = su.army\n"
+        "        }\n"
+        "        if (army == null && cm.selectedSettlement != null && cm.selectedSettlement.valid) {\n"
+        "            army = cm.selectedSettlement.army\n"
+        "        }\n"
+        "        if (army == null || !army.valid) return false\n"
+        "        return ::m2ex_rearm_ui.openForArmy(army, army.faction, turn)\n"
+        "    },\n\n"
+        "    scrollWin = 0,\n"
+        "    scrollUnitIdx = -1,\n"
+        '    scrollUnitType = "",\n'
+        "    scrollInSett = false,\n"
+        "    scrollNeedsRefresh = false,\n"
+        "    scrollFrameHookId = 0,\n\n"
+        "    function closeScrollDock() {\n"
+        "        if (::m2ex_rearm_ui.scrollWin != 0) {\n"
+        '            try { if ("UI" in getroottable() && ::UI != null) ::UI.destroy(::m2ex_rearm_ui.scrollWin) } catch (_e) {}\n'
+        "            ::m2ex_rearm_ui.scrollWin = 0\n"
+        "        }\n"
+        "        ::m2ex_rearm_ui.scrollUnitIdx = -1\n"
+        '        ::m2ex_rearm_ui.scrollUnitType = ""\n'
+        "        ::m2ex_rearm_ui.scrollInSett = false\n"
+        "    },\n\n"
+        "    function _findUnitIndexInArmy(army, unit) {\n"
+        "        if (army == null || !army.valid || unit == null || !unit.valid) return -1\n"
+        "        local cnt = army.unitCount\n"
+        "        for (local i = 0; i < cnt; i++) {\n"
+        "            local cand = army.unit(i)\n"
+        "            if (cand != null && cand.valid && cand.index == unit.index) return i\n"
+        "        }\n"
+        "        return -1\n"
+        "    },\n\n"
+        "    function openForUnitScroll(unit, army, fac, inSett) {\n"
+        '        if (!("UI" in getroottable()) || ::UI == null) return false\n'
+        "        ::m2ex_rearm_ui.closeScrollDock()\n"
+        "        local idx = ::m2ex_rearm_ui._findUnitIndexInArmy(army, unit)\n"
+        "        if (idx < 0) return false\n"
+        "        local uType = unit.type.name\n"
+        "        local tr = ::m2ex_rearm_ui.getUnitTransitions(uType, fac, 0, army)\n"
+        "        local prChk = ::m2ex_rearm_ui.canPromoteToGeneral(army, idx)\n"
+        '        local showPromote = (prChk.reason != "already_general" && prChk.reason != "invalid_army" && prChk.reason != "invalid_faction" && prChk.reason != "invalid_unit")\n'
+        "        if (tr.upgrades.len() == 0 && tr.rearms.len() == 0 && !showPromote) return false\n"
+        "        local alreadyDone = (unit.index in ::m2ex_rearm_ui.rearmedThisTurn)\n"
+        "        ::m2ex_rearm_ui.scrollUnitIdx = unit.index\n"
+        "        ::m2ex_rearm_ui.scrollUnitType = uType\n"
+        "        ::m2ex_rearm_ui.scrollInSett = inSett\n"
+        "        ::UI.pushStyle({\n"
+        "            [::UI.Surface.window] = [18, 20, 26, 228],\n"
+        "            [::UI.Surface.button] = [96, 74, 34, 245],\n"
+        "            [::UI.Colour.text] = [242, 232, 200, 255],\n"
+        "            [::UI.Metric.rounding] = 5,\n"
+        "        })\n"
+        "        local sz = ::UI.screenSize()\n"
+        "        local bx = 28\n"
+        "        local by = (sz != null && sz.len() >= 2) ? (sz[1] - 255) : 460\n"
+        "        local flags = [\n"
+        "            ::UI.WindowFlag.hideTitleBar,\n"
+        "            ::UI.WindowFlag.notDraggable,\n"
+        "            ::UI.WindowFlag.hideScrollBars,\n"
+        "            ::UI.WindowFlag.autoResizeX,\n"
+        "            ::UI.WindowFlag.autoResizeY,\n"
+        "            ::UI.WindowFlag.stackVertical,\n"
+        "        ]\n"
+        '        local sw = ::UI.window("##rearm_scroll_dock", 360, 120, bx, by, flags)\n'
+        "        ::m2ex_rearm_ui.scrollWin = sw\n"
+        "        if (!inSett) {\n"
+        '            local lockBtn = ::UI.button("[Re-arm Locked: Must garrison settlement]##dock_no_sett", 340, 26)\n'
+        "            ::UI.setEnabled(lockBtn, false)\n"
+        "            ::UI.addChild(sw, lockBtn)\n"
+        "            ::UI.popStyle()\n"
+        "            return true\n"
+        "        }\n"
+        "        local upIdx = 0\n"
+        "        foreach (up in tr.upgrades) {\n"
+        "            local tgt = up.target\n"
+        "            local cost = up.cost_gold\n"
+        "            local uReady = up.ready && !alreadyDone\n"
+        '            local uReason = alreadyDone ? "rearmed_this_turn" : up.lock_reason\n'
+        '            local uTag = uReady ? "[Upgrade]" : ("[Locked:" + uReason + "]")\n'
+        '            local lbl = uTag + " -> " + tgt + " (" + cost + "g)##dock_up_" + upIdx\n'
+        "            upIdx += 1\n"
+        "            local btn = ::UI.button(lbl, 340, 26)\n"
+        "            if (uReady) {\n"
+        "                ::UI.buttonClick(btn, function() {\n"
+        "                    ::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost)\n"
+        "                    ::m2ex_rearm_ui.scrollNeedsRefresh = true\n"
+        "                })\n"
+        "            } else {\n"
+        "                ::UI.setEnabled(btn, false)\n"
+        "            }\n"
+        "            ::UI.addChild(sw, btn)\n"
+        "        }\n"
+        "        local rmIdx = 0\n"
+        "        foreach (rm in tr.rearms) {\n"
+        "            local tgt = rm.target\n"
+        "            local cost = rm.cost_gold\n"
+        "            local gCost = rm.goods_cost\n"
+        "            local xpD = rm.xp_drop\n"
+        "            local rTech = rm.required_tech\n"
+        "            local rInv = rm.required_invention\n"
+        "            local rBlds = rm.requires_buildings\n"
+        "            local rLeader = rm.requires_leader\n"
+        "            local rReady = rm.ready && !alreadyDone\n"
+        '            local rReason = alreadyDone ? "rearmed_this_turn" : rm.lock_reason\n'
+        '            local tag = rReady ? "[Re-arm]" : ("[Locked:" + rReason + "]")\n'
+        '            local lbl = tag + " -> " + tgt + " (" + cost + "g)##dock_rm_" + rmIdx\n'
+        "            rmIdx += 1\n"
+        "            local btn = ::UI.button(lbl, 340, 26)\n"
+        "            if (rReady) {\n"
+        "                ::UI.buttonClick(btn, function() {\n"
+        "                    ::m2ex_rearm_ui.executeUnitTransition(army, idx, tgt, cost, gCost, xpD, rTech, rInv, rBlds, rLeader)\n"
+        "                    ::m2ex_rearm_ui.scrollNeedsRefresh = true\n"
+        "                })\n"
+        "            } else {\n"
+        "                ::UI.setEnabled(btn, false)\n"
+        "            }\n"
+        "            ::UI.addChild(sw, btn)\n"
+        "        }\n"
+        "        if (showPromote) {\n"
+        '            local pTag = prChk.ok ? "[Promote General]" : ("[General Locked:" + prChk.reason + "]")\n'
+        '            local pLbl = pTag + " (" + PROMOTE_COST_GOLD + "g)##dock_gen"\n'
+        "            local pBtn = ::UI.button(pLbl, 340, 26)\n"
+        "            if (prChk.ok) {\n"
+        "                ::UI.buttonClick(pBtn, function() {\n"
+        "                    ::m2ex_rearm_ui.promoteToGeneral(army, idx)\n"
+        "                    ::m2ex_rearm_ui.scrollNeedsRefresh = true\n"
+        "                })\n"
+        "            } else {\n"
+        "                ::UI.setEnabled(pBtn, false)\n"
+        "            }\n"
+        "            ::UI.addChild(sw, pBtn)\n"
+        "        }\n"
+        "        ::UI.popStyle()\n"
+        "        return true\n"
+        "    },\n\n"
+        "    function syncUnitInfoScroll() {\n"
+        '        if (!("UI" in getroottable()) || ::UI == null) return\n'
+        "        if (::m2ex_rearm_ui.activeNeedsRefresh && ::m2ex_rearm_ui.activeWin != 0 && ::m2ex_rearm_ui.activeArmy != null && ::m2ex_rearm_ui.activeArmy.valid) {\n"
+        "            ::m2ex_rearm_ui.activeNeedsRefresh = false\n"
+        "            ::m2ex_rearm_ui.openForArmy(::m2ex_rearm_ui.activeArmy, ::m2ex_rearm_ui.activeFac, ::m2ex_rearm_ui.activeTurn)\n"
+        "        }\n"
+        '        if (!("ui" in getroottable()) || ::ui == null) return\n'
+        "        local sc = ::ui.unitScroll()\n"
+        "        if (sc == null || !sc.valid) {\n"
+        "            if (::m2ex_rearm_ui.scrollWin != 0) ::m2ex_rearm_ui.closeScrollDock()\n"
+        "            return\n"
+        "        }\n"
+        "        local u = sc.unit\n"
+        "        if (u == null || !u.valid || u.type == null || u.isGeneralUnit) {\n"
+        "            if (::m2ex_rearm_ui.scrollWin != 0) ::m2ex_rearm_ui.closeScrollDock()\n"
+        "            return\n"
+        "        }\n"
+        "        local army = u.army\n"
+        "        if (army == null || !army.valid || army.faction == null || !army.faction.valid || army.faction.isPlayerControlled == 0) {\n"
+        "            if (::m2ex_rearm_ui.scrollWin != 0) ::m2ex_rearm_ui.closeScrollDock()\n"
+        "            return\n"
+        "        }\n"
+        "        local inSett = (army.inSettlement() != null)\n"
+        "        local uType = u.type.name\n"
+        "        if (::m2ex_rearm_ui.scrollWin != 0 && !::m2ex_rearm_ui.scrollNeedsRefresh && ::m2ex_rearm_ui.scrollUnitIdx == u.index && ::m2ex_rearm_ui.scrollUnitType == uType && ::m2ex_rearm_ui.scrollInSett == inSett) {\n"
+        "            return\n"
+        "        }\n"
+        "        ::m2ex_rearm_ui.scrollNeedsRefresh = false\n"
+        "        ::m2ex_rearm_ui.openForUnitScroll(u, army, army.faction, inSett)\n"
+        "    },\n\n"
+        "    function mountHudButton() {\n"
+        '        if (!("UI" in getroottable()) || ::UI == null) return false\n'
+        "        if (::m2ex_rearm_ui.scrollFrameHookId == 0 && \"onFrame\" in ::UI) {\n"
+        "            ::m2ex_rearm_ui.scrollFrameHookId = ::UI.onFrame(function() {\n"
+        "                ::m2ex_rearm_ui.syncUnitInfoScroll()\n"
+        "            })\n"
+        '            println("[M2EX-Rearm] UnitInfoScroll dock hook mounted")\n'
+        "        }\n"
         "        return true\n"
         "    },\n"
         "}\n\n"
         "::m2ex_rearm_ui <- rearmUi\n"
+        '::events.on("campaignMapLoaded", function(...) {\n'
+        "    ::m2ex_rearm_ui.mountHudButton()\n"
+        "})\n"
+        '::events.on("FactionTurnStart", function(e) {\n'
+        '    local fac = (e != null && "faction" in e) ? e.faction : null\n'
+        "    if (fac != null && fac.valid && fac.isPlayerControlled != 0) {\n"
+        "        ::m2ex_rearm_ui.rearmedThisTurn = {}\n"
+        "        if (::m2ex_rearm_ui.scrollWin != 0) ::m2ex_rearm_ui.scrollNeedsRefresh = true\n"
+        "        if (::m2ex_rearm_ui.scrollFrameHookId == 0) ::m2ex_rearm_ui.mountHudButton()\n"
+        "    }\n"
+        "})\n"
+        'if ("UI" in getroottable() && ::UI != null && "onShortcut" in ::UI) {\n'
+        '    ::UI.onShortcut("F8", function(_name) {\n'
+        "        ::m2ex_rearm_ui.openForSelected(0)\n"
+        "        return true\n"
+        "    })\n"
+        "}\n"
         "return rearmUi\n"
     )
 
@@ -645,6 +1157,8 @@ def emit_campaign_squirrel_modules(
     include_player_actions: bool = False,
     rearm_chains: dict[str, list[str]] | None = None,
     upgrade_chains: dict[str, list[dict[str, Any]]] | None = None,
+    rearm_edges: list[dict[str, Any]] | None = None,
+    rearm_policy: dict[str, Any] | None = None,
 ) -> list[str]:
     """Write selected campaign gameplay `.nut` modules under `script/modules/`."""
     out_path = Path(out_dir)
@@ -681,9 +1195,9 @@ def emit_campaign_squirrel_modules(
         p.write_bytes(render_player_actions_module_nut().encode("utf-8"))
         written.append(str(p))
 
-    if rearm_chains or upgrade_chains:
+    if rearm_chains or upgrade_chains or rearm_edges or rearm_policy:
         p = mod_dir / "m2ex_rearm_ui.nut"
-        p.write_bytes(render_rearm_upgrade_module_nut(rearm_chains, upgrade_chains).encode("utf-8"))
+        p.write_bytes(render_rearm_upgrade_module_nut(rearm_chains, upgrade_chains, rearm_edges, rearm_policy).encode("utf-8"))
         written.append(str(p))
 
     return written

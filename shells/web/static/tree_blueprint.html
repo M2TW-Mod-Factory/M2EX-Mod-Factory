@@ -377,6 +377,91 @@ function defaultNodeFor(mode, x, y) {
   return { id: uid("e"), label, status: "stub", x, y, data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
 }
 
+function generate2DUnitMatrix() {
+  const prefix = prompt("輸入文化母體前綴（例：west_eu / german_nordic / mediterranean / east_eu / byzantine / islamic / steppe）：", "west_eu");
+  if (!prefix) return;
+  const pfx = prefix.trim().replace(/\s+/g, "_").toLowerCase();
+  const weapons = [
+    { key: "spear_pike", label: "長矛/長槍", cat: "infantry", cls: "spearmen", techKey: "polearm", goodsKey: "melee" },
+    { key: "sword_shield", label: "劍盾", cat: "infantry", cls: "heavy", techKey: "melee_short", goodsKey: "melee" },
+    { key: "two_handed", label: "雙手重武", cat: "infantry", cls: "heavy", techKey: "melee_short", goodsKey: "melee" },
+    { key: "bow", label: "弓箭", cat: "infantry", cls: "missile", techKey: "ranged", goodsKey: "melee" },
+    { key: "crossbow", label: "弩", cat: "infantry", cls: "missile", techKey: "ranged", engFactor: 12, goodsKey: "melee" },
+    { key: "firearm", label: "火器", cat: "infantry", cls: "missile", techKey: "firearm", engFactor: 15, goodsKey: "firearm" },
+    { key: "light_cav", label: "輕騎/騎射", cat: "cavalry", cls: "light", techKey: "cavalry", goodsKey: "mount" },
+    { key: "heavy_cav", label: "重騎", cat: "cavalry", cls: "heavy", techKey: "cavalry", goodsKey: "mount" },
+  ];
+  const tiers = [
+    { tier: "T1", label: "T1 無甲/布皮", metalTech: 0, engTech: 0, armorGoods: 0, atkBonus: 0, defBonus: 0 },
+    { tier: "T2", label: "T2 鎖子/輕鱗", metalTech: 15, engTech: 0, armorGoods: 6, atkBonus: 2, defBonus: 4 },
+    { tier: "T3", label: "T3 鎖板混甲", metalTech: 35, engTech: 15, armorGoods: 12, atkBonus: 4, defBonus: 8 },
+    { tier: "T4", label: "T4 全板/近代", metalTech: 60, engTech: 30, armorGoods: 20, atkBonus: 6, defBonus: 12 },
+  ];
+  const roots = [];
+  const grid = {};
+  weapons.forEach((w, colIdx) => {
+    let prevNode = null;
+    tiers.forEach((t, rowIdx) => {
+      if (w.key === "firearm" && rowIdx < 2) return;
+      if ((w.key === "bow" || w.key === "crossbow") && rowIdx === 3) return;
+      const idName = `${pfx}_${t.tier.toLowerCase()}_${w.key}`;
+      const display = `${pfx.toUpperCase()} ${t.tier} ${w.label}`;
+      const reqTech = {};
+      if (t.metalTech > 0) reqTech.metallurgy = t.metalTech;
+      const engNeed = (t.engTech || 0) + (w.engFactor ? (rowIdx + 1) * w.engFactor : 0);
+      if (engNeed > 0) reqTech.engineering = engNeed;
+      reqTech[w.techKey] = w.key === "firearm" ? (rowIdx === 2 ? 25 : 50) : rowIdx * 15;
+      if (rowIdx === 3 && (w.key === "spear_pike" || w.key === "firearm")) reqTech.doctrine = 25;
+      let reqInv = "";
+      if (w.key === "crossbow" && rowIdx >= 2) reqInv = "inv_steel_arbalest";
+      else if (w.key === "firearm" && rowIdx === 2) reqInv = "inv_granulated_gunpowder";
+      else if (w.key === "firearm" && rowIdx === 3) reqInv = "inv_matchlock_mechanism";
+      else if (t.tier === "T4") reqInv = "inv_blast_furnace_plate";
+      const goodsCost = { supply: 4 };
+      if (t.armorGoods > 0) goodsCost.armor = t.armorGoods;
+      goodsCost[w.goodsKey] = (goodsCost[w.goodsKey] || 0) + 6 + rowIdx * 2;
+      const node = {
+        id: uid("u"),
+        label: display,
+        status: "stub",
+        x: 40 + colIdx * 260,
+        y: 60 + rowIdx * 140,
+        data: {
+          type: idName,
+          dictionary: idName,
+          culture_group: pfx,
+          armour_tier: t.tier,
+          weapon_role: w.key,
+          template_unit: w.cat === "cavalry" ? "Feudal Knights" : (w.cls === "missile" ? "Peasant Archers" : "Spear Militia"),
+          category: w.cat,
+          class: w.cls,
+          attack: 7 + t.atkBonus,
+          defence: 6 + t.defBonus,
+          ownership: "all",
+          edge_type: "rearm",
+          cost_gold: 250 + rowIdx * 120,
+          xp_drop: 0,
+          required_tech: JSON.stringify(reqTech),
+          required_invention: reqInv,
+          goods_cost: JSON.stringify(goodsCost),
+        },
+        children: [],
+      };
+      grid[`${rowIdx}_${colIdx}`] = node;
+      if (prevNode) {
+        prevNode.children.push(node);
+      } else {
+        roots.push(node);
+      }
+      prevNode = node;
+    });
+  });
+  STATE.trees.units = roots;
+  STATE.selectedId = roots[0]?.id || null;
+  render();
+  toast(`已生成 ${pfx} 2D 矩陣兵種樹（盔甲 T1-T4 × 8 武裝骨架）`);
+}
+
 function addRootNode() {
   const roots = STATE.trees[STATE.mode];
   const node = defaultNodeFor(STATE.mode, 40, 60 + roots.length * 145);
@@ -564,7 +649,7 @@ function renderCanvas() {
   pane.innerHTML = `
     <div class="canvas-toolbar">
       <div class="toolbar-pill">
-        ${isSwim ? `<span style="font-size:12px;color:#79c0ff;font-weight:700;">🔗 泳道整合：點兩節點連線・點線上改條件</span>` : `<button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button><button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>`}
+        ${isSwim ? `<span style="font-size:12px;color:#79c0ff;font-weight:700;">🔗 泳道整合：點兩節點連線・點線上改條件</span>` : `<button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>${STATE.mode === "units" ? `<button class="btn" onclick="generate2DUnitMatrix()">🧱 生成 4×8 武裝×盔甲矩陣</button>` : ""}<button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>`}
         <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);">
           <input type="checkbox" ${STATE.focusMode ? "checked" : ""} onchange="STATE.focusMode=this.checked;render();" /> 🎯 焦點高亮
         </label>
@@ -761,7 +846,29 @@ function deleteCurrentNode(id) { removeNode(STATE.trees[STATE.mode], id); STATE.
 function buildFragmentPayload() {
   if (STATE.mode === "units") {
     const rearm_chains = {};
+    const rearm_edges = [];
     const upgrade_chains = {};
+    const parseJsonObj = (raw) => {
+      if (raw && typeof raw === "object") return raw;
+      try { const v = JSON.parse(String(raw || "{}")); return (v && typeof v === "object") ? v : {}; } catch (_) { return {}; }
+    };
+    const pushRearmEdge = (srcNode, dstNode, edgeKind) => {
+      const src = srcNode.data.type || srcNode.label;
+      const dst = dstNode.data.type || dstNode.label;
+      if (!src || !dst || src === dst) return;
+      rearm_chains[src] = rearm_chains[src] || [];
+      if (!rearm_chains[src].includes(dst)) rearm_chains[src].push(dst);
+      rearm_edges.push({
+        from: src,
+        to: dst,
+        kind: edgeKind,
+        cost_gold: Number(dstNode.data.cost_gold || 300),
+        xp_drop: Number(dstNode.data.xp_drop || (edgeKind === "rearm_weapon" ? 1 : 0)),
+        required_tech: parseJsonObj(dstNode.data.required_tech),
+        required_invention: String(dstNode.data.required_invention || "").trim(),
+        goods_cost: parseJsonObj(dstNode.data.goods_cost),
+      });
+    };
     for (const [p, c] of collectEdges(STATE.trees.units)) {
       const src = p.data.type || p.label;
       const dst = c.data.type || c.label;
@@ -774,13 +881,29 @@ function buildFragmentPayload() {
           std_min_turn: Number(c.data.std_min_turn || 8),
         });
       } else {
-        rearm_chains[src] = rearm_chains[src] || [];
-        if (!rearm_chains[src].includes(dst)) rearm_chains[src].push(dst);
+        pushRearmEdge(p, c, "rearm_armour");
+      }
+    }
+    const allUnits = flatten(STATE.trees.units);
+    const byTierCulture = {};
+    for (const n of allUnits) {
+      if (n.data && n.data.armour_tier && n.data.culture_group) {
+        const k = `${n.data.culture_group}::${n.data.armour_tier}`;
+        byTierCulture[k] = byTierCulture[k] || [];
+        byTierCulture[k].push(n);
+      }
+    }
+    for (const peers of Object.values(byTierCulture)) {
+      for (const a of peers) {
+        for (const b of peers) {
+          if (a.id !== b.id) pushRearmEdge(a, b, "rearm_weapon");
+        }
       }
     }
     return {
-      custom_units: flatten(STATE.trees.units).map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })),
+      custom_units: allUnits.map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })),
       rearm_chains,
+      rearm_edges,
       upgrade_chains,
     };
   }

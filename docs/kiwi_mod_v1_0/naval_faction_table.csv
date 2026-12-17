@@ -1,0 +1,32 @@
+﻿ship_id,name_zh,category,tier,family,status,eng0,sco0,ire0,fra0,fla0,cas0,ara0,por0,ven0,mil0,gen0,sic0,pap0,hre0,hun0,den0,nor0,swe0,pol0,lit0,teu0,rus0,kie0,bul0,elo0,hos0,tem0,byz0,geo0,arm0,tur0,egy0,moo0,hed0,mon0,ilk0,tim0,slave
+std_longboat,維京／北方長船,aor_,T1,nordic_baltic,existing_in_db,YES,YES,YES,,,,,,,,,,,,,YES,YES,YES,,,,Ushkuy,Monoxyla,,,,,,,,,,,,,,,
+grp_knarr,卡爾遠洋運輸船,grp_,T1,nordic_baltic,historical_gap_new,,YES,YES,,,,,,,,,,,,,YES,YES,YES,,,,,,,,,,,,,,,,,,,,
+grp_dragon_boat,維京龍頭戰船,grp_,T2,nordic_baltic,existing_in_db,,,,,,,,,,,,,,,,Drage,Dreki,Drakskepp,,,,,,,,,,,,,,,,,,,,
+grp_ladya,羅斯連桅划槳船 (Ladya),grp_,T1,baltic_slavic_rus,existing_in_db,,,,,,,,,,,,,,,,,,,YES,YES,,YES,YES,YES,,,,,,,,,,,,,,
+aor_chaika,哥薩克柴卡快艇 (Chaika),aor_,T2,baltic_slavic_rus,existing_in_db,,,,,,,,,,,,,,,,,,,YES,YES,,,YES,,,,,,,,,,,,YES,,,
+std_cog,柯克帆船 (Cog),std_,T1,atlantic_north_sea,existing_in_db,YES,YES,YES,YES,Kog,Coca,YES,YES,YES,YES,YES,YES,YES,Kogge,YES,YES,YES,YES,YES,YES,YES,,,,YES,YES,YES,,,,,,,,,,,
+std_holk,霍爾克大帆船 (Holk),std_,T2,atlantic_north_sea,existing_in_db,YES,YES,,YES,YES,YES,,YES,,,,,,Kraweel / Holk,,YES,YES,YES,YES,,YES,,,,,,,,,,,,,,,,,
+std_gun_holk,武裝火砲霍爾克 (Gun Holk),std_,T3,atlantic_north_sea,existing_in_db,YES,YES,,YES,YES,,,,,,,,,YES,,YES,,YES,YES,,YES,,,,,,,,,,,,,,,,,
+std_caravel,卡拉維爾快帆船 (Caravel),std_,T2,iberian_atlantic_med,existing_in_db,YES,,,Caravelle,YES,Carabela,YES,Caravela,YES,,YES,YES,YES,,,,,,,,,,,,,YES,,,,,,,,,,,,
+std_carrack,克拉克帆船 (Carrack),std_,T3,iberian_atlantic_med,existing_in_db,YES,YES,,Caraque,YES,Carraca,YES,Nau,Nave Tonda,,YES,YES,YES,YES,,,,,,,,,,,YES,YES,YES,,,,,,,,,,,
+grp_grande_carrack,巨型克拉克旗艦 (Grande Carrack),grp_,T3,iberian_atlantic_med,existing_in_db,YES,,,YES,YES,YES,,Grande Nau,YES,,YES,,,,,,,,,,,,,,,Santa Anna,,,,,,,,,,,,
+std_galleon,蓋倫戰艦 (Galleon),std_,T4,atlantic_north_sea,historical_gap_new,YES,YES,,Galion,YES,Galeón,YES,Galeão,Galeone,,YES,,,YES,,YES,,YES,YES,,,,,,,,,,,,,,,,,,,
+grp_fleute,弗萊特遠洋商戰船 (Fleute),grp_,T4,atlantic_north_sea,existing_in_db,YES,,,YES,Fluit,,,,,,,,,YES,,YES,,YES,,,,,,,,,,,,,,,,,,,,
+grp_pinasse,輕型三桅帆船 (Pinasse),grp_,T4,atlantic_north_sea,existing_in_db,Pinnace,,,YES,Pinas,,,,,,,,,YES,,YES,,YES,,,,,,,,,,,,,,,,,,,,
+grp_kaffenkahn,內河平底駁船 (Kaffenkahn / Laedine),grp_,T2,atlantic_north_sea,existing_in_db,,,,,YES,,,,,,,,,YES,,,,,YES,,YES,,,,,,,,,,,,,,,,,
+std_galley,地中海漿帆戰艦 (Galley),std_,T1,italian_mediterranean,existing_in_db,,,,YES,,YES,Galera,YES,Galea Sottile,YES,YES,YES,YES,,YES,,,,,,,,,YES,YES,YES,YES,YES,YES,YES,Kadırga,YES,YES,,,,,
+std_galiot,輕型快槳船 (Galiot),std_,T1,italian_mediterranean,existing_in_db,,,,,,,YES,,Galeotta,,YES,YES,,,,,,,,,,,,,,YES,,YES,,,Kalita,YES,YES,,,,,
+std_war_galley,重裝漿帆戰艦 (War Galley / Galea Bastarda),std_,T2,italian_mediterranean,existing_in_db,,,,YES,,YES,YES,,Galea Bastarda,,YES,YES,YES,,,,,,,,,,,,YES,YES,YES,YES,,,Baştarda,YES,YES,,,,,
+grp_galleass,加萊賽重砲戰艦 (Galleass / Galea Grosa),grp_,T3,italian_mediterranean,existing_in_db,,,,,,Galeaza,YES,,Galeazza,,YES,YES,YES,,,,,,,,,,,,,YES,,,,,Mavna,,,,,,,
+grp_lanternas,提燈旗艦漿帆船 (Lanternas),grp_,T3,italian_mediterranean,existing_in_db,,,,,,,YES,,Galea Capitana,,YES,YES,YES,,,,,,,,,,,,,YES,,,,,Fenerli Kadırga,,,,,,,
+grp_dromon,拜占庭德羅蒙戰艦 (Dromon),grp_,T2,byzantine_black_sea,existing_in_db,,,,,,,,,YES,,,YES,,,,,,,,,,,,YES,,,,YES,YES,YES,,,,,,,,
+grp_ousiakon,拜占庭奧西亞康輕戰船 (Ousiakon),grp_,T1,byzantine_black_sea,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,YES,,,,YES,YES,,,,,,,,,
+grp_pamphilon,拜占庭帕姆菲倫中戰船 (Pamphilon),grp_,T2,byzantine_black_sea,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES,YES,YES,,,,,,,,
+grp_fusta,地中海突擊快槳船 (Fusta),grp_,T2,islamic_med_red_sea,historical_gap_new,,,,,,,YES,,,,,YES,,,,,,,,,,,,,,YES,,,,,YES,YES,YES,,,,,YES
+grp_xebec,謝貝克三桅三角帆船 (Xebec),grp_,T4,islamic_med_red_sea,historical_gap_new,,,,Chebec,,Jabeque,YES,,,,,YES,,,,,,,,,,,,,,,,,,,YES,YES,YES,,,,,
+std_dhow,阿拉伯單桅三角帆船 (Dhow),std_,T1,islamic_med_red_sea,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES,YES,YES,YES,YES,YES,YES,
+std_baghlah,大型阿拉伯帆船 (Baghlah),std_,T2,islamic_med_red_sea,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES,YES,YES,YES,,YES,YES,
+std_fire_ship,縱火船 (Fire Ship),std_,T3,special,existing_in_db,YES,,,YES,YES,YES,YES,YES,YES,,YES,YES,,,,,,,,,,,,,,YES,,Greek Fire Ship,,,YES,YES,,,,,,
+merc_cog,傭兵柯克帆船,merc_,T1,mercenary_pirate,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES
+merc_galley,傭兵漿帆戰艦,merc_,T1,mercenary_pirate,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES
+pirate_ship,海盜帆船／海盜漿帆,aor_,T1,mercenary_pirate,existing_in_db,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,YES

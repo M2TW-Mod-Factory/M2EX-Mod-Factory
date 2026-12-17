@@ -6,6 +6,8 @@ bone-index compatibility against `.mesh` rig classifications (`classify_mesh_rig
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import struct
 from typing import Any
@@ -14,6 +16,7 @@ from .cas_idx import read_pack_anim_entry, read_skeleton_dat_entry
 
 _BONE_RE = re.compile(rb"bone_[A-Za-z0-9_]+")
 _SKEL_TYPE_RE = re.compile(r"^type\s+(\S+)", re.I)
+_SKEL_PARENT_RE = re.compile(r"^parent\s+(\S+)", re.I)
 _CAS_PATH_RE = re.compile(r"([^\s,;]+\.cas)\b", re.I)
 _EVT_PATH_RE = re.compile(r"-evt:([^\s,;]+\.evt)\b", re.I)
 _ATTACK_SUCCESS_RE = re.compile(r"^anim\s+(\S*(?:attack|slash|stab|bash)\S*_success)\b", re.I)
@@ -79,8 +82,8 @@ def parse_cas_skeleton_bytes(raw: bytes, *, rel_path: str = "") -> dict[str, Any
     }
 
 
-def parse_descr_skeleton_text(text: str) -> dict[str, dict[str, Any]]:
-    """Parse `descr_skeleton.txt` into `{skel_name_lower: {name, default_cas, cas_paths, slots}}`."""
+def parse_descr_skeleton_text(text: str, *, resolve_parents: bool = True) -> dict[str, dict[str, Any]]:
+    """Parse `descr_skeleton.txt` into `{skel_name_lower: {name, parent, default_cas, cas_paths, slots, raw_slot_count}}`."""
     out: dict[str, dict[str, Any]] = {}
     cur: dict[str, Any] | None = None
 
@@ -91,9 +94,14 @@ def parse_descr_skeleton_text(text: str) -> dict[str, dict[str, Any]]:
         m_type = _SKEL_TYPE_RE.match(s)
         if m_type:
             raw_name = m_type.group(1)
-            cur = {"name": raw_name, "default_cas": None, "cas_paths": [], "slots": {}}
+            cur = {"name": raw_name, "parent": None, "default_cas": None, "cas_paths": [], "slots": {}}
             out[raw_name.lower()] = cur
             continue
+        if cur is not None:
+            m_par = _SKEL_PARENT_RE.match(s)
+            if m_par:
+                cur["parent"] = m_par.group(1).lower()
+                continue
         if cur is not None and s.lower().startswith("anim"):
             m_cas = _CAS_PATH_RE.search(s)
             if m_cas:
@@ -107,6 +115,37 @@ def parse_descr_skeleton_text(text: str) -> dict[str, dict[str, Any]]:
                     cur["slots"].setdefault(slot_name, rel)
                     if slot_name == "default" and cur["default_cas"] is None:
                         cur["default_cas"] = rel
+
+    for entry in out.values():
+        entry["raw_slot_count"] = len(entry["slots"])
+
+    if resolve_parents:
+        merged_cache: dict[str, dict[str, str]] = {}
+
+        def _merge_slots(key: str, visiting: set[str]) -> dict[str, str]:
+            if key in merged_cache:
+                return merged_cache[key]
+            if key in visiting or key not in out:
+                return {}
+            visiting.add(key)
+            par = out[key].get("parent")
+            base = dict(_merge_slots(par, visiting)) if par else {}
+            base.update(out[key]["slots"])
+            merged_cache[key] = base
+            return base
+
+        for k, entry in out.items():
+            merged = _merge_slots(k, set())
+            entry["slots"] = merged
+            if entry["default_cas"] is None and "default" in merged:
+                entry["default_cas"] = merged["default"]
+            if merged:
+                existing = set(entry["cas_paths"])
+                for rel in merged.values():
+                    if rel not in existing:
+                        entry["cas_paths"].append(rel)
+                        existing.add(rel)
+
     return out
 
 
@@ -251,7 +290,15 @@ def parse_skeleton_hierarchy_bytes(raw: bytes) -> dict[str, Any]:
         else:
             b["local_pos"] = list(b["world_pos"])
 
-    return {"valid": True, "bone_count": len(bones), "bones": bones}
+    topo = [[b["name"], b["parent"]] for b in bones]
+    topo_sha256 = hashlib.sha256(json.dumps(topo).encode("utf-8")).hexdigest()
+    return {
+        "valid": True,
+        "bone_count": len(bones),
+        "topo_sha256": topo_sha256[:12],
+        "topo_sha256_full": topo_sha256,
+        "bones": bones,
+    }
 
 
 def parse_pack_anim_bytes(raw: bytes) -> dict[str, Any]:

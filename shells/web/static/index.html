@@ -93,6 +93,7 @@
   <button class="nav-btn" onclick="switchTab('uipreview', this)">🖼️ 遊戲內 UI 視覺預覽</button>
   <button class="nav-btn" onclick="switchTab('acceptance', this)">🧪 實機驗收與 Log Trace</button>
   <button class="nav-btn" onclick="switchTab('toolkit', this)">🛠️ 深度健檢與修復工具</button>
+  <button class="nav-btn" onclick="switchTab('meshxref', this)">🧬 Mesh 跨 Mod 反查</button>
   <div class="proj-box">
     <label>目前專案 DB (Active Project)</label>
     <select id="pdbActiveSelect" onchange="onProjectSelected()"></select>
@@ -302,6 +303,43 @@ C. 折衷議會妥協 (Compromise Diet) | 穩定度 +1、金庫 +1500</textarea>
           <button class="btn" onclick="loadSquirrelApiCatalog()">📘 Squirrel API 字典</button>
         </div>
         <pre class="log-box" id="toolkitResult" style="min-height:260px;">就緒。輸入 Mod 路徑後點擊上方工具。</pre>
+      </div>
+    </section>
+
+    <!-- TAB 7: MESH CROSS-MOD REVERSE LOOKUP -->
+    <section id="tab-meshxref" class="tab">
+      <div class="card">
+        <h3>🧬 Mesh 跨 Mod 兵種反查（SHA256 ↔ 來源 Mod ↔ 兵種歸納）</h3>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr 0.8fr 0.7fr auto;gap:8px;align-items:end;margin-bottom:10px;">
+          <div class="field"><label>關鍵字（兵種名 / 路徑 / SHA256）</label><input id="mxQuery" placeholder="例：mongol, hussaria, knight" onkeydown="if(event.key==='Enter')searchMeshCrossrefs(0)" /></div>
+          <div class="field"><label>限定 Mod ID（選填）</label><input id="mxModId" placeholder="例：rocss_m2ex@1.00" /></div>
+          <div class="field"><label>骨架系</label>
+            <select id="mxRig">
+              <option value="">全部</option>
+              <option value="humanoid_std">humanoid_std</option>
+              <option value="non_humanoid_or_prop">non_humanoid_or_prop</option>
+              <option value="unparsed">unparsed</option>
+            </select>
+          </div>
+          <div class="field"><label>最少跨 Mod 數</label><input id="mxMinMods" type="number" min="0" value="2" /></div>
+          <button class="btn btn-primary" onclick="searchMeshCrossrefs(0)">🔍 查詢</button>
+        </div>
+        <div class="row" style="gap:8px;margin-bottom:10px;align-items:center;">
+          <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="mxOnlyUnits" checked /> 僅顯示有關聯兵種的 Mesh
+          </label>
+          <button class="btn" onclick="exportMeshCrossrefFiles()">💾 匯出全庫對照表 (JSON + CSV)</button>
+          <span id="mxMeta" class="badge">尚未查詢</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:12px;">
+          <div style="overflow:auto;max-height:480px;border:1px solid var(--border);border-radius:8px;">
+            <table>
+              <thead><tr><th>Mesh / 原始路徑</th><th>跨 Mod / 兵種數</th><th>自動歸納標籤</th></tr></thead>
+              <tbody id="mxTableBody"><tr><td colspan="3" style="color:var(--muted);">點擊「查詢」開始檢索。</td></tr></tbody>
+            </table>
+          </div>
+          <pre class="log-box" id="mxDetailBox" style="min-height:320px;max-height:480px;">點選左側任一 Mesh，這裡會列出它在每個 Mod 對應的兵種與勢力。</pre>
+        </div>
       </div>
     </section>
   </div>
@@ -766,6 +804,79 @@ async function loadSquirrelApiCatalog() {
     const r = await api("/api/rocss/squirrel-api-symbols");
     out.textContent = `頂層符號: ${r.top_level_count} | 類別: ${r.class_count} | 方法: ${r.method_count}\n\n` + JSON.stringify(r, null, 2);
   } catch (e) { out.textContent = "❌ " + e.message; }
+}
+
+let _mxItems = [];
+async function searchMeshCrossrefs(offset = 0) {
+  const q = document.getElementById("mxQuery").value.trim();
+  const mod_id = document.getElementById("mxModId").value.trim();
+  const rig_family = document.getElementById("mxRig").value;
+  const min_mods = document.getElementById("mxMinMods").value || "0";
+  const only_with_units = document.getElementById("mxOnlyUnits").checked;
+  const meta = document.getElementById("mxMeta");
+  const tbody = document.getElementById("mxTableBody");
+  meta.textContent = "⏳ 查詢中...";
+  try {
+    const qs = new URLSearchParams({ q, mod_id, rig_family, min_mods, only_with_units, limit: "40", offset: String(offset) });
+    const r = await api("/api/catalog/meshes?" + qs.toString());
+    _mxItems = r.items || [];
+    meta.textContent = `符合 ${r.total} 筆（顯示 ${_mxItems.length} 筆）`;
+    if (!_mxItems.length) {
+      tbody.innerHTML = `<tr><td colspan="3" style="color:var(--muted);">沒有符合條件的 Mesh。</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = _mxItems.map((it, idx) => {
+      const inf = it.inferred || {};
+      const tags = [...(inf.categories || []), ...(inf.unit_classes || []), ...(inf.top_factions || []).slice(0, 4)].join(", ");
+      const path = it.base_path || it.sample_rel_path || it.sha256.slice(0, 12);
+      const lodBadge = it.lod_count > 1 ? ` · ${it.lod_count} LODs` : "";
+      return `<tr style="cursor:pointer;" onclick="showMeshDetail(${idx})">
+        <td><div style="font-size:12px;word-break:break-all;">${path}</div><div style="font-size:11px;color:var(--muted);">${it.sha256.slice(0, 14)}… · ${it.rig_family}${lodBadge}</div></td>
+        <td>${it.unit_mod_count} Mod / ${it.unit_count} 兵種<br/><span style="font-size:11px;color:var(--muted);">(檔引用 ${it.mod_count} Mod)</span></td>
+        <td style="font-size:11px;">${tags || "-"}</td>
+      </tr>`;
+    }).join("");
+    showMeshDetail(0);
+  } catch (e) {
+    meta.textContent = "❌ " + e.message;
+  }
+}
+
+function showMeshDetail(idx) {
+  const it = _mxItems[idx];
+  if (!it) return;
+  const lodEntries = Object.entries(it.lods || {}).map(([k, v]) => `${k}: ${v}`).join("\n  ");
+  const lines = [
+    `代表 SHA256: ${it.sha256}`,
+    `基礎路徑: ${it.base_path || it.sample_rel_path || "-"}`,
+    `骨架系 (rig_family): ${it.rig_family} | 主要來源: ${it.primary_mod_id} | LOD 數: ${it.lod_count || 1}`,
+    lodEntries ? `包含 LOD:\n  ${lodEntries}` : "",
+    `自動歸納: 類別=${(it.inferred?.categories || []).join(",")} | 職能=${(it.inferred?.unit_classes || []).join(",")} | 常見勢力=${(it.inferred?.top_factions || []).join(",")}`,
+    `關鍵字: ${(it.inferred?.keywords || []).join(", ")}`,
+    "",
+    "=== 各 Mod 對應兵種 ===",
+  ];
+  for (const [m, us] of Object.entries(it.usages_by_mod || {})) {
+    lines.push(`• ${m}:`);
+    for (const u of us) {
+      lines.push(`   - ${u.unit_key} [${u.category}/${u.unit_class}] (${(u.ownership || []).join(",")})`);
+    }
+  }
+  lines.push("", "=== 各 Mod 原始路徑 ===");
+  for (const [m, ps] of Object.entries(it.mods_paths || {})) {
+    lines.push(`• ${m}: ${ps.join(" | ")}`);
+  }
+  document.getElementById("mxDetailBox").textContent = lines.join("\n");
+}
+
+async function exportMeshCrossrefFiles() {
+  const box = document.getElementById("mxDetailBox");
+  box.textContent = "⏳ 正在匯出全庫 Mesh ↔ Mod/兵種對照表 (JSON + CSV)...";
+  try {
+    const r = await api("/api/catalog/meshes/export", { method: "POST" });
+    box.textContent = "✅ 匯出完成：\n" + JSON.stringify(r, null, 2);
+    toast("已匯出 Mesh 跨 Mod 對照表");
+  } catch (e) { box.textContent = "❌ " + e.message; }
 }
 
 function openCookModal() { document.getElementById("cookPipelineModal").classList.add("open"); }

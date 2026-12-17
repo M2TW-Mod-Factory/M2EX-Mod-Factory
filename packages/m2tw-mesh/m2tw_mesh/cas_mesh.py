@@ -315,6 +315,87 @@ def parse_cas_static_bytes(
     }
 
 
+def parse_cas_skinned_bytes(raw: bytes, *, rel_path: str = "") -> dict[str, Any]:
+    """Parse a skinned `.cas` character model (e.g. `models_strat/*.cas`) into bone-local geometry."""
+    sr = raw.find(b"Scene Root\x00")
+    if sr < 0:
+        return _invalid_result("missing_scene_root")
+    bones = list(re.finditer(rb"bone_[A-Za-z0-9_]+\x00", raw[sr:]))
+    start = (sr + bones[-1].end()) if bones else (sr + 11)
+    n = len(raw)
+
+    all_pos: list[float] = []
+    all_nrm: list[float] = []
+    all_uv: list[float] = []
+    all_bi: list[int] = []
+    all_idx: list[int] = []
+    mesh_names: list[str] = []
+    last_tail = start
+    cursor = start
+
+    for m in re.finditer(rb"([A-Za-z0-9_ -]{2,48})\x00", raw[start:]):
+        off = start + m.start()
+        if off < cursor or off < 4 or struct.unpack_from("<I", raw, off - 4)[0] != len(m.group(0)):
+            continue
+        hdr = off + len(m.group(0)) + 33
+        if hdr + 6 > n:
+            continue
+        vc, tc, huv, hvc = struct.unpack_from("<HHBB", raw, hdr)
+        if not (10 <= vc < 30000 and 10 <= tc < 40000 and huv in (0, 1) and hvc in (0, 1)):
+            continue
+        b_off = hdr + 6
+        pos_off = b_off + vc * 4
+        nrm_off = pos_off + vc * 12
+        idx_off = nrm_off + vc * 12
+        mat_off = idx_off + tc * 6
+        uv_off = mat_off + 4
+        tail_off = uv_off + (vc * 8 if huv else 0) + (vc * 4 if hvc else 0)
+        if tail_off > n:
+            continue
+        bone_indices = list(struct.unpack_from(f"<{vc}I", raw, b_off))
+        if max(bone_indices, default=0) >= max(1, len(bones) + 8):
+            continue
+        indices = list(struct.unpack_from(f"<{tc * 3}H", raw, idx_off))
+        if max(indices, default=0) >= vc:
+            continue
+        positions = list(struct.unpack_from(f"<{vc * 3}f", raw, pos_off))
+        normals = list(struct.unpack_from(f"<{vc * 3}f", raw, nrm_off))
+        uvs = list(struct.unpack_from(f"<{vc * 2}f", raw, uv_off)) if huv else [0.0] * (vc * 2)
+
+        base_v = len(all_bi)
+        all_bi.extend(bone_indices)
+        all_pos.extend(positions)
+        all_nrm.extend(normals)
+        all_uv.extend(uvs)
+        all_idx.extend(idx + base_v for idx in indices)
+        mesh_names.append(m.group(1).decode("ascii", errors="ignore"))
+        last_tail = tail_off
+        cursor = tail_off
+        break
+
+    if not all_bi or not all_idx:
+        return _invalid_result("no_skinned_mesh_node")
+
+    texs = [
+        tm.group(0).decode("ascii", errors="ignore").replace("\\", "/")
+        for tm in re.finditer(rb"textures[\\/][^\x00]+\.(?:tga|dds)", raw[last_tail:], re.I)
+    ]
+    return {
+        "valid": True,
+        "rel_path": rel_path,
+        "mesh_name": ",".join(mesh_names),
+        "bone_count": len(bones),
+        "vertex_count": len(all_bi),
+        "tri_count": len(all_idx) // 3,
+        "positions": all_pos,
+        "normals": all_nrm,
+        "uvs": all_uv,
+        "bone_indices": all_bi,
+        "indices": all_idx,
+        "texture_refs": texs,
+    }
+
+
 def parse_cas_static_file(path: Path, *, include_symbol: bool = True) -> dict[str, Any]:
     """Read and parse a static `.cas` building/prop file from disk."""
     try:
