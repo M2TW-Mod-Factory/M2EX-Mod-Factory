@@ -16,7 +16,7 @@
 | [../COPYRIGHT_AND_ASSETS.zh-TW.md](../COPYRIGHT_AND_ASSETS.zh-TW.md) | **版權與素材立場聲明** | Apache 2.0 授權、零第三方資產聲明與隔離保護機制 |
 | [planning/BACKLOG.zh-TW.md](planning/BACKLOG.zh-TW.md) | **待辦清單** | 已完成基建清單與執行項目 |
 | [guides/PLAIN_GUIDE.zh-TW.md](guides/PLAIN_GUIDE.zh-TW.md) | **白話版總覽指南** | 非技術用語的目標與能力總覽 |
-| [planning/HANDOFF_FOR_GEMINI_WEB.md](planning/HANDOFF_FOR_GEMINI_WEB.md) | **現況交接總覽** | 資料庫規模與模組整合摘要 |
+| [planning/HANDOFF_2026-12-19.md](planning/HANDOFF_2026-12-19.md) | **現況交接總覽（最新）** | `v0.7.2`、`b20`、`patch_01–05` 與 2026-12-19 心智圖重構現況 |
 
 ---
 
@@ -34,7 +34,7 @@
 ## 三、架構稽核與開發規劃
 
 - **架構稽核（`docs/architecture/`）**：[`ARCHITECTURE_CONVERGENCE.md`](architecture/ARCHITECTURE_CONVERGENCE.md)、[`ATOMICITY_AUDIT.md`](architecture/ATOMICITY_AUDIT.md)、[`SPEC_DRIFT_REPORT.md`](architecture/SPEC_DRIFT_REPORT.md)、[`PROJECT_ROADMAP_BLUEPRINT.md`](architecture/PROJECT_ROADMAP_BLUEPRINT.md)
-- **開發規劃（`docs/planning/`）**：[`BACKLOG.zh-TW.md`](planning/BACKLOG.zh-TW.md)、[`DEV_DIARY.md`](planning/DEV_DIARY.md)、[`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](planning/UI_ARCHITECTURE_AND_MOD_CORPUS.md)、[`DLV_KIWI_MASTER_PLAN.md`](planning/DLV_KIWI_MASTER_PLAN.md)、[`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)
+- **開發規劃（`docs/planning/`）**：[`BACKLOG.zh-TW.md`](planning/BACKLOG.zh-TW.md)、[`HANDOFF_2026-12-19.md`](planning/HANDOFF_2026-12-19.md)（最新）、[`DEV_DIARY.md`](planning/DEV_DIARY.md)、[`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](planning/UI_ARCHITECTURE_AND_MOD_CORPUS.md)、[`DLV_KIWI_MASTER_PLAN.md`](planning/DLV_KIWI_MASTER_PLAN.md)（歷史快照：[`HANDOFF_2026-12-12.md`](planning/HANDOFF_2026-12-12.md)、[`HANDOFF_FOR_GEMINI_WEB.md`](planning/HANDOFF_FOR_GEMINI_WEB.md)）
 - **`kiwi_mod_v1_0` 專案規格（`docs/kiwi_mod_v1_0/`）**：[`README.md`](kiwi_mod_v1_0/README.md)（含 38 勢力軍制、8 線科技／Re-arm、傭兵／海軍／攻城框架）
 
 ---

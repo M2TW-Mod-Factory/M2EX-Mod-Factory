@@ -35,15 +35,17 @@
   - Implemented `enrich_roles.py`, `mesh_crossref.py`, `/api/catalog/meshes`, Web UI mesh detail modal, and `tree_blueprint.html` 2D unit matrix generator.
 - [x] **`kiwi_mod_v1_0` Military Matrix, Faction Mechanics & Naval/Siege Blueprints ([`docs/kiwi_mod_v1_0/`](../kiwi_mod_v1_0/README.md))**
   - Completed `UNIT_MATRIX_AND_TECH_BIAS.md`, `TECH_GOODS_AND_REARM_SPEC.md`, 38-faction `military_systems/*.md`, `FACTION_UNIQUE_MECHANICS.md`, `ETHNICITIES.md`, `MERCENARIES_FRAMEWORK.md`, `NAVAL_FRAMEWORK.md`, `SIEGE_FRAMEWORK.md`, `KING_HERO_MESHES.md`, and `UI_ARCHITECTURE_AND_MOD_CORPUS.md`.
+- [x] **Mind-Map Blueprint Workbench Refactor (`shells/web/static/tree_blueprint.html`, 2026-12-19)**
+  - Switched to per-faction independent snapshots (`Project ▸ Faction`) with a **Clone Faction…** dialog (scope, keep/clear art links, ID prefix), cascade delete on building branches, split unit trees into **unidirectional tier upgrades (`→`)** + **lateral weapon-swap groups (`⇄`)**, and moved art packs/asset links into a dedicated single-item detail modal (`node --check` passed).
 
 ---
 
 ## 1. Remaining Active Backlog (True Open Items)
 
-- [ ] **Phase 1 PIM 3-Column UI & 2D Matrix Mesh Binding Pipeline**
-  - Implement the 3-column PIM matrix workbench, faction alias override table, and Vault 3D rapid pairing pipeline per [`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](UI_ARCHITECTURE_AND_MOD_CORPUS.md).
-- [ ] **Live `M2EX.exe` Runtime Verification (`E1`–`E8` Campaign Benchmarks)**
-  - Run `M2EX.exe` runtime benchmarks for fort 3D visuals (`E1`), 449-province turn timing (`E3`), multi-culture tags (`E4`), Teutonic->Prussia transition (`E5`), Squirrel save persistence (`E6`), building level checks (`E8`), and `kiwi_mod_v1_0` 981-province tech/re-arm playtests.
+- [ ] **Browser Verification of Refactored `tree_blueprint.html`**
+  - Exercise project/faction switching, clone-faction dialog, building branch cascade delete, lateral weapon add/delete, detail modal edits, and Project DB save/reload in a live browser.
+- [ ] **Log Live Playtest Results for `b20` and `kiwi_mod_v1_0` (`patch_05`)**
+  - Local exports already exist (`exports/teutonic_prussia_exp_b20.zip`, `exports/rearm_ui_test_mod.zip`, `exports/kiwi_mod_v1_0_patch_01–05.zip`); record the latest `system.log` findings and `E1`–`E8` status in docs.
 - [ ] **Multi-User Approval & Rollback Persistence**
   - Wire composable `campaign_block.json` merge history into persistent `multi_user` review/approval & rollback logs in `runtime.db` (optional future team workflow).
 - [ ] **Layer 4 Historical Mod Content Curation**

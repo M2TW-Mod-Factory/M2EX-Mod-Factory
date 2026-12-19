@@ -104,25 +104,92 @@
   }
   .toast {
     position: fixed; bottom: 16px; right: 16px; background: var(--panel-2); border: 1px solid var(--accent);
-    padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 99;
+    padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 200;
   }
+  .scope-bar {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+    border-radius: 8px; background: #0d1117; border: 1px solid var(--border);
+  }
+  .scope-bar select {
+    padding: 4px 7px; border-radius: 6px; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); font-size: 12px; font-weight: 600;
+  }
+  .weapon-strip {
+    display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 6px; padding-top: 5px;
+    border-top: 1px dashed rgba(88,166,255,0.28);
+  }
+  .weapon-chip {
+    display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600;
+    padding: 2px 6px; border-radius: 10px; background: rgba(88,166,255,0.12);
+    border: 1px solid rgba(88,166,255,0.4); color: #79c0ff; cursor: pointer;
+  }
+  .weapon-chip:hover { border-color: var(--accent); color: var(--text); }
+  .weapon-chip.selected { background: rgba(212,164,74,0.22); border-color: var(--accent); color: var(--accent); }
+  .weapon-chip.done { border-color: rgba(63,185,80,0.6); color: #7ee787; background: rgba(63,185,80,0.12); }
+  .mm-node-footer { display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.68); display: none;
+    align-items: center; justify-content: center; z-index: 150; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(680px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65); overflow: hidden;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+  }
+  .modal-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+  .modal-foot {
+    display: flex; justify-content: flex-end; gap: 8px; padding: 11px 16px;
+    border-top: 1px solid var(--border); background: var(--panel-2);
+  }
+  .detail-section {
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+    background: rgba(13,17,23,0.55);
+  }
+  .detail-section h4 { margin: 0 0 8px; font-size: 12px; color: var(--accent); letter-spacing: 0.3px; }
+  .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .field textarea {
+    width: 100%; min-height: 58px; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: #0d1117; color: var(--text); font-size: 12px; font-family: inherit; resize: vertical;
+  }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .radio-card {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: #0d1117; cursor: pointer; font-size: 12px; flex: 1;
+  }
+  .radio-card:hover { border-color: var(--accent); }
+  .hint-text { font-size: 11px; color: var(--muted); line-height: 1.45; }
+  .danger-text { color: var(--danger); }
+  @media (max-width: 720px) { .detail-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
     <a href="/" class="btn" style="text-decoration:none;">← 回主控台</a>
-    <strong>🌳 心智圖與關係整合工坊</strong>
+    <strong>🌳 心智圖藍圖工坊</strong>
+    <div class="scope-bar" title="1. 先選專案，再選獨立勢力快照">
+      <span style="font-size:11px;color:var(--muted);">專案</span>
+      <select id="pdbSelect" onchange="loadFromProjectDb()"></select>
+      <span style="color:var(--muted);">▸</span>
+      <span style="font-size:11px;color:var(--muted);">勢力</span>
+      <select id="factionSelect" onchange="switchFaction(this.value)"></select>
+      <button class="btn" style="padding:3px 7px;font-size:11px;" onclick="addFactionPrompt()" title="建立空白勢力">＋ 勢力</button>
+      <button class="btn" style="padding:3px 7px;font-size:11px;border-color:rgba(88,166,255,0.45);color:#79c0ff;" onclick="openCloneFactionModal()" title="從其他勢力複製建築／兵種結構後再微調">📋 複製勢力…</button>
+    </div>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種 / Re-arm 換裝樹</button>
-      <button class="tab-btn" onclick="switchTreeMode('buildings', this)">🏛️ 建築樹</button>
-      <button class="tab-btn" onclick="switchTreeMode('culture_religion', this)">⛪ 文化 / 宗教樹</button>
-      <button class="tab-btn" onclick="switchTreeMode('events', this)">📜 事件 / 轉國樹</button>
-      <button class="tab-btn link-tab" onclick="switchTreeMode('swimlane', this)">🔗 泳道混合整合</button>
+      <button class="tab-btn active" onclick="switchTreeMode('units', this)">⚔️ 兵種樹 (升階＋側向武器)</button>
+      <button class="tab-btn" onclick="switchTreeMode('buildings', this)">🏛️ 建築樹 (單項整枝拆)</button>
+      <button class="tab-btn" onclick="switchTreeMode('culture_religion', this)">⛪ 文化 / 宗教</button>
+      <button class="tab-btn" onclick="switchTreeMode('events', this)">📜 事件 / 轉國</button>
+      <button class="tab-btn link-tab" onclick="switchTreeMode('swimlane', this)">🔗 泳道整合</button>
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:8px;">
-    <select id="pdbSelect" onchange="loadFromProjectDb()" style="padding:6px 8px;border-radius:6px;background:#0d1117;color:var(--text);border:1px solid var(--border);font-size:12px;"></select>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
     <label style="font-size:11px;display:flex;align-items:center;gap:4px;color:var(--muted);cursor:pointer;">
       <input type="checkbox" id="autoSaveToggle" onchange="saveAutoSavePrefs()" /> Auto-Save
     </label>
@@ -133,7 +200,7 @@
       <option value="3600">1 小時</option>
     </select>
     <span id="dbSyncBadge" style="font-size:11px;color:var(--muted);">未連結 DB</span>
-    <button class="btn" onclick="exportCurrentFragment()">📄 匯出本分樹局部 JSON</button>
+    <button class="btn" onclick="exportCurrentFragment()">📄 匯出本分樹 JSON</button>
     <button class="btn btn-ok" onclick="pushToProjectDb()">🗄️ 寫入專案 DB</button>
   </div>
 </header>
@@ -156,96 +223,292 @@
 </div>
 <div class="toast" id="toast"></div>
 
+<div class="modal-backdrop" id="cloneFactionModal" onclick="if(event.target===this) closeCloneFactionModal();">
+  <div class="modal-card" style="width:min(520px,100%);">
+    <div class="modal-head">
+      <strong>📋 從其他勢力複製結構</strong>
+      <button class="btn" style="padding:3px 8px;" onclick="closeCloneFactionModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="hint-text" style="margin-bottom:10px;">
+        複製後目標勢力 <strong id="cloneTargetLabel" style="color:var(--accent);"></strong> 會擁有<strong>獨立快照</strong>，之後修改互不影響（不做母體繼承）。
+      </div>
+      <div class="field">
+        <label>來源勢力</label>
+        <select id="cloneSourceSelect"></select>
+      </div>
+      <div class="field">
+        <label>複製範圍</label>
+        <div class="chip-row">
+          <label class="radio-card"><input type="checkbox" id="cloneScopeBuildings" checked /> <div><strong>🏛️ 建築樹</strong><div class="hint-text">單項升級與分支結構</div></div></label>
+          <label class="radio-card"><input type="checkbox" id="cloneScopeUnits" checked /> <div><strong>⚔️ 兵種樹</strong><div class="hint-text">單向升階與側向武器群組</div></div></label>
+        </div>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:7px;font-size:12px;color:var(--muted);cursor:pointer;">
+          <input type="checkbox" id="cloneScopeMeta" /> 一併複製文化/宗教、事件與跨樹連線
+        </label>
+      </div>
+      <div class="field">
+        <label>美術包與單一 Item 細部連結</label>
+        <div class="chip-row">
+          <label class="radio-card"><input type="radio" name="cloneArtMode" value="keep" checked /> <div><strong>保留連結</strong><div class="hint-text">連同美術包／Mesh 參考抄過來，方便微調換皮</div></div></label>
+          <label class="radio-card"><input type="radio" name="cloneArtMode" value="clear" /> <div><strong>清空成待設定</strong><div class="hint-text">純抄結構與條件，所有項目設回草稿</div></div></label>
+        </div>
+      </div>
+      <div class="field">
+        <label>內部 ID 前綴（選填，避免撞名）</label>
+        <input id="clonePrefixInput" placeholder="例如：pru_ 或保留空白不改" />
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>寫入模式</label>
+        <div class="chip-row">
+          <label class="radio-card"><input type="radio" name="cloneWriteMode" value="replace" checked /> <div><strong>覆蓋勾選的分樹</strong><div class="hint-text">以來源勢力快照取代目前分樹</div></div></label>
+          <label class="radio-card"><input type="radio" name="cloneWriteMode" value="append" /> <div><strong>附加在現有節點後</strong><div class="hint-text">保留現有內容並新增副本</div></div></label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeCloneFactionModal()">取消</button>
+      <button class="btn btn-primary" onclick="executeCloneFaction()">確認複製</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="itemDetailModal" onclick="if(event.target===this) closeItemDetailModal();">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <strong id="detailModalTitle">🔎 單一 Item 細部設定</strong>
+        <div id="detailModalSub" class="hint-text"></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <a href="/composer.html" target="_blank" class="btn" style="text-decoration:none;font-size:11px;color:#79c0ff;border-color:rgba(88,166,255,0.4);">🎨 開啟 3D 紙娃娃 / Composer</a>
+        <button class="btn" style="padding:3px 8px;" onclick="closeItemDetailModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="itemDetailBody"></div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeItemDetailModal()">關閉</button>
+      <button class="btn btn-ok" onclick="saveItemDetailModal('done')">儲存並標記已打磨 🟢</button>
+      <button class="btn btn-primary" onclick="saveItemDetailModal()">儲存變更</button>
+    </div>
+  </div>
+</div>
+
 <script>
+function makeEmptyFactionPack(label) {
+  return {
+    label: label || "New Faction",
+    trees: { units: [], buildings: [], culture_religion: [], events: [] },
+    links: [],
+  };
+}
+
+function makeDefaultFactions() {
+  return {
+    teutonic_order: {
+      label: "條頓騎士團 (teutonic_order)",
+      trees: {
+        units: [
+          {
+            id: "u_t1", label: "波羅的海基礎步兵 (T1)", status: "done", x: 40, y: 110,
+            data: { type: "teu_t1_spear", dictionary: "Baltic_Spearmen", alias_name: "Baltic Spearmen", armour_tier: "T1", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order", cost_gold: 400, std_min_turn: 1, required_tech: "{}", goods_cost: '{"melee":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" },
+            weapons: [
+              { id: "uw_1", label: "長矛", status: "done", data: { type: "teu_t1_spear", dictionary: "Baltic_Spearmen", weapon_role: "spear_pike", class: "spearmen", category: "infantry", cost_gold: 250, xp_drop: 0, required_tech: "{}", goods_cost: '{"melee":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } },
+              { id: "uw_2", label: "弩手", status: "stub", data: { type: "teu_t1_xbow", dictionary: "Baltic_Crossbowmen", weapon_role: "crossbow", class: "missile", category: "infantry", cost_gold: 300, xp_drop: 1, required_tech: '{"ranged":10}', goods_cost: '{"melee":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } }
+            ],
+            children: [
+              {
+                id: "u_t2", label: "騎士團軍士 (T2)", status: "done", x: 350, y: 110,
+                data: { type: "teu_t2_sergeant", dictionary: "Teutonic_Order_Sergeants", alias_name: "Ordenssergeanten", armour_tier: "T2", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order", cost_gold: 450, std_min_turn: 6, required_tech: '{"metallurgy":15}', goods_cost: '{"melee":8,"armor":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" },
+                weapons: [
+                  { id: "uw_3", label: "劍盾", status: "done", data: { type: "teu_t2_sword", dictionary: "Teutonic_Order_Sergeants", weapon_role: "sword_shield", class: "heavy", category: "infantry", cost_gold: 350, xp_drop: 0, required_tech: '{"melee_short":15,"metallurgy":15}', goods_cost: '{"melee":8,"armor":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } },
+                  { id: "uw_4", label: "長槍", status: "stub", data: { type: "teu_t2_pike", dictionary: "Teutonic_Order_Pikemen", weapon_role: "spear_pike", class: "spearmen", category: "infantry", cost_gold: 350, xp_drop: 1, required_tech: '{"polearm":15,"metallurgy":15}', goods_cost: '{"melee":8,"armor":6,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } }
+                ],
+                children: [
+                  {
+                    id: "u_t3", label: "半板甲火繩軍 (T3)", status: "stub", x: 660, y: 110,
+                    data: { type: "teu_t3_musket", dictionary: "Prussian_Line_Musketeers", alias_name: "Musketiere", armour_tier: "T3", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order", cost_gold: 600, std_min_turn: 10, required_tech: '{"firearm":25,"metallurgy":35}', goods_cost: '{"firearm":10,"armor":12,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" },
+                    weapons: [
+                      { id: "uw_5", label: "火繩銃", status: "stub", data: { type: "teu_t3_musket", dictionary: "Prussian_Line_Musketeers", weapon_role: "firearm", class: "missile", category: "infantry", cost_gold: 480, xp_drop: 1, required_tech: '{"firearm":25}', goods_cost: '{"firearm":10,"armor":12,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } },
+                      { id: "uw_6", label: "雙手劍", status: "stub", data: { type: "teu_t3_2h", dictionary: "Order_Zweihander", weapon_role: "two_handed", class: "heavy", category: "infantry", cost_gold: 480, xp_drop: 1, required_tech: '{"melee_short":30}', goods_cost: '{"melee":10,"armor":12,"supply":4}', art_pack: "", mesh_sha256: "", unit_card_sha256: "" } }
+                    ],
+                    children: []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        buildings: [
+          {
+            id: "b_1", label: "兵營 I (town_watch)", status: "done", x: 40, y: 120,
+            data: { building: "barracks", level: "town_watch", cost: 600, turns: 2, requires_condition: "" },
+            children: [
+              {
+                id: "b_2", label: "兵營 II (city_barracks)", status: "stub", x: 350, y: 120,
+                data: { building: "barracks", level: "city_barracks", cost: 1200, turns: 3, requires_condition: "town_size >= large_town" },
+                children: [
+                  {
+                    id: "b_3", label: "兵營 III (armoury_barracks)", status: "stub", x: 660, y: 120,
+                    data: { building: "barracks", level: "armoury_barracks", cost: 2200, turns: 4, requires_condition: "tech: metallurgy >= 30" },
+                    children: []
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        culture_religion: [
+          {
+            id: "cr_1", label: "northern_european (北歐文化)", status: "done", x: 40, y: 70,
+            data: { kind: "culture", key: "northern_european" },
+            children: [
+              {
+                id: "cr_2", label: "catholic (天主教)", status: "done", x: 350, y: 70,
+                data: { kind: "religion", key: "catholic" },
+                children: []
+              }
+            ]
+          }
+        ],
+        events: [
+          {
+            id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub", x: 40, y: 120,
+            data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 3, settlement: "Thorn_Province", choice_title: "Secularization of Prussia", choice_body: "Proclaim the Duchy of Prussia?" },
+            children: []
+          }
+        ]
+      },
+      links: [
+        { kind: "condition", from_id: "cr_2", to_id: "b_1", requires_religion: "catholic", requires_culture: "northern_european", factions: "teutonic_order" },
+        { kind: "recruit", from_id: "b_1", to_id: "u_t1", initial: 2, max: 3, replenish: 0.5, factions: "teutonic_order", requires_religion: "" },
+        { kind: "recruit", from_id: "b_2", to_id: "u_t2", initial: 1, max: 3, replenish: 0.4, factions: "teutonic_order", requires_religion: "" }
+      ]
+    },
+    prussia: {
+      label: "普魯士公國 (prussia)",
+      trees: {
+        units: [],
+        buildings: [],
+        culture_religion: [
+          { id: "cr_p1", label: "protestant (新教)", status: "stub", x: 40, y: 70, data: { kind: "religion", key: "protestant" }, children: [] }
+        ],
+        events: []
+      },
+      links: []
+    }
+  };
+}
+
+const DEFAULT_FACTIONS = makeDefaultFactions();
 const STATE = {
   mode: "units", // units | buildings | culture_religion | events | swimlane
+  activeFaction: "teutonic_order",
+  factions: DEFAULT_FACTIONS,
   selectedId: null,
+  selectedWeaponId: null,
   selectedEdgeIdx: null,
   focusMode: true,
   linkSourceId: null,
   view: { panX: 30, panY: 64, zoom: 0.95 },
-  trees: {
-    units: [
-      {
-        id: "u_1", label: "Baltic Spearmen", status: "done", x: 40, y: 120,
-        data: { type: "Baltic Spearmen", dictionary: "Baltic_Spearmen", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 10, ownership: "teutonic_order, prussia", edge_type: "upgrade", cost_gold: 400, std_min_turn: 8 },
-        children: [
-          {
-            id: "u_2", label: "Prussian Line Musketeers", status: "stub", x: 340, y: 50,
-            data: { type: "Prussian Line Musketeers", dictionary: "Prussian_Line_Musketeers", template_unit: "Arquebusiers", category: "infantry", class: "missile", attack: 14, defence: 7, ownership: "teutonic_order, prussia", edge_type: "rearm", cost_gold: 350, std_min_turn: 10 },
-            children: [
-              {
-                id: "u_3", label: "Prussian Grenadiers", status: "stub", x: 640, y: 50,
-                data: { type: "Prussian Grenadiers", dictionary: "Prussian_Grenadiers", template_unit: "Hand Gunners", category: "infantry", class: "missile", attack: 16, defence: 9, ownership: "prussia", edge_type: "upgrade", cost_gold: 600, std_min_turn: 12 },
-                children: []
-              }
-            ]
-          },
-          {
-            id: "u_4", label: "Teutonic Order Sergeants", status: "done", x: 340, y: 200,
-            data: { type: "Teutonic Order Sergeants", dictionary: "Teutonic_Order_Sergeants", template_unit: "Armored Sergeants", category: "infantry", class: "heavy", attack: 11, defence: 15, ownership: "teutonic_order, prussia", edge_type: "upgrade", cost_gold: 450, std_min_turn: 6 },
-            children: []
-          }
-        ]
-      }
-    ],
-    buildings: [
-      {
-        id: "b_1", label: "barracks (town_watch)", status: "done", x: 40, y: 120,
-        data: { building: "barracks", level: "town_watch", cost: 600, turns: 2 },
-        children: [
-          {
-            id: "b_2", label: "barracks (city_barracks)", status: "stub", x: 340, y: 120,
-            data: { building: "barracks", level: "city_barracks", cost: 1200, turns: 3 },
-            children: []
-          }
-        ]
-      }
-    ],
-    culture_religion: [
-      {
-        id: "cr_1", label: "northern_european (北歐文化)", status: "done", x: 40, y: 70,
-        data: { kind: "culture", key: "northern_european" },
-        children: [
-          {
-            id: "cr_2", label: "catholic (天主教)", status: "done", x: 340, y: 70,
-            data: { kind: "religion", key: "catholic" },
-            children: []
-          }
-        ]
-      }
-    ],
-    events: [
-      {
-        id: "e_1", label: "Secularization of Prussia (Turn 3)", status: "stub", x: 40, y: 120,
-        data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 3, settlement: "Thorn_Province", choice_title: "Secularization of Prussia", choice_body: "Proclaim the Duchy of Prussia?" },
-        children: []
-      }
-    ]
-  },
-  // Cross-tree edges (泳道關係連線)
-  links: [
-    { kind: "condition", from_id: "cr_2", to_id: "b_1", requires_religion: "catholic", requires_culture: "northern_european", factions: "teutonic_order, prussia" },
-    { kind: "recruit", from_id: "b_1", to_id: "u_1", initial: 2, max: 3, replenish: 0.5, factions: "teutonic_order, prussia", requires_religion: "" },
-    { kind: "recruit", from_id: "b_2", to_id: "u_2", initial: 1, max: 3, replenish: 0.4, factions: "prussia", requires_religion: "" }
-  ]
+  trees: DEFAULT_FACTIONS.teutonic_order.trees,
+  links: DEFAULT_FACTIONS.teutonic_order.links,
 };
+
+function ensureFactionPack(factionId) {
+  if (!STATE.factions[factionId]) {
+    STATE.factions[factionId] = makeEmptyFactionPack(factionId);
+  }
+  const p = STATE.factions[factionId];
+  p.trees = p.trees || {};
+  for (const dom of ["units", "buildings", "culture_religion", "events"]) {
+    if (!Array.isArray(p.trees[dom])) p.trees[dom] = [];
+  }
+  if (!Array.isArray(p.links)) p.links = [];
+  return p;
+}
+
+function bindActiveFactionRefs() {
+  const pack = ensureFactionPack(STATE.activeFaction);
+  STATE.trees = pack.trees;
+  STATE.links = pack.links;
+}
+
+function renderFactionSelector() {
+  const sel = document.getElementById("factionSelect");
+  if (!sel) return;
+  const keys = Object.keys(STATE.factions);
+  if (!keys.length) {
+    STATE.factions["default_faction"] = makeEmptyFactionPack("default_faction");
+    STATE.activeFaction = "default_faction";
+  } else if (!STATE.factions[STATE.activeFaction]) {
+    STATE.activeFaction = keys[0];
+  }
+  bindActiveFactionRefs();
+  sel.innerHTML = Object.entries(STATE.factions)
+    .map(([k, v]) => `<option value="${escAttr(k)}" ${k === STATE.activeFaction ? "selected" : ""}>${escHtml(v.label || k)}</option>`)
+    .join("");
+}
+
+function switchFaction(factionId) {
+  if (!factionId || !STATE.factions[factionId]) return;
+  STATE.activeFaction = factionId;
+  STATE.selectedId = null;
+  STATE.selectedWeaponId = null;
+  STATE.selectedEdgeIdx = null;
+  STATE.linkSourceId = null;
+  bindActiveFactionRefs();
+  render();
+  toast(`已切換勢力：${STATE.factions[factionId].label || factionId}`);
+}
+
+function addFactionPrompt() {
+  const raw = prompt("輸入新勢力代碼（建議四碼或英文小寫，例：eng0 / fra0 / pru1）：", "");
+  if (!raw) return;
+  const id = raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  if (!id) return;
+  if (STATE.factions[id]) { toast("此勢力已存在，已直接切換過去"); switchFaction(id); return; }
+  const label = prompt("輸入勢力顯示名稱：", id) || id;
+  STATE.factions[id] = makeEmptyFactionPack(label);
+  STATE.activeFaction = id;
+  STATE.selectedId = null;
+  STATE.selectedWeaponId = null;
+  bindActiveFactionRefs();
+  renderFactionSelector();
+  render();
+  toast(`已建立空白勢力「${label}」，可用「複製勢力…」快速導入結構`);
+}
+
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function escAttr(s) {
+  return escHtml(s).replace(/"/g, "&quot;");
+}
 
 function toast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.style.display = "block";
-  setTimeout(() => { t.style.display = "none"; }, 2500);
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(() => { t.style.display = "none"; }, 2800);
 }
 
 function uid(prefix) { return prefix + "_" + Math.random().toString(36).slice(2, 8); }
 
 function flatten(nodes, out = []) {
-  for (const n of nodes) {
+  for (const n of (nodes || [])) {
     out.push(n);
     if (n.children && n.children.length) flatten(n.children, out);
   }
   return out;
+}
+
+function collectSubtreeIds(node, set = new Set()) {
+  if (!node) return set;
+  set.add(node.id);
+  for (const c of (node.children || [])) collectSubtreeIds(c, set);
+  return set;
 }
 
 function allTreeNodesWithDomain() {
@@ -257,7 +520,7 @@ function allTreeNodesWithDomain() {
 }
 
 function findNode(nodes, id) {
-  for (const n of nodes) {
+  for (const n of (nodes || [])) {
     if (n.id === id) return n;
     if (n.children) {
       const f = findNode(n.children, id);
@@ -275,6 +538,11 @@ function findAnyNode(id) {
   return null;
 }
 
+function findWeaponVariant(unitNode, weaponId) {
+  if (!unitNode || !Array.isArray(unitNode.weapons)) return null;
+  return unitNode.weapons.find(w => w.id === weaponId) || null;
+}
+
 function removeNode(nodes, id) {
   const idx = nodes.findIndex(n => n.id === id);
   if (idx >= 0) { nodes.splice(idx, 1); return true; }
@@ -282,6 +550,126 @@ function removeNode(nodes, id) {
     if (n.children && removeNode(n.children, id)) return true;
   }
   return false;
+}
+
+const ART_DETAIL_KEYS = ["art_pack", "mesh_sha256", "diffuse_sha256", "normal_sha256", "unit_card_sha256", "officer_mesh", "portrait_sha256"];
+
+function cloneSubtree(nodes, prefix, artMode, idMap) {
+  return (nodes || []).map(n => {
+    const newId = uid(n.id.split("_")[0] || "n");
+    idMap[n.id] = newId;
+    const dataCopy = JSON.parse(JSON.stringify(n.data || {}));
+    if (prefix) {
+      if (dataCopy.type) dataCopy.type = prefix + dataCopy.type;
+      if (dataCopy.dictionary) dataCopy.dictionary = prefix + dataCopy.dictionary;
+      if (dataCopy.level) dataCopy.level = prefix + dataCopy.level;
+    }
+    if (artMode === "clear") {
+      for (const k of ART_DETAIL_KEYS) {
+        if (k in dataCopy) dataCopy[k] = "";
+      }
+    }
+    if ("ownership" in dataCopy) dataCopy.ownership = STATE.activeFaction;
+    const weaponsCopy = Array.isArray(n.weapons) ? n.weapons.map(w => {
+      const wd = JSON.parse(JSON.stringify(w.data || {}));
+      if (prefix) {
+        if (wd.type) wd.type = prefix + wd.type;
+        if (wd.dictionary) wd.dictionary = prefix + wd.dictionary;
+      }
+      if (artMode === "clear") {
+        for (const k of ART_DETAIL_KEYS) {
+          if (k in wd) wd[k] = "";
+        }
+      }
+      return { id: uid("uw"), label: w.label, status: artMode === "clear" ? "stub" : w.status, data: wd };
+    }) : [];
+    return {
+      id: newId,
+      label: n.label,
+      status: artMode === "clear" ? "stub" : n.status,
+      x: n.x || 40,
+      y: n.y || 80,
+      data: dataCopy,
+      weapons: weaponsCopy,
+      children: cloneSubtree(n.children || [], prefix, artMode, idMap),
+    };
+  });
+}
+
+function openCloneFactionModal() {
+  const others = Object.keys(STATE.factions).filter(k => k !== STATE.activeFaction);
+  if (!others.length) {
+    toast("目前沒有其他勢力可複製，請先按「＋ 勢力」建立");
+    return;
+  }
+  const srcSel = document.getElementById("cloneSourceSelect");
+  srcSel.innerHTML = others.map(k => `<option value="${escAttr(k)}">${escHtml(STATE.factions[k].label || k)}</option>`).join("");
+  document.getElementById("cloneTargetLabel").textContent = STATE.factions[STATE.activeFaction]?.label || STATE.activeFaction;
+  document.getElementById("clonePrefixInput").value = "";
+  document.getElementById("cloneFactionModal").classList.add("open");
+}
+
+function closeCloneFactionModal() {
+  document.getElementById("cloneFactionModal").classList.remove("open");
+}
+
+function executeCloneFaction() {
+  const srcId = document.getElementById("cloneSourceSelect").value;
+  const srcPack = STATE.factions[srcId];
+  if (!srcPack) return;
+  const wantB = document.getElementById("cloneScopeBuildings").checked;
+  const wantU = document.getElementById("cloneScopeUnits").checked;
+  const wantM = document.getElementById("cloneScopeMeta").checked;
+  if (!wantB && !wantU && !wantM) {
+    alert("請至少勾選一項複製範圍");
+    return;
+  }
+  const artMode = document.querySelector('input[name="cloneArtMode"]:checked')?.value || "keep";
+  const writeMode = document.querySelector('input[name="cloneWriteMode"]:checked')?.value || "replace";
+  const prefix = (document.getElementById("clonePrefixInput").value || "").trim().replace(/[^a-zA-Z0-9_]/g, "_");
+
+  const dstPack = ensureFactionPack(STATE.activeFaction);
+  const idMap = {};
+  const copiedDomains = [];
+  const applyDomain = (dom) => {
+    copiedDomains.push(dom);
+    const cloned = cloneSubtree(srcPack.trees[dom] || [], prefix, artMode, idMap);
+    if (writeMode === "replace") {
+      dstPack.trees[dom] = cloned;
+    } else {
+      const baseY = (dstPack.trees[dom].length || 0) * 180;
+      for (const rn of cloned) rn.y = (rn.y || 60) + baseY;
+      dstPack.trees[dom].push(...cloned);
+    }
+  };
+  if (wantB) applyDomain("buildings");
+  if (wantU) applyDomain("units");
+  if (wantM) { applyDomain("culture_religion"); applyDomain("events"); }
+
+  // Remap links whose endpoints were both copied
+  const newLinks = [];
+  for (const lk of (srcPack.links || [])) {
+    if (idMap[lk.from_id] && idMap[lk.to_id]) {
+      newLinks.push({
+        ...JSON.parse(JSON.stringify(lk)),
+        from_id: idMap[lk.from_id],
+        to_id: idMap[lk.to_id],
+        factions: STATE.activeFaction,
+      });
+    }
+  }
+  if (writeMode === "replace" && wantM) {
+    dstPack.links = newLinks;
+  } else {
+    dstPack.links.push(...newLinks);
+  }
+
+  bindActiveFactionRefs();
+  STATE.selectedId = null;
+  STATE.selectedWeaponId = null;
+  closeCloneFactionModal();
+  render();
+  toast(`已從「${srcPack.label || srcId}」複製 ${copiedDomains.join(", ")}（共 ${Object.keys(idMap).length} 節點）`);
 }
 
 function autoLayoutTree(nodes) {
@@ -358,14 +746,24 @@ function switchTreeMode(mode, btn) {
 
 function defaultNodeFor(mode, x, y) {
   if (mode === "units") {
-    const label = prompt("輸入新兵種節點名稱（草稿骨架）：", "New Custom Unit");
+    const label = prompt("輸入新兵模階級名稱（例：民兵 T1 / 軍士 T2）：", "New Unit Tier");
     if (!label) return null;
-    return { id: uid("u"), label, status: "stub", x, y, data: { type: label, dictionary: label.replace(/\s+/g, "_"), template_unit: "Spear Militia", category: "infantry", class: "light", attack: 8, defence: 8, ownership: "prussia", edge_type: "rearm", cost_gold: 400, std_min_turn: 8 }, children: [] };
+    const key = label.trim().toLowerCase().replace(/\s+/g, "_");
+    return {
+      id: uid("u"), label, status: "stub", x, y,
+      data: { type: `${STATE.activeFaction}_${key}`, dictionary: `${STATE.activeFaction}_${key}`, alias_name: label, armour_tier: "T1", template_unit: "Spear Militia", category: "infantry", class: "spearmen", attack: 8, defence: 8, ownership: STATE.activeFaction, edge_type: "upgrade", cost_gold: 400, std_min_turn: 1, required_tech: "{}", goods_cost: "{}", art_pack: "", mesh_sha256: "", unit_card_sha256: "" },
+      weapons: [],
+      children: []
+    };
   }
   if (mode === "buildings") {
-    const label = prompt("輸入建築或等級名稱：", "new_building_level");
+    const label = prompt("輸入建築階級名稱（例：兵營 II / city_barracks）：", "new_building_level");
     if (!label) return null;
-    return { id: uid("b"), label, status: "stub", x, y, data: { building: "barracks", level: label.replace(/\s+/g, "_"), cost: 800, turns: 2 }, children: [] };
+    return {
+      id: uid("b"), label, status: "stub", x, y,
+      data: { building: "barracks", level: label.trim().replace(/\s+/g, "_"), cost: 800, turns: 2, requires_condition: "", art_pack: "" },
+      children: []
+    };
   }
   if (mode === "culture_religion") {
     const label = prompt("輸入文化或宗教名稱（例：protestant / northern_european）：", "protestant");
@@ -374,7 +772,63 @@ function defaultNodeFor(mode, x, y) {
   }
   const label = prompt("輸入事件或轉國節點名稱：", "New Campaign Event");
   if (!label) return null;
-  return { id: uid("e"), label, status: "stub", x, y, data: { faction: "prussia", source_faction: "teutonic_order", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
+  return { id: uid("e"), label, status: "stub", x, y, data: { faction: STATE.activeFaction, source_faction: "", min_turn: 4, settlement: "Thorn_Province", choice_title: label, choice_body: "Event description..." }, children: [] };
+}
+
+function addWeaponVariant(unitId, ev) {
+  if (ev) ev.stopPropagation();
+  const unit = findNode(STATE.trees.units, unitId);
+  if (!unit) return;
+  const label = prompt(`為「${unit.label}」新增側向武器變體（例：長矛 / 劍盾 / 雙手劍 / 弩 / 火繩銃）：`, "");
+  if (!label) return;
+  const role = label.trim().toLowerCase().replace(/\s+/g, "_");
+  unit.weapons = Array.isArray(unit.weapons) ? unit.weapons : [];
+  const baseKey = unit.data?.type || unit.id;
+  const nw = {
+    id: uid("uw"),
+    label: label.trim(),
+    status: "stub",
+    data: {
+      type: `${baseKey}_${role}`,
+      dictionary: `${baseKey}_${role}`,
+      weapon_role: role,
+      class: unit.data?.class || "infantry",
+      category: unit.data?.category || "infantry",
+      cost_gold: Number(unit.data?.cost_gold || 300),
+      xp_drop: 1,
+      required_tech: unit.data?.required_tech || "{}",
+      goods_cost: unit.data?.goods_cost || "{}",
+      art_pack: "",
+      mesh_sha256: "",
+      unit_card_sha256: "",
+    },
+  };
+  unit.weapons.push(nw);
+  STATE.selectedId = unit.id;
+  STATE.selectedWeaponId = nw.id;
+  render();
+  toast(`已新增側向武器變體「${nw.label}」（可雙擊進入細設美術包）`);
+}
+
+function deleteWeaponVariant(unitId, weaponId, ev) {
+  if (ev) ev.stopPropagation();
+  const unit = findNode(STATE.trees.units, unitId);
+  if (!unit || !Array.isArray(unit.weapons)) return;
+  const idx = unit.weapons.findIndex(w => w.id === weaponId);
+  if (idx < 0) return;
+  const name = unit.weapons[idx].label;
+  unit.weapons.splice(idx, 1);
+  if (STATE.selectedWeaponId === weaponId) STATE.selectedWeaponId = null;
+  render();
+  toast(`已移除武器變體「${name}」`);
+}
+
+function selectWeaponVariant(unitId, weaponId, ev) {
+  if (ev) ev.stopPropagation();
+  STATE.selectedId = unitId;
+  STATE.selectedWeaponId = weaponId;
+  STATE.selectedEdgeIdx = null;
+  render();
 }
 
 function generate2DUnitMatrix() {
@@ -550,16 +1004,19 @@ function relatedIdsForFocus(nodeId) {
 function nodeMetaSummary(n, domain) {
   if (domain === "units" || STATE.mode === "units") {
     const cnt = STATE.links.filter(l => l.to_id === n.id || l.from_id === n.id).length;
-    return `⚔️ ${n.data.class || "unit"} · 已掛 ${cnt} 關聯`;
+    const wcnt = Array.isArray(n.weapons) ? n.weapons.length : 0;
+    const hasArt = !!(n.data?.art_pack || n.data?.mesh_sha256);
+    return `⚔️ ${n.data?.armour_tier || "T?"} · ⇄ ${wcnt} 武器 · ${cnt} 關聯${hasArt ? " · 🎨" : ""}`;
   }
   if (domain === "buildings" || STATE.mode === "buildings") {
     const cnt = STATE.links.filter(l => l.from_id === n.id || l.to_id === n.id).length;
-    return `🏛️ ${n.data.building || "building"} · 已掛 ${cnt} 關聯`;
+    const kids = (n.children || []).length;
+    return `🏛️ ${n.data?.building || "building"} · 下游 ${kids} 支 · ${cnt} 關聯`;
   }
   if (domain === "culture_religion" || STATE.mode === "culture_religion") {
-    return `⛪ ${n.data.kind || "condition"}: ${n.data.key || ""}`;
+    return `⛪ ${n.data?.kind || "condition"}: ${n.data?.key || ""}`;
   }
-  return `📜 Turn ${n.data.min_turn || 1} → ${n.data.faction || ""}`;
+  return `📜 Turn ${n.data?.min_turn || 1} → ${n.data?.faction || ""}`;
 }
 
 function renderCanvas() {
@@ -571,11 +1028,19 @@ function renderCanvas() {
   let svgPaths = "";
   let swimColsHtml = "";
 
+  const svgDefs = `
+    <defs>
+      <marker id="arrowGold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#d4a44a" />
+      </marker>
+    </defs>
+  `;
+
   if (isSwim) {
     swimColsHtml = `
       <div class="swimlane-col" style="left:30px;"><div class="swimlane-title">⛪ 1. 文化 / 宗教條件</div></div>
-      <div class="swimlane-col" style="left:360px;"><div class="swimlane-title">🏛️ 2. 建築升級樹</div></div>
-      <div class="swimlane-col" style="left:690px;"><div class="swimlane-title">⚔️ 3. 兵種與換裝樹</div></div>
+      <div class="swimlane-col" style="left:360px;"><div class="swimlane-title">🏛️ 2. 建築樹 (單項)</div></div>
+      <div class="swimlane-col" style="left:690px;"><div class="swimlane-title">⚔️ 3. 兵種樹 (升階＋武器)</div></div>
     `;
     const posMap = swimlanePositions();
     nodesList = Object.values(posMap).map(item => ({ ...item.node, _x: item.x, _y: item.y, _domain: item.domain }));
@@ -601,10 +1066,8 @@ function renderCanvas() {
       const x2 = (c.x || 0), y2 = (c.y || 0) + 38;
       const cx = Math.round((x1 + x2) / 2);
       const dim = focusSet && !(focusSet.has(p.id) && focusSet.has(c.id)) ? "opacity:0.18;" : "";
-      const isRearm = (c.data && c.data.edge_type === "rearm");
-      const strokeCol = isRearm ? "#58a6ff" : "#d4a44a";
-      const dash = isRearm ? 'stroke-dasharray="6 4"' : "";
-      return `<path style="${dim}pointer-events:none;" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="${strokeCol}" stroke-opacity="0.75" stroke-width="2.5" ${dash} />`;
+      // 兵模升級與建築升級一律為單向實線箭頭 →
+      return `<path style="${dim}pointer-events:none;" d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}" fill="none" stroke="#d4a44a" stroke-opacity="0.82" stroke-width="2.6" marker-end="url(#arrowGold)" />`;
     }).join("");
   }
 
@@ -614,27 +1077,35 @@ function renderCanvas() {
     const dim = focusSet && !focusSet.has(n.id) ? "dimmed" : "";
     const stCls = n.status === "done" ? "done" : "stub";
     const stTxt = n.status === "done" ? "🟢" : "🟡";
-    const actionBtn = isSwim
+    const isUnits = n._domain === "units";
+    const isBuildings = n._domain === "buildings";
+
+    const weaponStrip = isUnits
+      ? `<div class="weapon-strip" title="同兵模階級可任意側向切換武器">
+          ${(n.weapons || []).map(w => {
+            const wsel = (n.id === STATE.selectedId && w.id === STATE.selectedWeaponId) ? "selected" : "";
+            const wdone = w.status === "done" ? "done" : "";
+            return `<span class="weapon-chip ${wsel} ${wdone}" onclick="selectWeaponVariant('${n.id}','${w.id}',event)" ondblclick="openItemDetailModal('${n.id}','${w.id}',event)">⇄ ${escHtml(w.label)}</span>`;
+          }).join("")}
+          ${!isSwim ? `<span class="weapon-chip" style="border-style:dashed;color:var(--muted);" onclick="addWeaponVariant('${n.id}', event)">＋武器</span>` : ""}
+        </div>`
+      : "";
+
+    const actionBtns = isSwim
       ? `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="toggleSwimLink('${n.id}', event)">${STATE.linkSourceId === n.id ? "取消起點" : (STATE.linkSourceId ? "連到這裡" : "🔗 連線")}</button>`
-      : `<button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addChildNode('${n.id}', event)">＋ 子節點</button>`;
-    const cardUrl = n._domain === "units"
-      ? (n.data?.unit_card_sha256 ? `/api/card/${n.data.unit_card_sha256}.png` : (n.data?.dictionary ? `/api/vault/preview-tga?rel_path=${encodeURIComponent("#" + n.data.dictionary + ".tga")}` : ""))
-      : "";
-    const cardThumb = cardUrl
-      ? `<img src="${cardUrl}" style="width:30px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #6b4e2b;flex-shrink:0;" onerror="this.style.display='none'" />`
-      : "";
+      : `<div style="display:flex;gap:4px;">
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="openItemDetailModal('${n.id}', null, event)" title="進入單一 Item 細設美術包與參數">🔎 細設</button>
+          <button class="btn" style="padding:2px 6px;font-size:10px;" onclick="addChildNode('${n.id}', event)">${isUnits ? "＋ 升階 →" : (isBuildings ? "＋ 下一階" : "＋ 子節點")}</button>
+        </div>`;
+
     return `
-      <div class="mm-node ${sel} ${lsrc} ${dim} ${stCls}" data-nid="${n.id}" style="left:${n._x}px;top:${n._y}px;" onmousedown="startNodeDrag(event, '${n.id}')">
-        <div style="display:flex;gap:8px;align-items:flex-start;">
-          ${cardThumb}
-          <div style="min-width:0;flex:1;">
-            <div class="mm-node-title">${stTxt} ${n.label}</div>
-            <div class="mm-node-meta">${nodeMetaSummary(n, n._domain)}</div>
-          </div>
-        </div>
-        <div class="mm-node-actions">
-          <span class="badge ${stCls}">${n.status === "done" ? "已打磨" : "草稿"}</span>
-          ${actionBtn}
+      <div class="mm-node ${sel} ${lsrc} ${dim} ${stCls}" data-nid="${n.id}" style="left:${n._x}px;top:${n._y}px;" onmousedown="startNodeDrag(event, '${n.id}')" ondblclick="openItemDetailModal('${n.id}', null, event)">
+        <div class="mm-node-title">${stTxt} ${escHtml(n.label)}</div>
+        <div class="mm-node-meta">${nodeMetaSummary(n, n._domain)}</div>
+        ${weaponStrip}
+        <div class="mm-node-footer">
+          <span class="badge ${stCls}">${n.status === "done" ? "已打磨" : "待補"}</span>
+          ${actionBtns}
         </div>
       </div>
     `;
@@ -646,16 +1117,34 @@ function renderCanvas() {
     return `<div class="minimap-dot" style="left:${mx}px;top:${my}px;background:${n.status==='done'?'#3fb950':'#d29922'};"></div>`;
   }).join("");
 
+  const toolbarHint = isSwim
+    ? `<span style="font-size:12px;color:#79c0ff;font-weight:700;">🔗 泳道整合：點兩節點連線・點線上改條件</span>`
+    : `<button class="btn btn-primary" onclick="addRootNode()">${STATE.mode === "units" ? "＋ 新增兵模起點" : (STATE.mode === "buildings" ? "＋ 新增獨立建築線" : "＋ 新增根節點")}</button>${STATE.mode === "units" ? `<button class="btn" onclick="generate2DUnitMatrix()">🧱 生成 4×8 矩陣</button>` : ""}<button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>`;
+
+  const emptyStateHtml = (!isSwim && nodesList.length === 0)
+    ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+        <div style="pointer-events:auto;text-align:center;background:rgba(22,27,34,0.92);border:1px dashed var(--border);border-radius:12px;padding:22px 26px;max-width:380px;">
+          <div style="font-size:15px;font-weight:700;margin-bottom:6px;">目前勢力尚未建立此分樹</div>
+          <div class="hint-text" style="margin-bottom:14px;">你可以直接從空白開始新增，或從其他已建好的勢力複製結構再微調。</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="addRootNode()">＋ 新增起點</button>
+            <button class="btn" style="color:#79c0ff;border-color:rgba(88,166,255,0.45);" onclick="openCloneFactionModal()">📋 從其他勢力複製…</button>
+          </div>
+        </div>
+      </div>`
+    : "";
+
   pane.innerHTML = `
     <div class="canvas-toolbar">
       <div class="toolbar-pill">
-        ${isSwim ? `<span style="font-size:12px;color:#79c0ff;font-weight:700;">🔗 泳道整合：點兩節點連線・點線上改條件</span>` : `<button class="btn btn-primary" onclick="addRootNode()">＋ 新增根節點</button>${STATE.mode === "units" ? `<button class="btn" onclick="generate2DUnitMatrix()">🧱 生成 4×8 武裝×盔甲矩陣</button>` : ""}<button class="btn" onclick="autoLayoutTree(STATE.trees[STATE.mode])">✨ 自動排版</button>`}
+        ${toolbarHint}
         <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--muted);">
           <input type="checkbox" ${STATE.focusMode ? "checked" : ""} onchange="STATE.focusMode=this.checked;render();" /> 🎯 焦點高亮
         </label>
         <input id="mmSearchBox" class="search-input" placeholder="搜尋跳轉 (Ctrl+K)..." onkeydown="if(event.key==='Enter') jumpToSearch(this.value);" />
       </div>
       <div class="toolbar-pill">
+        <span style="font-size:11px;color:var(--muted);">${STATE.mode === "units" ? "→ 單向兵模升級 ｜ ⇄ 側向自由換武器" : (STATE.mode === "buildings" ? "→ 建築階級 ｜ 拆除=整枝移除" : "雙擊節點進入細設")}</span>
         <button class="btn" onclick="zoomBy(-0.15)">－</button>
         <span id="zoomLabel" style="font-size:12px;min-width:42px;text-align:center;">${Math.round(STATE.view.zoom * 100)}%</span>
         <button class="btn" onclick="zoomBy(0.15)">＋</button>
@@ -664,9 +1153,10 @@ function renderCanvas() {
     </div>
     <div class="mindmap-stage" id="mmStage">
       ${swimColsHtml}
-      <svg class="mindmap-svg">${svgPaths}</svg>
+      <svg class="mindmap-svg">${svgDefs}${svgPaths}</svg>
       ${nodesHtml}
     </div>
+    ${emptyStateHtml}
     <div class="minimap">${miniDots}<div class="minimap-view" id="minimapView"></div></div>
   `;
   applyTransform();
@@ -812,23 +1302,61 @@ function renderChecklistAndEditor() {
 
   const cur = findNode(STATE.trees[STATE.mode], STATE.selectedId);
   if (!cur) {
-    edBox.innerHTML = `<div style="color:var(--muted);text-align:center;margin-top:40px;">點選任一節點開始打磨填入數值。</div>`;
+    edBox.innerHTML = `<div style="color:var(--muted);text-align:center;margin-top:40px;">點選任一節點檢視結構、命名與條件；<br/>雙擊節點或按「進入 Item 細設」設定美術包與細節。</div>`;
     return;
   }
-  const fields = Object.entries(cur.data || {}).map(([k, v]) => `
-    <div class="field"><label>${k}</label><input value="${String(v).replace(/"/g, '&quot;')}" onchange="updateNodeField('${cur.id}','${k}',this.value)" /></div>
+
+  const subIds = collectSubtreeIds(cur);
+  const affectedLinks = STATE.links.filter(l => subIds.has(l.from_id) || subIds.has(l.to_id)).length;
+  const subCount = Math.max(0, subIds.size - 1);
+  const deleteLabel = STATE.mode === "buildings"
+    ? (subCount > 0 ? `拆除整枝 (${subIds.size} 階)` : "拆除建築")
+    : (subCount > 0 ? `刪除分支 (${subIds.size})` : "刪除節點");
+
+  const coreKeys = STATE.mode === "buildings"
+    ? ["building", "level", "requires_condition", "cost", "turns"]
+    : STATE.mode === "units"
+      ? ["type", "dictionary", "alias_name", "armour_tier", "required_tech", "goods_cost", "cost_gold", "std_min_turn"]
+      : Object.keys(cur.data || {});
+
+  const coreFieldsHtml = coreKeys.filter(k => k in (cur.data || {})).map(k => `
+    <div class="field"><label>${escHtml(k)}</label><input value="${escAttr(cur.data[k])}" onchange="updateNodeField('${cur.id}','${k}',this.value)" /></div>
   `).join("");
 
-  edBox.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <strong style="font-size:15px;">✏️ 打磨節點：${cur.label}</strong>
-      <button class="btn" style="color:var(--danger);" onclick="deleteCurrentNode('${cur.id}')">刪除節點</button>
+  const weaponsSectionHtml = STATE.mode === "units" ? `
+    <div class="detail-section" style="margin-top:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h4 style="margin:0;">⇄ 側向武器切換群組 (${(cur.weapons || []).length})</h4>
+        <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="addWeaponVariant('${cur.id}', event)">＋ 新增武器</button>
+      </div>
+      <div class="hint-text" style="margin-bottom:6px;">同一兵模階級內的武器變體彼此平等互通，不混入單向升階主軸。</div>
+      ${(cur.weapons || []).map(w => `
+        <div class="check-item" style="${w.id===STATE.selectedWeaponId?'border-color:var(--accent);':''}" onclick="selectWeaponVariant('${cur.id}','${w.id}',event)">
+          <span>${w.status==='done'?'🟢':'🟡'} ⇄ ${escHtml(w.label)} <span style="color:var(--muted);font-size:10px;">(${escHtml(w.data?.type || '')})</span></span>
+          <span style="display:flex;gap:4px;">
+            <button class="btn" style="padding:1px 6px;font-size:10px;" onclick="openItemDetailModal('${cur.id}','${w.id}',event)">細設</button>
+            <button class="btn" style="padding:1px 6px;font-size:10px;color:var(--danger);" onclick="deleteWeaponVariant('${cur.id}','${w.id}',event)">✕</button>
+          </span>
+        </div>
+      `).join("") || `<div class="hint-text">尚未建立側向武器變體。</div>`}
     </div>
-    <div class="field"><label>節點顯示名稱</label><input value="${cur.label}" onchange="updateNodeLabel('${cur.id}', this.value)" /></div>
-    ${fields}
-    <div style="display:flex;gap:8px;margin-top:12px;">
-      <button class="btn btn-ok" onclick="markNodeStatus('${cur.id}','done')">🟢 標記為已打磨</button>
-      <button class="btn" onclick="markNodeStatus('${cur.id}','stub')">🟡 設回草稿骨架</button>
+  ` : "";
+
+  edBox.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <strong style="font-size:14px;">✏️ 結構與條件：${escHtml(cur.label)}</strong>
+      <button class="btn" style="color:var(--danger);font-size:11px;" onclick="deleteCurrentNode('${cur.id}')">${deleteLabel}</button>
+    </div>
+    <div class="hint-text" style="margin-bottom:8px;">
+      ${STATE.mode === "buildings" ? `整枝拆除會移除此階與下游 ${subCount} 階建築、並清理 ${affectedLinks} 條關聯連線。` : `此處僅顯示核心命名與條件；美術包／Mesh／兵牌請進「單一 Item 細設」。`}
+    </div>
+    <div class="field"><label>節點顯示名稱</label><input value="${escAttr(cur.label)}" onchange="updateNodeLabel('${cur.id}', this.value)" /></div>
+    ${coreFieldsHtml}
+    ${weaponsSectionHtml}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="openItemDetailModal('${cur.id}', null, event)">🔎 進入單一 Item 細設 (美術包 / 參數)</button>
+      <button class="btn btn-ok" onclick="markNodeStatus('${cur.id}','done')">🟢 已打磨</button>
+      <button class="btn" onclick="markNodeStatus('${cur.id}','stub')">🟡 待補</button>
     </div>
   `;
 }
@@ -841,7 +1369,128 @@ function updateNodeField(id, key, val) {
   n.data[key] = (val !== "" && !Number.isNaN(num) && typeof n.data[key] === "number") ? num : val;
 }
 function markNodeStatus(id, st) { const n = findNode(STATE.trees[STATE.mode], id); if (n) { n.status = st; render(); toast(st === "done" ? "已標記完成 🟢" : "已設回草稿 🟡"); } }
-function deleteCurrentNode(id) { removeNode(STATE.trees[STATE.mode], id); STATE.selectedId = null; render(); }
+function deleteCurrentNode(id) {
+  const target = findNode(STATE.trees[STATE.mode], id);
+  if (!target) return;
+  const subIds = collectSubtreeIds(target);
+  const subCount = Math.max(0, subIds.size - 1);
+  const affectedLinks = STATE.links.filter(l => subIds.has(l.from_id) || subIds.has(l.to_id)).length;
+  const msg = STATE.mode === "buildings"
+    ? `確定拆除建築「${target.label}」？\n\n將連同整個建築分支一併拆除（共 ${subIds.size} 個階級，含下游 ${subCount} 階）` + (affectedLinks ? `，並移除 ${affectedLinks} 條相關條件/招募連線。` : "。")
+    : `確定刪除「${target.label}」及其下游 ${subCount} 個分支節點` + (affectedLinks ? `（並移除 ${affectedLinks} 條相關連線）？` : "？");
+  if (!confirm(msg)) return;
+  removeNode(STATE.trees[STATE.mode], id);
+  STATE.links = STATE.links.filter(l => !subIds.has(l.from_id) && !subIds.has(l.to_id));
+  ensureFactionPack(STATE.activeFaction).links = STATE.links;
+  STATE.selectedId = null;
+  STATE.selectedWeaponId = null;
+  render();
+  toast(STATE.mode === "buildings" ? `已拆除整枝建築（${subIds.size} 階）` : `已刪除節點分支（${subIds.size} 項）`);
+}
+
+let _detailCtx = null;
+function openItemDetailModal(nodeId, weaponId, ev) {
+  if (ev) ev.stopPropagation();
+  const found = findAnyNode(nodeId);
+  if (!found) return;
+  const { node, domain } = found;
+  const weapon = weaponId ? findWeaponVariant(node, weaponId) : null;
+  const item = weapon || node;
+  _detailCtx = { nodeId, weaponId: weapon ? weapon.id : null, domain };
+
+  document.getElementById("detailModalTitle").textContent = weapon
+    ? `🔎 武器變體細設：${node.label} ⇄ ${weapon.label}`
+    : `🔎 單一 Item 細設：${node.label}`;
+  document.getElementById("detailModalSub").textContent = `勢力：${STATE.factions[STATE.activeFaction]?.label || STATE.activeFaction} ｜ 分類：${domain}`;
+
+  const d = item.data || {};
+  const namingKeys = ["type", "dictionary", "alias_name", "building", "level", "armour_tier", "weapon_role", "ownership", "category", "class", "kind", "key", "faction", "source_faction"];
+  const condKeys = ["requires_condition", "required_tech", "required_invention", "goods_cost", "cost_gold", "std_min_turn", "xp_drop", "cost", "turns", "min_turn", "settlement"];
+  const artKeys = ["art_pack", "template_unit", "mesh_sha256", "diffuse_sha256", "normal_sha256", "unit_card_sha256", "officer_mesh", "portrait_sha256"];
+  const used = new Set([...namingKeys, ...condKeys, ...artKeys]);
+  const extraKeys = Object.keys(d).filter(k => !used.has(k));
+
+  const renderField = (k) => {
+    const val = d[k] ?? "";
+    if (String(val).length > 60 || k === "choice_body" || k === "notes") {
+      return `<div class="field" style="grid-column:1 / -1;"><label>${escHtml(k)}</label><textarea data-detail-key="${escAttr(k)}">${escHtml(val)}</textarea></div>`;
+    }
+    return `<div class="field"><label>${escHtml(k)}</label><input data-detail-key="${escAttr(k)}" value="${escAttr(val)}" /></div>`;
+  };
+
+  const showArt = domain === "units" || domain === "buildings" || !!weapon;
+  const artMissing = [];
+  if (showArt) {
+    for (const k of ["art_pack", "template_unit", "mesh_sha256", "unit_card_sha256"]) {
+      if (!(k in d)) artMissing.push(k);
+    }
+  }
+
+  document.getElementById("itemDetailBody").innerHTML = `
+    <div class="detail-section">
+      <h4>1. 基本與命名</h4>
+      <div class="detail-grid">
+        <div class="field"><label>顯示名稱 (label)</label><input id="detailLabelInput" value="${escAttr(item.label)}" /></div>
+        <div class="field"><label>藍圖狀態</label>
+          <select id="detailStatusInput">
+            <option value="stub" ${item.status !== "done" ? "selected" : ""}>🟡 待補 (stub)</option>
+            <option value="done" ${item.status === "done" ? "selected" : ""}>🟢 已打磨 (done)</option>
+          </select>
+        </div>
+        ${namingKeys.filter(k => k in d).map(renderField).join("")}
+      </div>
+    </div>
+    <div class="detail-section">
+      <h4>2. 條件與成本</h4>
+      <div class="detail-grid">
+        ${condKeys.filter(k => k in d).map(renderField).join("") || `<div class="hint-text">目前無特定條件欄位。</div>`}
+      </div>
+    </div>
+    ${showArt ? `
+    <div class="detail-section">
+      <h4>3. 美術包與資產連結（不佔用心智圖畫布）</h4>
+      <div class="hint-text" style="margin-bottom:8px;">填入美術包名稱或 SHA-256 連結；後續可一鍵前往 3D 紙娃娃工坊綁定 Mesh 與兵牌。</div>
+      <div class="detail-grid">
+        ${[...artKeys.filter(k => k in d), ...artMissing].map(renderField).join("")}
+      </div>
+    </div>` : ""}
+    ${extraKeys.length ? `
+    <div class="detail-section">
+      <h4>4. 其他參數</h4>
+      <div class="detail-grid">${extraKeys.map(renderField).join("")}</div>
+    </div>` : ""}
+  `;
+  document.getElementById("itemDetailModal").classList.add("open");
+}
+
+function closeItemDetailModal() {
+  document.getElementById("itemDetailModal").classList.remove("open");
+  _detailCtx = null;
+}
+
+function saveItemDetailModal(forceStatus) {
+  if (!_detailCtx) return;
+  const found = findAnyNode(_detailCtx.nodeId);
+  if (!found) { closeItemDetailModal(); return; }
+  const target = _detailCtx.weaponId ? findWeaponVariant(found.node, _detailCtx.weaponId) : found.node;
+  if (!target) { closeItemDetailModal(); return; }
+  target.label = document.getElementById("detailLabelInput")?.value || target.label;
+  target.status = forceStatus || document.getElementById("detailStatusInput")?.value || target.status;
+  target.data = target.data || {};
+  document.querySelectorAll("#itemDetailBody [data-detail-key]").forEach(el => {
+    const k = el.getAttribute("data-detail-key");
+    const v = el.value;
+    const num = Number(v);
+    if (v !== "" && !Number.isNaN(num) && typeof target.data[k] === "number") {
+      target.data[k] = num;
+    } else if (v !== "" || (k in target.data)) {
+      target.data[k] = v;
+    }
+  });
+  closeItemDetailModal();
+  render();
+  toast(`已儲存「${target.label}」細節設定`);
+}
 
 function buildFragmentPayload() {
   if (STATE.mode === "units") {
@@ -873,35 +1522,32 @@ function buildFragmentPayload() {
       const src = p.data.type || p.label;
       const dst = c.data.type || c.label;
       if (!src || !dst) continue;
-      if (c.data && c.data.edge_type === "upgrade") {
-        upgrade_chains[src] = upgrade_chains[src] || [];
-        upgrade_chains[src].push({
-          target: dst,
-          cost_gold: Number(c.data.cost_gold || 450),
-          std_min_turn: Number(c.data.std_min_turn || 8),
-        });
-      } else {
-        pushRearmEdge(p, c, "rearm_armour");
-      }
+      // 單向主軸一律視為兵模階級升級
+      upgrade_chains[src] = upgrade_chains[src] || [];
+      upgrade_chains[src].push({
+        target: dst,
+        cost_gold: Number(c.data.cost_gold || 450),
+        std_min_turn: Number(c.data.std_min_turn || 8),
+      });
     }
     const allUnits = flatten(STATE.trees.units);
-    const byTierCulture = {};
+    const customUnitRows = [];
     for (const n of allUnits) {
-      if (n.data && n.data.armour_tier && n.data.culture_group) {
-        const k = `${n.data.culture_group}::${n.data.armour_tier}`;
-        byTierCulture[k] = byTierCulture[k] || [];
-        byTierCulture[k].push(n);
+      customUnitRows.push({ ...n.data, ownership: String(n.data.ownership || STATE.activeFaction).split(",").map(s => s.trim()).filter(Boolean) });
+      const ws = Array.isArray(n.weapons) ? n.weapons : [];
+      for (const w of ws) {
+        customUnitRows.push({ ...w.data, parent_tier_id: n.id, ownership: [STATE.activeFaction] });
       }
-    }
-    for (const peers of Object.values(byTierCulture)) {
-      for (const a of peers) {
-        for (const b of peers) {
-          if (a.id !== b.id) pushRearmEdge(a, b, "rearm_weapon");
+      // 同一兵模階級內的側向武器變體彼此任意切換
+      for (const a of ws) {
+        for (const b of ws) {
+          if (a.id !== b.id) pushRearmEdge({ label: a.label, data: a.data }, { label: b.label, data: b.data }, "rearm_weapon");
         }
       }
     }
     return {
-      custom_units: allUnits.map(n => ({ ...n.data, ownership: String(n.data.ownership || "").split(",").map(s => s.trim()).filter(Boolean) })),
+      faction: STATE.activeFaction,
+      custom_units: customUnitRows,
       rearm_chains,
       rearm_edges,
       upgrade_chains,
@@ -1012,10 +1658,16 @@ async function syncTreeGraphToDb() {
   const badge = document.getElementById("dbSyncBadge");
   if (!mod_id) return;
   try {
+    const payload = {
+      active_faction: STATE.activeFaction,
+      factions: STATE.factions,
+      trees: STATE.trees,
+      links: STATE.links,
+    };
     const res = await fetch("/api/project-db/tree", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mod_id, tree_state: { trees: STATE.trees, links: STATE.links } }),
+      body: JSON.stringify({ mod_id, tree_state: payload }),
     });
     if (res.ok) {
       const r = await res.json();
@@ -1030,17 +1682,36 @@ async function loadFromProjectDb() {
   if (!mod_id) { if (badge) badge.textContent = "未連結 DB"; return; }
   try {
     const r = await (await fetch(`/api/project-db/tree?mod_id=${encodeURIComponent(mod_id)}`)).json();
-    if (r.ok && r.tree_state && r.tree_state.trees) {
-      const t = r.tree_state.trees;
-      const hasAny = Object.values(t).some(arr => Array.isArray(arr) && arr.length > 0);
-      if (hasAny) {
-        STATE.trees = t;
-        STATE.links = r.tree_state.links || [];
+    if (r.ok && r.tree_state) {
+      if (r.tree_state.factions && Object.keys(r.tree_state.factions).length > 0) {
+        STATE.factions = r.tree_state.factions;
+        STATE.activeFaction = r.tree_state.active_faction && STATE.factions[r.tree_state.active_faction]
+          ? r.tree_state.active_faction
+          : Object.keys(STATE.factions)[0];
+        renderFactionSelector();
         STATE.selectedId = null;
+        STATE.selectedWeaponId = null;
         STATE.selectedEdgeIdx = null;
         render();
         if (badge) badge.textContent = r.hydrated_from_db ? "🔄 已從 DB 重建" : "💾 已從 DB 載入";
         return;
+      }
+      if (r.tree_state.trees) {
+        const t = r.tree_state.trees;
+        const hasAny = Object.values(t).some(arr => Array.isArray(arr) && arr.length > 0);
+        if (hasAny) {
+          STATE.factions = {
+            default: { label: "預設匯入快照 (default)", trees: t, links: r.tree_state.links || [] },
+          };
+          STATE.activeFaction = "default";
+          renderFactionSelector();
+          STATE.selectedId = null;
+          STATE.selectedWeaponId = null;
+          STATE.selectedEdgeIdx = null;
+          render();
+          if (badge) badge.textContent = r.hydrated_from_db ? "🔄 已從 DB 重建 (舊格式)" : "💾 已從 DB 載入 (舊格式)";
+          return;
+        }
       }
     }
     if (badge) badge.textContent = "🟡 DB 尚無畫布(使用範本)";
@@ -1062,6 +1733,7 @@ function render() {
   scheduleTreeSync();
 }
 
+renderFactionSelector();
 initAutoSaveControls();
 loadProjects();
 render();

@@ -33,15 +33,17 @@
   - 實作 `enrich_roles.py`、`mesh_crossref.py`、`/api/catalog/meshes`、Web 端 Mesh 詳情與 `tree_blueprint.html` 2D 兵種矩陣產生器。
 - [x] **`kiwi_mod_v1_0` 完整軍制、外交轉型與海陸攻城藍圖（[`docs/kiwi_mod_v1_0/`](../kiwi_mod_v1_0/README.md)）**
   - 完成 `UNIT_MATRIX_AND_TECH_BIAS.md`、`TECH_GOODS_AND_REARM_SPEC.md`、38 國 `military_systems/*.md`、`FACTION_UNIQUE_MECHANICS.md`、`ETHNICITIES.md`、`MERCENARIES_FRAMEWORK.md`、`NAVAL_FRAMEWORK.md`、`SIEGE_FRAMEWORK.md`、`KING_HERO_MESHES.md` 與 `UI_ARCHITECTURE_AND_MOD_CORPUS.md`。
+- [x] **心智圖藍圖工具架構重構（`shells/web/static/tree_blueprint.html`，2026-12-19）**
+  - 改為 `專案 ▸ 勢力` 獨立快照＋「複製勢力…」（可選範圍／保留或清空美術包連結／ID 前綴），建築樹支援整枝拆除，兵種樹拆分「單向兵模升級 `→`」與「側向武器群組 `⇄`」，並將美術包與細節設定收進單一 Item 詳情視窗（已通過 `node --check`）。
 
 ---
 
 ## 1. 剩餘待辦項目
 
-- [ ] **Phase 1 PIM 三欄式 UI 與 2D 矩陣 Mesh 綁定流水線**
-  - 依 [`UI_ARCHITECTURE_AND_MOD_CORPUS.md`](UI_ARCHITECTURE_AND_MOD_CORPUS.md) 實作三欄式矩陣工作台、國家別名覆寫表與 Vault 3D 快速配對流水線。
-- [ ] **`M2EX.exe` 戰役層實機驗證（`E1`–`E8`）**
-  - 實機壓測 449 省回合效能（`E3`）、條頓轉普魯士實機換皮（`E5`）、Squirrel 存檔持久化（`E6`）與 `kiwi_mod_v1_0` 981 省開局／科技 Re-arm 實測。
+- [ ] **瀏覽器實機驗證新版 `tree_blueprint.html` 互動與 DB 同步**
+  - 驗證專案／勢力切換、跨勢力複製、整枝拆除、側向武器增刪與 Item 細設視窗回寫專案 DB。
+- [ ] **`b20` 與 `kiwi_mod_v1_0`（`patch_05`）實機驗收結果補錄**
+  - 目前本地已產出 `exports/teutonic_prussia_exp_b20.zip`、`exports/rearm_ui_test_mod.zip` 與 `exports/kiwi_mod_v1_0_patch_01–05.zip`，待補錄最新 `system.log` 與 `E1–E8` 驗證結論。
 - [ ] **多人模式（`multi_user`）積木審核與回滾持久化**
   - 將 `campaign_block.json` 的合併歷史寫入 `runtime.db` 以支援團隊審核（Approval）與回滾（Rollback）。
 - [ ] **Layer 4 歷史 Mod 內容匯入整理**
