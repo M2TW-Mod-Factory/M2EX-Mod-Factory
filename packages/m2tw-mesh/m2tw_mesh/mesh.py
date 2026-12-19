@@ -687,14 +687,35 @@ def _find_soa_hits(raw: bytes, vcount: int, tail_offset: int) -> list[int]:
     return hits
 
 
+def _patch_uv_buffer(
+    buf_bytes: bytes,
+    vcount: int,
+    overrides: dict[int, tuple[float, float]] | None,
+) -> bytes:
+    if not overrides:
+        return buf_bytes
+    ba = bytearray(buf_bytes)
+    for vi, (u, v) in overrides.items():
+        if 0 <= vi < vcount:
+            struct.pack_into("<2f", ba, vi * 8, float(u), float(v))
+    return bytes(ba)
+
+
 def merge_mesh_bytes(
     body_raw: bytes,
     attach_raw: bytes,
     *,
     attach_groups: tuple[str, ...] = ("primaryactive0", "primaryactive1", "shield"),
     replace_weapon_groups: bool = True,
+    strip_groups_a: tuple[str, ...] = (),
+    uv_a_override: dict[int, tuple[float, float]] | None = None,
+    uv_b_override: dict[int, tuple[float, float]] | None = None,
 ) -> bytes:
-    """Merge selected submeshes from ``attach_raw`` onto ``body_raw`` in Boost binary `.mesh` format."""
+    """Merge selected submeshes from ``attach_raw`` onto ``body_raw`` in Boost binary `.mesh` format.
+
+    Optionally strips ``strip_groups_a`` from ``body_raw`` (e.g., old head/helmet/feathers) and
+    patches vertex UVs in the SoA UV buffer using ``uv_a_override`` / ``uv_b_override``.
+    """
     subs_a, max_va, tail_a, first_a = _walk_submeshes_ranges(body_raw)
     subs_b, max_vb, tail_b, _ = _walk_submeshes_ranges(attach_raw)
     if not subs_a or not subs_b or first_a < 4:
@@ -707,15 +728,22 @@ def merge_mesh_bytes(
     if len(hits_a) < 8 or len(hits_b) < 8:
         raise ValueError(f"Unexpected SoA buffer count (body={len(hits_a)}, attach={len(hits_b)})")
 
+    _, uv_off_a = _find_soa_buffers(body_raw, vcount_a, tail_a)
+    _, uv_off_b = _find_soa_buffers(attach_raw, vcount_b, tail_b)
+    uv_hit_a = uv_off_a - 4
+    uv_hit_b = uv_off_b - 4
+
     wanted_groups = {g.lower() for g in attach_groups}
-    added_b = [sm for sm in subs_b if sm["group"] in wanted_groups]
+    strip_a_set = {g.lower() for g in strip_groups_a}
+    added_b = [sm for sm in subs_b if sm["group"].lower() in wanted_groups]
     if not added_b:
         raise ValueError(f"No matching attach submeshes in attach .mesh for groups={attach_groups}")
 
-    added_groups = {sm["group"] for sm in added_b}
+    added_groups = {sm["group"].lower() for sm in added_b}
     kept_a = [
         sm for sm in subs_a
-        if not (replace_weapon_groups and sm["group"] in added_groups and sm["group"] != "body")
+        if sm["group"].lower() not in strip_a_set
+        and not (replace_weapon_groups and sm["group"].lower() in added_groups and sm["group"].lower() != "body")
     ]
     if not kept_a:
         kept_a = [subs_a[0]]
@@ -739,11 +767,9 @@ def merge_mesh_bytes(
     for m_idx, (src_tag, src_raw, sm) in enumerate(merged_list):
         is_last = m_idx == len(merged_list) - 1
         if src_tag == "A":
-            # Keep exact header & indices for A
             head_end = sm["idx_end"]
             out.extend(src_raw[sm["start"] : head_end])
         else:
-            # Copy B submesh header (stripping optional 2-byte first-submesh prefix if merging into slot > 0)
             hdr_end = sm["p3"]
             if sm["has_first_prefix"] and m_idx > 0:
                 hdr_end -= 2
@@ -773,9 +799,15 @@ def merge_mesh_bytes(
         next_a = hits_a[k + 1] if k + 1 < len(hits_a) else len(body_raw)
         va_bytes = vcount_a * stride
         vb_bytes = vcount_b * stride
+        seg_a = body_raw[ha + 4 : ha + 4 + va_bytes]
+        seg_b = attach_raw[hb + 4 : hb + 4 + vb_bytes]
+        if stride == 8 and ha == uv_hit_a and uv_a_override:
+            seg_a = _patch_uv_buffer(seg_a, vcount_a, uv_a_override)
+        if stride == 8 and hb == uv_hit_b and uv_b_override:
+            seg_b = _patch_uv_buffer(seg_b, vcount_b, uv_b_override)
         out.extend(struct.pack("<I", vcount_new))
-        out.extend(body_raw[ha + 4 : ha + 4 + va_bytes])
-        out.extend(attach_raw[hb + 4 : hb + 4 + vb_bytes])
+        out.extend(seg_a)
+        out.extend(seg_b)
         out.extend(body_raw[ha + 4 + va_bytes : next_a])
 
     return bytes(out)
