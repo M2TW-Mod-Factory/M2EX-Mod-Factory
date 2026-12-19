@@ -29,11 +29,21 @@ _WEAPON_KIT_PREFIXES = (
     "quiver",
     "bolts",
     "scabbard",
+    "sheath",
+    "fodero",
+    "nozhn",
     "holster",
     "equipment",
     "ramrod",
     "ballista",
     "cannon",
+    "dao",
+    "pole",
+    "banner",
+    "flaga",
+    "flag",
+    "svertok",
+    "sumka",
 )
 
 
