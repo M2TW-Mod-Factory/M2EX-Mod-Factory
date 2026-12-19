@@ -2,6 +2,16 @@
 
 from .limits_audit import audit_mod_limits
 from .linter import lint_mod_dir, lint_modeldb_char_counts, lint_unmatched_quotes
+from .mesh_pairing import DEFAULT_PAIRING_RULES, check_unit_pairing, suggest_missing_pair_slots
 from .rocss_audit import audit_mod_with_rocss
 
-__all__ = ["audit_mod_limits", "audit_mod_with_rocss", "lint_mod_dir", "lint_modeldb_char_counts", "lint_unmatched_quotes"]
+__all__ = [
+    "DEFAULT_PAIRING_RULES",
+    "audit_mod_limits",
+    "audit_mod_with_rocss",
+    "check_unit_pairing",
+    "lint_mod_dir",
+    "lint_modeldb_char_counts",
+    "lint_unmatched_quotes",
+    "suggest_missing_pair_slots",
+]
