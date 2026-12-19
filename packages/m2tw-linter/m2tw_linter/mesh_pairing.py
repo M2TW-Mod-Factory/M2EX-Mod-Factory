@@ -145,3 +145,49 @@ def suggest_missing_pair_slots(
         }
         for item in report["missing_pairs"]
     ]
+
+
+def check_texture_bundle(
+    texture_set: dict[str, Any],
+    *,
+    uses_attachment_slot: bool = False,
+    expect_normal: bool = False,
+    expect_att_normal: bool = False,
+    source_uv_hash: str = "",
+    target_uv_hash: str = "",
+    strict: bool = False,
+) -> dict[str, Any]:
+    """Validate atomic texture-bundle pairing and UV compatibility before composition."""
+    errors: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+
+    def _emit(rule_id: str, msg: str, *, fatal: bool = False) -> None:
+        sev = "error" if (fatal or strict) else "warning"
+        item = {"rule_id": rule_id, "severity": sev, "message": msg}
+        (errors if sev == "error" else warnings).append(item)
+
+    diffuse = str(texture_set.get("diffuse_sha256") or "").strip()
+    normal = str(texture_set.get("normal_sha256") or "").strip()
+    att = str(texture_set.get("att_sha256") or "").strip()
+    att_normal = str(texture_set.get("att_normal_sha256") or "").strip()
+
+    if not diffuse:
+        _emit("missing_diffuse", "Texture bundle is missing required diffuse_sha256.", fatal=True)
+    if expect_normal and not normal:
+        _emit("missing_normal_partner", "Source diffuse declares a normal map, but normal_sha256 is missing.")
+    if uses_attachment_slot and not att:
+        _emit("missing_attachment_texture", "Submesh maps to attachment UV slot (u >= 0.49), but att_sha256 is missing.", fatal=True)
+    if att and expect_att_normal and not att_normal:
+        _emit("missing_att_normal_partner", "Attachment texture declares a normal map, but att_normal_sha256 is missing.")
+    if source_uv_hash and target_uv_hash and source_uv_hash != target_uv_hash:
+        _emit(
+            "uv_hash_mismatch",
+            f"Incompatible UV layout ({source_uv_hash[:8]} != {target_uv_hash[:8]}); repack via m2tw-atlas instead of direct swap.",
+            fatal=True,
+        )
+
+    return {
+        "ok": len(errors) == 0,
+        "errors": errors,
+        "warnings": warnings,
+    }

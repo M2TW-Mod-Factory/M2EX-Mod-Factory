@@ -2,7 +2,7 @@
 
 import unittest
 
-from m2tw_linter.mesh_pairing import check_unit_pairing, suggest_missing_pair_slots
+from m2tw_linter.mesh_pairing import check_texture_bundle, check_unit_pairing, suggest_missing_pair_slots
 
 
 class TestMeshPairingGate(unittest.TestCase):
@@ -55,6 +55,30 @@ class TestMeshPairingGate(unittest.TestCase):
         req_map = {s["rule_id"]: s["required"] for s in sugs}
         self.assertTrue(req_map["mounted_requires_tack"])
         self.assertFalse(req_map["sword_requires_scabbard"])
+
+    def test_texture_bundle_checks_atomic_pairing_and_uv_hash(self) -> None:
+        ok = check_texture_bundle(
+            {"diffuse_sha256": "aaa", "normal_sha256": "bbb", "att_sha256": "ccc", "att_normal_sha256": "ddd"},
+            uses_attachment_slot=True,
+            expect_normal=True,
+            expect_att_normal=True,
+            source_uv_hash="11112222",
+            target_uv_hash="11112222",
+        )
+        self.assertTrue(ok["ok"])
+        self.assertEqual(ok["warnings"], [])
+
+        bad = check_texture_bundle(
+            {"diffuse_sha256": "aaa"},
+            uses_attachment_slot=True,
+            expect_normal=True,
+            source_uv_hash="11112222",
+            target_uv_hash="99998888",
+        )
+        self.assertFalse(bad["ok"])
+        err_ids = {e["rule_id"] for e in bad["errors"]}
+        self.assertEqual(err_ids, {"missing_attachment_texture", "uv_hash_mismatch"})
+        self.assertEqual([w["rule_id"] for w in bad["warnings"]], ["missing_normal_partner"])
 
 
 if __name__ == "__main__":
