@@ -31,6 +31,21 @@ def _next_pow2(val: int, minimum: int = 64) -> int:
     return p
 
 
+def find_shared_vertices(indices_a: Sequence[int], indices_b: Sequence[int]) -> list[int]:
+    """Return sorted vertex indices shared between two submesh groups (must be split before UV remap)."""
+    return sorted(set(indices_a) & set(indices_b))
+
+
+def has_wrapped_uv(uvs: Sequence[float], indices: Sequence[int], tol: float = 0.002) -> bool:
+    """Return True if any vertex in ``indices`` uses tiling/wrap UVs outside ``[0, 1]``."""
+    for vi in set(indices):
+        u = uvs[vi * 2]
+        v = uvs[vi * 2 + 1]
+        if u < -tol or u > 1.0 + tol or v < -tol or v > 1.0 + tol:
+            return True
+    return False
+
+
 def extract_uv_islands(
     uvs: Sequence[float],
     indices: Sequence[int],
@@ -40,8 +55,19 @@ def extract_uv_islands(
     pad_px: int = 2,
     slot: int = 0,
     group: str = "",
+    reject_wrapped: bool = False,
+    max_area_ratio: float = 1.0,
 ) -> list[UVIsland]:
-    """Split triangle indices into connected UV islands with tight pixel bounding boxes."""
+    """Split triangle indices into connected UV islands with tight pixel bounding boxes.
+
+    Boundary guards:
+      - ``reject_wrapped=True`` raises ``ValueError`` for tiling/wrap UVs outside ``[0, 1]``.
+      - ``max_area_ratio`` skips/rejects islands whose bbox exceeds that fraction of source image area.
+    """
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Invalid texture dimensions: {width}x{height}")
+    if reject_wrapped and has_wrapped_uv(uvs, indices):
+        raise ValueError(f"Group '{group}' uses wrap/tiling UVs outside [0, 1]; cannot crop into atlas safely.")
     tris = [tuple(indices[t : t + 3]) for t in range(0, len(indices) - 2, 3)]
     if not tris:
         return []
@@ -93,6 +119,12 @@ def extract_uv_islands(
         x0, y0, x1, y1 = box
         if x1 <= x0 or y1 <= y0:
             continue
+        iw, ih = x1 - x0, y1 - y0
+        if max_area_ratio < 1.0 and (iw * ih) / float(width * height) > max_area_ratio:
+            raise ValueError(
+                f"Island in group '{group}' covers {(iw * ih) / float(width * height):.1%} of texture, "
+                f"exceeding max_area_ratio={max_area_ratio:.1%}."
+            )
         islands.append(
             UVIsland(
                 group=group,
@@ -100,8 +132,8 @@ def extract_uv_islands(
                 indices=tuple(comp_idxs),
                 src_box=(x0, y0, x1, y1),
                 src_size=(width, height),
-                width=x1 - x0,
-                height=y1 - y0,
+                width=iw,
+                height=ih,
             )
         )
     return islands
@@ -131,6 +163,7 @@ def pack_uv_islands(
     islands: Sequence[UVIsland],
     *,
     atlas_width: int = 1024,
+    max_atlas_size: int = 2048,
     margin: int = 2,
     force_pow2: bool = True,
 ) -> dict[str, Any]:
@@ -165,6 +198,11 @@ def pack_uv_islands(
     used_h = y + row_h + margin
     final_w = _next_pow2(max_w) if force_pow2 else max_w
     final_h = _next_pow2(used_h) if force_pow2 else used_h
+    if final_w > max_atlas_size or final_h > max_atlas_size:
+        raise ValueError(
+            f"Packed atlas {final_w}x{final_h} exceeds max_atlas_size={max_atlas_size}; "
+            "split into multiple materials or downscale source patches."
+        )
     util = (raw_area / float(final_w * final_h)) if (final_w * final_h) > 0 else 0.0
     return {
         "atlas_width": final_w,
@@ -180,9 +218,12 @@ def composite_island_atlas(
     sources: Iterable[dict[str, Any]],
     *,
     atlas_width: int = 1024,
+    max_atlas_size: int = 2048,
     margin: int = 2,
     pad_px: int = 2,
     force_pow2: bool = True,
+    strict: bool = True,
+    max_area_ratio: float = 1.0,
 ) -> dict[str, Any]:
     """Dissect sources into UV islands, pack Diffuse (+ optional Normal) synchronously, and remap UVs.
 
@@ -191,10 +232,13 @@ def composite_island_atlas(
       - ``uvs``: flat sequence of ``float`` UVs (``2 * vertex_count``)
       - ``indices``: triangle vertex indices
     Optional keys: ``normal`` (``PIL.Image.Image``), ``group`` (str), ``slot`` (int).
+    When ``strict=True``, tiling/wrap UVs outside ``[0, 1]``, mismatched normal dimensions,
+    or atlases exceeding ``max_atlas_size`` raise ``ValueError``.
     """
     src_list = list(sources)
     all_islands: list[UVIsland] = []
     island_meta: list[dict[str, Any]] = []
+    skipped_groups: list[dict[str, str]] = []
 
     for src in src_list:
         diff = src["diffuse"].convert("RGBA")
@@ -205,11 +249,27 @@ def composite_island_atlas(
         slot = int(src.get("slot") or 0)
         group = str(src.get("group") or "")
 
-        for isl in extract_uv_islands(uvs, indices, sw, sh, pad_px=pad_px, slot=slot, group=group):
+        if norm is not None and norm.size != (sw, sh) and strict:
+            raise ValueError(f"Normal map size {norm.size} does not match diffuse {(sw, sh)} for group '{group}'.")
+        if has_wrapped_uv(uvs, indices):
+            if strict:
+                raise ValueError(f"Group '{group}' uses wrap/tiling UVs outside [0, 1]; cannot pack safely.")
+            skipped_groups.append({"group": group, "reason": "wrapped_uv"})
+            continue
+
+        for isl in extract_uv_islands(
+            uvs, indices, sw, sh, pad_px=pad_px, slot=slot, group=group, max_area_ratio=max_area_ratio
+        ):
             all_islands.append(isl)
             island_meta.append({"diffuse": diff, "normal": norm, "uvs": uvs})
 
-    packed = pack_uv_islands(all_islands, atlas_width=atlas_width, margin=margin, force_pow2=force_pow2)
+    packed = pack_uv_islands(
+        all_islands,
+        atlas_width=atlas_width,
+        max_atlas_size=max_atlas_size,
+        margin=margin,
+        force_pow2=force_pow2,
+    )
     aw = packed["atlas_width"]
     ah = packed["atlas_height"]
     diff_atlas = Image.new("RGBA", (aw, ah), (0, 0, 0, 0))
@@ -265,5 +325,6 @@ def composite_island_atlas(
         "used_height": packed["used_height"],
         "utilization": packed["utilization"],
         "island_count": len(all_islands),
+        "skipped_groups": skipped_groups,
         "islands": remapped,
     }

@@ -7,6 +7,8 @@ from PIL import Image
 from m2tw_atlas import (
     composite_island_atlas,
     extract_uv_islands,
+    find_shared_vertices,
+    has_wrapped_uv,
     pack_uv_islands,
     transform_island_uv_dx,
 )
@@ -89,6 +91,41 @@ class TestUVIslandPacker(unittest.TestCase):
         nu, nv = transform_island_uv_dx(0.25, 0.5, (0, 0, 100, 100), (100, 100), (0, 0), (100, 100))
         self.assertAlmostEqual(nu, 0.25, places=4)
         self.assertAlmostEqual(nv, 0.5, places=4)
+
+    def test_strict_boundary_guards(self) -> None:
+        # Shared vertex detection
+        self.assertEqual(find_shared_vertices([0, 1, 2], [2, 3, 4]), [2])
+        # Wrapped UV rejection (strict=True) and skip (strict=False)
+        wrap_uvs = [0.1, 0.1, 1.4, 0.1, 0.5, 0.5]
+        self.assertTrue(has_wrapped_uv(wrap_uvs, [0, 1, 2]))
+        diff = Image.new("RGBA", (64, 64), (100, 100, 100, 255))
+        with self.assertRaises(ValueError):
+            composite_island_atlas(
+                [{"group": "mail", "uvs": wrap_uvs, "indices": [0, 1, 2], "diffuse": diff}],
+                strict=True,
+            )
+        non_strict = composite_island_atlas(
+            [
+                {"group": "mail", "uvs": wrap_uvs, "indices": [0, 1, 2], "diffuse": diff},
+                {"group": "head", "uvs": [0.1, 0.1, 0.3, 0.1, 0.2, 0.3], "indices": [0, 1, 2], "diffuse": diff},
+            ],
+            strict=False,
+        )
+        self.assertEqual(non_strict["skipped_groups"], [{"group": "mail", "reason": "wrapped_uv"}])
+        self.assertEqual(non_strict["island_count"], 1)
+
+        # Mismatched normal map dimension rejected in strict mode
+        bad_norm = Image.new("RGBA", (32, 32), (128, 128, 255, 255))
+        with self.assertRaises(ValueError):
+            composite_island_atlas(
+                [{"group": "body", "uvs": [0.1, 0.1, 0.3, 0.1, 0.2, 0.3], "indices": [0, 1, 2], "diffuse": diff, "normal": bad_norm}],
+                strict=True,
+            )
+
+        # Oversized atlas guard
+        islands = extract_uv_islands([0.05, 0.05, 0.95, 0.05, 0.5, 0.95], [0, 1, 2], 128, 128, pad_px=2)
+        with self.assertRaises(ValueError):
+            pack_uv_islands(islands, atlas_width=64, max_atlas_size=64, force_pow2=True)
 
 
 if __name__ == "__main__":
