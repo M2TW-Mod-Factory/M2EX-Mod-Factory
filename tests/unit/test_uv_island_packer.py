@@ -5,7 +5,9 @@ import unittest
 from PIL import Image
 
 from m2tw_atlas import (
+    composite_attachment_atlas,
     composite_island_atlas,
+    dissect_attachment_patch,
     extract_uv_islands,
     find_shared_vertices,
     has_wrapped_uv,
@@ -126,6 +128,90 @@ class TestUVIslandPacker(unittest.TestCase):
         islands = extract_uv_islands([0.05, 0.05, 0.95, 0.05, 0.5, 0.95], [0, 1, 2], 128, 128, pad_px=2)
         with self.assertRaises(ValueError):
             pack_uv_islands(islands, atlas_width=64, max_atlas_size=64, force_pow2=True)
+
+    def test_composite_attachment_atlas_groups_uv_overrides_and_guards_shared_verts(self) -> None:
+        musket_diff = Image.new("RGBA", (128, 128), (90, 70, 50, 255))
+        musket_norm = Image.new("RGBA", (128, 128), (128, 128, 255, 255))
+        axe_diff = Image.new("RGBA", (128, 128), (180, 180, 190, 255))
+        axe_norm = Image.new("RGBA", (128, 128), (120, 136, 250, 255))
+
+        res = composite_attachment_atlas(
+            [
+                {
+                    "source_id": "A",
+                    "role": "secondary_axe",
+                    "group": "secondaryactive0",
+                    "uvs": [0.1, 0.1, 0.35, 0.1, 0.22, 0.35],
+                    "indices": [0, 1, 2],
+                    "diffuse": axe_diff,
+                    "normal": axe_norm,
+                },
+                {
+                    "source_id": "B",
+                    "role": "primary_musket",
+                    "group": "primaryactive0",
+                    "uvs": [0.55, 0.55, 0.85, 0.55, 0.70, 0.85],
+                    "indices": [0, 1, 2],
+                    "diffuse": musket_diff,
+                    "normal": musket_norm,
+                },
+            ],
+            atlas_width=128,
+            margin=2,
+            pad_px=2,
+            force_pow2=True,
+        )
+        self.assertEqual(res["roles"], ["secondary_axe", "primary_musket"])
+        self.assertEqual(set(res["uv_overrides"].keys()), {"A", "B"})
+        self.assertEqual(set(res["uv_overrides"]["A"].keys()), {0, 1, 2})
+        self.assertEqual(set(res["uv_overrides"]["B"].keys()), {0, 1, 2})
+        self.assertTrue(all(isl["slot"] == 1 for isl in res["islands"]))
+        self.assertIsNotNone(res["normal_atlas"])
+
+        # Shared vertex between two attachment entries in the same source must fail in strict mode
+        with self.assertRaises(ValueError):
+            composite_attachment_atlas(
+                [
+                    {
+                        "source_id": "A",
+                        "group": "primaryactive0",
+                        "uvs": [0.1, 0.1, 0.3, 0.1, 0.2, 0.3, 0.4, 0.4, 0.5, 0.5],
+                        "indices": [0, 1, 2],
+                        "diffuse": axe_diff,
+                    },
+                    {
+                        "source_id": "A",
+                        "group": "secondaryactive0",
+                        "uvs": [0.1, 0.1, 0.3, 0.1, 0.2, 0.3, 0.4, 0.4, 0.5, 0.5],
+                        "indices": [2, 3, 4],
+                        "diffuse": axe_diff,
+                    },
+                ],
+                strict=True,
+            )
+
+    def test_dissect_attachment_patch_shrinks_unused_area(self) -> None:
+        sheet_diff = Image.new("RGBA", (512, 512), (20, 20, 20, 255))
+        sheet_norm = Image.new("RGBA", (512, 512), (128, 128, 255, 255))
+        # Weapon only occupies a small corner [0.05..0.15, 0.05..0.15]
+        uvs = [0.05, 0.05, 0.15, 0.05, 0.10, 0.15]
+        patch = dissect_attachment_patch(
+            uvs,
+            [0, 1, 2],
+            sheet_diff,
+            normal=sheet_norm,
+            group="sword_01",
+            pad_px=2,
+            margin=2,
+            force_pow2=False,
+        )
+        pw, ph = patch["patch_size"]
+        self.assertLess(pw, 128)
+        self.assertLess(ph, 128)
+        self.assertGreater(patch["savings_ratio"], 0.90)
+        self.assertEqual(patch["diffuse_patch"].size, (pw, ph))
+        self.assertEqual(patch["normal_patch"].size, (pw, ph))
+        self.assertEqual(set(patch["uv_map"].keys()), {0, 1, 2})
 
 
 if __name__ == "__main__":

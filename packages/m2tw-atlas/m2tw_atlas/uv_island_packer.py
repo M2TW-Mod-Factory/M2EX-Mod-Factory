@@ -328,3 +328,169 @@ def composite_island_atlas(
         "skipped_groups": skipped_groups,
         "islands": remapped,
     }
+
+
+def composite_attachment_atlas(
+    attachments: Iterable[dict[str, Any]],
+    *,
+    atlas_width: int = 1024,
+    max_atlas_size: int = 2048,
+    margin: int = 2,
+    pad_px: int = 2,
+    force_pow2: bool = True,
+    strict: bool = True,
+    max_area_ratio: float = 1.0,
+) -> dict[str, Any]:
+    """Pack cross-mod ``AttachmentSets`` (slot 1) weapons/shields/scabbards into one atlas.
+
+    Each entry in ``attachments`` accepts all ``composite_island_atlas`` keys plus optional:
+      - ``source_id`` (str): logical mesh bucket (e.g. ``"A"``, ``"B"``) for grouping ``uv_overrides``.
+      - ``role`` (str): semantic attachment role (e.g. ``"primary"``, ``"secondary"``, ``"shield"``).
+
+    Returns the ``composite_island_atlas`` payload plus:
+      - ``uv_overrides``: ``dict[source_id, dict[vertex_index, (u, v)]]`` ready for ``merge_mesh_bytes``.
+      - ``roles``: list of packed attachment roles in input order.
+    """
+    att_list = list(attachments)
+    sources: list[dict[str, Any]] = []
+    source_ids_by_group_slot: list[tuple[str, int, str]] = []
+    roles: list[str] = []
+
+    by_source_groups: dict[str, list[tuple[str, Sequence[int]]]] = {}
+    for idx, att in enumerate(att_list):
+        src_id = str(att.get("source_id") or f"src_{idx}")
+        group = str(att.get("group") or f"att_{idx}")
+        slot = int(att.get("slot") if att.get("slot") is not None else 1)
+        role = str(att.get("role") or group)
+        roles.append(role)
+
+        # Reject duplicate vertex sharing across distinct attachment entries from the same source mesh
+        if strict:
+            for prev_group, prev_indices in by_source_groups.get(src_id, []):
+                shared = find_shared_vertices(prev_indices, att["indices"])
+                if shared:
+                    raise ValueError(
+                        f"Attachments '{prev_group}' and '{group}' in source '{src_id}' share "
+                        f"{len(shared)} vertices; split shared vertices before remapping slot-1 UVs."
+                    )
+        by_source_groups.setdefault(src_id, []).append((group, att["indices"]))
+
+        entry = dict(att)
+        entry["group"] = f"{src_id}::{group}"
+        entry["slot"] = slot
+        sources.append(entry)
+        source_ids_by_group_slot.append((entry["group"], slot, src_id))
+
+    result = composite_island_atlas(
+        sources,
+        atlas_width=atlas_width,
+        max_atlas_size=max_atlas_size,
+        margin=margin,
+        pad_px=pad_px,
+        force_pow2=force_pow2,
+        strict=strict,
+        max_area_ratio=max_area_ratio,
+    )
+
+    group_to_src = {grp: src_id for grp, _slot, src_id in source_ids_by_group_slot}
+    uv_overrides: dict[str, dict[int, tuple[float, float]]] = {}
+    for isl in result["islands"]:
+        src_id = group_to_src.get(isl["group"], "")
+        if not src_id:
+            continue
+        uv_overrides.setdefault(src_id, {}).update(isl["uv_map"])
+
+    result["uv_overrides"] = uv_overrides
+    result["roles"] = roles
+    return result
+
+
+def dissect_attachment_patch(
+    uvs: Sequence[float],
+    indices: Sequence[int],
+    diffuse: Image.Image,
+    *,
+    normal: Image.Image | None = None,
+    group: str = "attachment",
+    slot: int = 1,
+    atlas_width: int = 256,
+    pad_px: int = 2,
+    margin: int = 2,
+    max_atlas_size: int = 1024,
+    force_pow2: bool = False,
+    strict: bool = True,
+) -> dict[str, Any]:
+    """Dissect a single weapon/shield/scabbard out of a shared texture into a minimal standalone patch.
+
+    Drops all unused regions of the original ``AttachmentSets`` sheet so the weapon can be stored
+    and reused as a tiny independent atom with local remapped UVs (DirectX top-down).
+    """
+    src_w, src_h = diffuse.size
+    # If not force_pow2, try compact widths from min(atlas_width, ...) upward to avoid tall skinny strips
+    candidate_widths = [atlas_width]
+    if not force_pow2:
+        for cw in (128, 256, 512, max_atlas_size):
+            if cw <= max_atlas_size and cw not in candidate_widths:
+                candidate_widths.append(cw)
+        candidate_widths.sort()
+
+    last_err: ValueError | None = None
+    packed: dict[str, Any] | None = None
+    for cw in candidate_widths:
+        try:
+            packed = composite_island_atlas(
+                [
+                    {
+                        "group": group,
+                        "slot": slot,
+                        "uvs": uvs,
+                        "indices": indices,
+                        "diffuse": diffuse,
+                        "normal": normal,
+                    }
+                ],
+                atlas_width=cw,
+                max_atlas_size=max_atlas_size,
+                margin=margin,
+                pad_px=pad_px,
+                force_pow2=force_pow2,
+                strict=strict,
+            )
+            break
+        except ValueError as exc:
+            last_err = exc
+    if packed is None:
+        raise last_err or ValueError(f"Failed to dissect patch for group '{group}'.")
+
+    # Tightly crop empty right margin when force_pow2 is False
+    pw, ph = packed["atlas_size"]
+    diff_atlas = packed["diffuse_atlas"]
+    norm_atlas = packed["normal_atlas"]
+    if not force_pow2 and packed["islands"]:
+        max_x = max(isl["dst_rect"][2] for isl in packed["islands"]) + margin
+        if 0 < max_x < pw:
+            scale_x = (pw - 1) / float(max(1, max_x - 1))
+            diff_atlas = diff_atlas.crop((0, 0, max_x, ph))
+            if norm_atlas is not None:
+                norm_atlas = norm_atlas.crop((0, 0, max_x, ph))
+            for isl in packed["islands"]:
+                isl["uv_map"] = {vi: (u * scale_x, v) for vi, (u, v) in isl["uv_map"].items()}
+            pw = max_x
+
+    src_pixels = max(1, src_w * src_h)
+    patch_pixels = pw * ph
+    uv_map: dict[int, tuple[float, float]] = {}
+    for isl in packed["islands"]:
+        uv_map.update(isl["uv_map"])
+    return {
+        "group": group,
+        "slot": slot,
+        "diffuse_patch": diff_atlas,
+        "normal_patch": norm_atlas,
+        "src_size": (src_w, src_h),
+        "patch_size": (pw, ph),
+        "area_ratio": round(patch_pixels / float(src_pixels), 4),
+        "savings_ratio": round(1.0 - (patch_pixels / float(src_pixels)), 4),
+        "island_count": packed["island_count"],
+        "uv_map": uv_map,
+    }
