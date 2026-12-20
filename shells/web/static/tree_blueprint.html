@@ -1449,9 +1449,16 @@ function openItemDetailModal(nodeId, weaponId, ev) {
     ${showArt ? `
     <div class="detail-section">
       <h4>3. 美術包與資產連結（不佔用心智圖畫布）</h4>
-      <div class="hint-text" style="margin-bottom:8px;">填入美術包名稱或 SHA-256 連結；後續可一鍵前往 3D 紙娃娃工坊綁定 Mesh 與兵牌。</div>
+      <div class="hint-text" style="margin-bottom:8px;">填入美術包名稱或 SHA-256 連結，或直接搜尋 Vault 3D Mesh 一鍵綁定。</div>
       <div class="detail-grid">
         ${[...artKeys.filter(k => k in d), ...artMissing].map(renderField).join("")}
+      </div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="vaultMeshSearchInput" placeholder="搜尋 Vault 3D Mesh（例如 gothic, gendarmes, spear）..." style="flex:1;padding:6px 8px;border-radius:6px;border:1px solid #3c4657;background:#121722;color:#e6edf3;font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();searchVaultMeshForDetail();}" />
+          <button type="button" class="btn" onclick="searchVaultMeshForDetail()">🔎 搜尋 Mesh</button>
+        </div>
+        <div id="vaultMeshResults" style="margin-top:8px;max-height:180px;overflow-y:auto;font-size:12px;"></div>
       </div>
     </div>` : ""}
     ${extraKeys.length ? `
@@ -1466,6 +1473,47 @@ function openItemDetailModal(nodeId, weaponId, ev) {
 function closeItemDetailModal() {
   document.getElementById("itemDetailModal").classList.remove("open");
   _detailCtx = null;
+}
+
+async function searchVaultMeshForDetail() {
+  const input = document.getElementById("vaultMeshSearchInput");
+  const box = document.getElementById("vaultMeshResults");
+  if (!input || !box) return;
+  const q = input.value.trim();
+  box.innerHTML = `<div class="hint-text">⏳ 搜尋 Vault 3D Mesh 中...</div>`;
+  try {
+    const qs = new URLSearchParams({ q, only_with_units: "false", limit: "12" });
+    const res = await fetch("/api/catalog/meshes?" + qs.toString());
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const items = data.items || [];
+    if (!items.length) {
+      box.innerHTML = `<div class="hint-text">找不到符合的 Mesh。</div>`;
+      return;
+    }
+    box.innerHTML = items.map(it => {
+      const label = it.base_path || it.sample_rel_path || it.sha256.slice(0, 12);
+      const rig = it.rig_family || "unknown";
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid #2b3444;border-radius:6px;margin-bottom:5px;background:#161c28;">
+        <div style="min-width:0;">
+          <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6edf3;">${escHtml(label)}</div>
+          <div style="font-size:11px;color:#8b949e;">${escHtml(it.sha256.slice(0, 14))}… · ${escHtml(rig)} · ${it.unit_count || 0} 兵種</div>
+        </div>
+        <button type="button" class="btn" style="padding:3px 8px;font-size:11px;white-space:nowrap;" onclick="bindVaultMeshToDetail('${escAttr(it.sha256)}','${escAttr(label)}')">綁定</button>
+      </div>`;
+    }).join("");
+  } catch (err) {
+    box.innerHTML = `<div class="hint-text" style="color:#f87171;">❌ 搜尋失敗：${escHtml(err.message)}（離線模式或 API 未啟動）</div>`;
+  }
+}
+
+function bindVaultMeshToDetail(sha, label) {
+  const shaEl = document.querySelector('#itemDetailBody [data-detail-key="mesh_sha256"]');
+  const packEl = document.querySelector('#itemDetailBody [data-detail-key="art_pack"]');
+  if (shaEl) shaEl.value = sha;
+  if (packEl && !packEl.value.trim()) packEl.value = label;
+  const box = document.getElementById("vaultMeshResults");
+  if (box) box.innerHTML = `<div class="hint-text" style="color:#4ade80;">✅ 已填入 mesh_sha256：${escHtml(sha.slice(0, 16))}…（記得按下方「儲存細設」）</div>`;
 }
 
 function saveItemDetailModal(forceStatus) {

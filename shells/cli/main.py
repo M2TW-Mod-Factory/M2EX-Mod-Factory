@@ -496,6 +496,14 @@ def build_parser() -> argparse.ArgumentParser:
     pupg.add_argument("--workers", type=int, default=4, help="Parallel worker threads")
     pupg.add_argument("--dry-run", action="store_true", help="Benchmark/process in memory without writing files")
 
+    # pack-attachments
+    ppa = sub.add_parser("pack-attachments", help="Compile a JSON recipe of weapon/shield patches into 1-2 shared AttachmentSets .texture atlases")
+    ppa.add_argument("recipe", help="Path to attachment recipe JSON")
+    ppa.add_argument("--out", required=True, help="Output directory for .texture atlases and manifest JSON")
+    ppa.add_argument("--compression", choices=("DXT1", "DXT5", "RGBA8"), default="DXT5", help="DDS compression format (default: DXT5)")
+    ppa.add_argument("--atlas-width", type=int, default=1024, help="Initial atlas width (default: 1024)")
+    ppa.add_argument("--max-size", type=int, default=2048, help="Max atlas dimension before spillover (default: 2048)")
+
     # gui
     pgui = sub.add_parser("gui", help="Launch M2EX-Mod-Factory Desktop or LAN Web GUI")
     pgui.add_argument("--browser", action="store_true", help="Open in local default web browser instead of pywebview")
@@ -816,6 +824,29 @@ def main(argv: list[str] | None = None) -> int:
             f"Elapsed      : {res['elapsed_sec']}s ({res['avg_ms_per_blob']} ms/blob)",
             f"Est. Scope   : {res['estimated_scope_sec']}s | Est. All Vanilla (5516 blobs): {res['estimated_all_vanilla_5516_blobs_sec']}s",
         ]
+        _emit(res, args.json, lines)
+        return 0
+    if args.command == "pack-attachments":
+        from pathlib import Path
+        from orchestrator.project_atlas import compile_attachment_recipe_json
+
+        res = compile_attachment_recipe_json(
+            Path(args.recipe),
+            Path(args.out),
+            compression=args.compression,
+            atlas_width=args.atlas_width,
+            max_atlas_size=args.max_size,
+        )
+        lines = [
+            f"=== factory pack-attachments ({args.compression}) ===",
+            f"Atlases      : {res['atlas_count']} (packed {res['unique_items_packed']} unique items, skipped={len(res['skipped'])})",
+            f"Manifest     : {res['manifest_path']}",
+        ]
+        for atl in res["atlases"]:
+            lines.append(
+                f"  {atl['name']}: {atl['size'][0]}x{atl['size'][1]} "
+                f"(used_h={atl['used_height']}, items={len(atl['item_ids'])}, diff={atl['diffuse_bytes']:,}B)"
+            )
         _emit(res, args.json, lines)
         return 0
     if args.command == "gui":
