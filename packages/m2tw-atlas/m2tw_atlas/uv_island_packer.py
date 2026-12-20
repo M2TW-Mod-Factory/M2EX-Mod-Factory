@@ -100,23 +100,13 @@ def extract_uv_islands(
 
     islands: list[UVIsland] = []
     for comp_idxs in comps.values():
-        mask = Image.new("L", (width, height), 0)
-        draw = ImageDraw.Draw(mask)
-        for t in range(0, len(comp_idxs) - 2, 3):
-            pts = [
-                (
-                    (uvs[comp_idxs[t + k] * 2] % 1.0) * (width - 1),
-                    (uvs[comp_idxs[t + k] * 2 + 1] % 1.0) * (height - 1),
-                )
-                for k in range(3)
-            ]
-            draw.polygon(pts, fill=255)
-        if pad_px > 0:
-            mask = mask.filter(ImageFilter.MaxFilter(pad_px * 2 + 1))
-        box = mask.getbbox()
-        if not box:
-            continue
-        x0, y0, x1, y1 = box
+        uniq_vis = set(comp_idxs)
+        xs = [(uvs[vi * 2] % 1.0) * (width - 1) for vi in uniq_vis]
+        ys = [(uvs[vi * 2 + 1] % 1.0) * (height - 1) for vi in uniq_vis]
+        x0 = max(0, int(min(xs)) - pad_px)
+        y0 = max(0, int(min(ys)) - pad_px)
+        x1 = min(width, int(max(xs)) + pad_px + 2)
+        y1 = min(height, int(max(ys)) + pad_px + 2)
         if x1 <= x0 or y1 <= y0:
             continue
         iw, ih = x1 - x0, y1 - y0
@@ -282,22 +272,23 @@ def composite_island_atlas(
         isl = all_islands[i]
         meta = island_meta[i]
         sw, sh = isl.src_size
-        mask = Image.new("L", (sw, sh), 0)
-        draw = ImageDraw.Draw(mask)
+        x0, y0, x1, y1 = isl.src_box
+        iw, ih = max(1, x1 - x0), max(1, y1 - y0)
+        mask_crop = Image.new("L", (iw, ih), 0)
+        draw = ImageDraw.Draw(mask_crop)
         uvs = meta["uvs"]
         for t in range(0, len(isl.indices) - 2, 3):
             pts = [
                 (
-                    (uvs[isl.indices[t + k] * 2] % 1.0) * (sw - 1),
-                    (uvs[isl.indices[t + k] * 2 + 1] % 1.0) * (sh - 1),
+                    (uvs[isl.indices[t + k] * 2] % 1.0) * (sw - 1) - x0,
+                    (uvs[isl.indices[t + k] * 2 + 1] % 1.0) * (sh - 1) - y0,
                 )
                 for k in range(3)
             ]
             draw.polygon(pts, fill=255)
         if pad_px > 0:
-            mask = mask.filter(ImageFilter.MaxFilter(pad_px * 2 + 1))
+            mask_crop = mask_crop.filter(ImageFilter.MaxFilter(pad_px * 2 + 1))
 
-        mask_crop = mask.crop(isl.src_box)
         diff_atlas.paste(meta["diffuse"].crop(isl.src_box), pl["dst_pos"], mask_crop)
         if norm_atlas is not None and meta["normal"] is not None:
             n_img = meta["normal"] if meta["normal"].size == (sw, sh) else meta["normal"].resize((sw, sh), Image.Resampling.BILINEAR)
