@@ -1109,15 +1109,23 @@ def render_rearm_upgrade_module_nut(
         "                }\n"
         "            }\n"
         "            if (dis != null && dis.valid && dis.screenWidth > 0 && dis.screenHeight > 0) {\n"
-        "                local bs = dis.screenHeight\n"
+        "                local dpi = (sh > 0) ? (sh / 1080.0) : 1.0\n"
+        "                if (dpi < 1.0) dpi = 1.0\n"
+        "                local dx = (dis.screenX / dpi).tointeger()\n"
+        "                local dy = (dis.screenY / dpi).tointeger()\n"
+        "                local dw = (dis.screenWidth / dpi).tointeger()\n"
+        "                local dh = (dis.screenHeight / dpi).tointeger()\n"
+        "                local lsw = (sw / dpi).tointeger()\n"
+        "                local lsh = (sh / dpi).tointeger()\n"
+        "                local bs = dh\n"
         "                if (bs < 32) bs = 32\n"
         "                if (bs > 64) bs = 64\n"
         "                local gap = 6\n"
-        "                local bx = dis.screenX + dis.screenWidth + gap\n"
-        "                if (bx + bs > sw - 8) bx = dis.screenX - bs - gap\n"
-        "                local by = dis.screenY + (dis.screenHeight - bs) / 2\n"
+        "                local bx = dx + dw + gap\n"
+        "                if (bx + bs > lsw - 8) bx = dx - bs - gap\n"
+        "                local by = dy + (dh - bs) / 2\n"
         "                if (by < 4) by = 4\n"
-        "                if (by + bs > sh - 4) by = sh - bs - 4\n"
+        "                if (by + bs > lsh - 4) by = lsh - bs - 4\n"
         "                return { x = bx, y = by, size = bs }\n"
         "            }\n"
         '            local us2 = ::ui.element("unit_info_scroll")\n'
@@ -1174,8 +1182,8 @@ def render_rearm_upgrade_module_nut(
         "        ::m2ex_rearm_ui.scrollAnchorX = anchor.x\n"
         "        ::m2ex_rearm_ui.scrollAnchorY = anchor.y\n"
         "        ::UI.pushStyle({\n"
-        "            [::UI.Surface.window] = [0, 0, 0, 0],\n"
-        "            [::UI.Metric.rounding] = 0,\n"
+        "            [::UI.Surface.window] = [24, 18, 12, 220],\n"
+        "            [::UI.Metric.rounding] = 6,\n"
         "        })\n"
         "        local flags = [\n"
         "            ::UI.WindowFlag.hideTitleBar,\n"
@@ -1186,12 +1194,19 @@ def render_rearm_upgrade_module_nut(
         "            ::UI.WindowFlag.noScrollBodyY,\n"
         "            ::UI.WindowFlag.noWheelScroll,\n"
         "            ::UI.WindowFlag.hideScrollBars,\n"
+        "            ::UI.WindowFlag.absoluteChildren,\n"
         "        ]\n"
         '        local sw = ::UI.window("##rearm_scroll_dock", winW, bs, anchor.x, anchor.y, flags)\n'
         "        ::m2ex_rearm_ui.scrollWin = sw\n"
         "        local canOpen = (inSett && totalCount > 0)\n"
-        "        local cvs = ::UI.canvas(winW, bs)\n"
+        "        local cvs = ::UI.canvas(\"rearm_scroll_canvas\", winW, bs, 0, 0)\n"
+        "        ::m2ex_rearm_ui.rawset(\"scrollCvs\", cvs)\n"
+        "        local _loggedDraw = false\n"
         "        ::UI.onDraw(cvs, function() {\n"
+        "            if (!_loggedDraw) {\n"
+        "                _loggedDraw = true\n"
+        '                try { println("[M2EX-Rearm] dock onDraw ok xy=" + anchor.x + "," + anchor.y + " sz=" + winW + "x" + bs) } catch (_e) {}\n'
+        "            }\n"
         "            local r = (bs / 2.0) - 2.0\n"
         "            local cx = bs / 2.0\n"
         "            local cy = bs / 2.0\n"
@@ -1210,9 +1225,10 @@ def render_rearm_upgrade_module_nut(
         "                local icG = canOpen ? (hov ? 242 : 216) : 140\n"
         "                local icB = canOpen ? (hov ? 196 : 162) : 135\n"
         "                ::m2ex_rearm_ui._drawAnvilIcon(cx, cy + 1.0, r, icR, icG, icB, 255)\n"
-        '                if (hov && "tooltipRect" in ::UI) {\n'
+        '                if (hov && "tooltipAt" in ::UI) {\n'
         '                    local tip = canOpen ? ("Re-arm (" + totalCount + ")") : "Re-arm (Must garrison settlement)"\n'
-        "                    ::UI.tooltipRect(0, 0, bs, bs, tip)\n"
+        "                    ::UI.tooltipAt(0, 0, bs, bs)\n"
+        "                    ::UI.tooltip(0, tip)\n"
         "                }\n"
         '                if (canOpen && hit != null && "clicked" in hit && hit.clicked) {\n'
         "                    ::m2ex_rearm_ui.openTreeForUnit(army, idx, fac, 0)\n"
@@ -1230,9 +1246,10 @@ def render_rearm_upgrade_module_nut(
         "                ::UI.drawCircle(pcx, cy, r, prR, prG, prB, 245)\n"
         "                ::UI.drawCircle(pcx, cy, r - 2.2, prOk ? (phov ? 76 : 42) : 32, prOk ? (phov ? 64 : 36) : 32, prOk ? (phov ? 38 : 28) : 32, 242)\n"
         '                ::UI.drawText(pcx - 5, cy - 8, "+", 0, prOk ? 250 : 140, prOk ? 236 : 138, prOk ? 185 : 132, 255)\n'
-        '                if (phov && "tooltipRect" in ::UI) {\n'
+        '                if (phov && "tooltipAt" in ::UI) {\n'
         '                    local ptip = prOk ? ("Promote General (" + PROMOTE_COST_GOLD + "g)") : ("Promote General Locked: " + prChk.reason)\n'
-        "                    ::UI.tooltipRect(px, 0, bs, bs, ptip)\n"
+        "                    ::UI.tooltipAt(px, 0, bs, bs)\n"
+        "                    ::UI.tooltip(0, ptip)\n"
         "                }\n"
         '                if (prOk && phit != null && "clicked" in phit && phit.clicked) {\n'
         "                    ::m2ex_rearm_ui.promoteToGeneral(army, idx)\n"
@@ -1241,7 +1258,9 @@ def render_rearm_upgrade_module_nut(
         "            }\n"
         "        })\n"
         "        ::UI.addChild(sw, cvs)\n"
+        '        try { if ("raise" in ::UI) ::UI.raise(sw) } catch (_e) {}\n'
         "        ::UI.popStyle()\n"
+        '        try { local sz = ::UI.screenSize(); local d = ::ui.element("disband_unit_button"); local ds = (d != null && d.valid) ? (d.screenX + "," + d.screenY + "," + d.screenWidth + "x" + d.screenHeight) : "null"; println("[M2EX-Rearm] dock open u=" + uType + " inSett=" + inSett + " total=" + totalCount + " promo=" + showPromote + " xy=" + anchor.x + "," + anchor.y + " bs=" + bs + " dis=" + ds + " screen=" + (sz != null && sz.len() >= 2 ? (sz[0] + "x" + sz[1]) : "?")) } catch (_e) {}\n'
         "        return true\n"
         "    },\n\n"
         "    function syncUnitInfoScroll() {\n"
@@ -1275,6 +1294,9 @@ def render_rearm_upgrade_module_nut(
         "        local anchor = ::m2ex_rearm_ui._getDisbandAnchor()\n"
         "        local moved = (::m2ex_rearm_ui.scrollAnchorX < 0 || (anchor.x - ::m2ex_rearm_ui.scrollAnchorX) > 2 || (::m2ex_rearm_ui.scrollAnchorX - anchor.x) > 2 || (anchor.y - ::m2ex_rearm_ui.scrollAnchorY) > 2 || (::m2ex_rearm_ui.scrollAnchorY - anchor.y) > 2)\n"
         "        if (!moved && ::m2ex_rearm_ui.scrollWin != 0 && !::m2ex_rearm_ui.scrollNeedsRefresh && ::m2ex_rearm_ui.scrollUnitIdx == u.index && ::m2ex_rearm_ui.scrollUnitType == uType && ::m2ex_rearm_ui.scrollInSett == inSett) {\n"
+        "            try { ::UI.configure(::m2ex_rearm_ui.scrollWin, { visible = true }) } catch (_e) {}\n"
+        "            try { if (\"scrollCvs\" in ::m2ex_rearm_ui && ::m2ex_rearm_ui.scrollCvs != 0) ::UI.configure(::m2ex_rearm_ui.scrollCvs, { visible = true }) } catch (_e) {}\n"
+        "            try { if (\"raise\" in ::UI) ::UI.raise(::m2ex_rearm_ui.scrollWin) } catch (_e) {}\n"
         "            return\n"
         "        }\n"
         "        ::m2ex_rearm_ui.scrollNeedsRefresh = false\n"

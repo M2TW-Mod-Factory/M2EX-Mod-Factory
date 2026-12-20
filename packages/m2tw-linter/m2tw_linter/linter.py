@@ -721,6 +721,11 @@ def lint_mod_dir(
                     )
                 )
 
+    # 5. Binary .texture container & DDS header validation
+    from .texture_validator import lint_texture_dir
+
+    issues.extend(lint_texture_dir(root))
+
     if standalone:
         issues.extend(lint_standalone_mod_baseline(root))
 

@@ -22,6 +22,8 @@ from .mesh import (
     find_true_vcount_in_mesh,
     merge_mesh_bytes,
     parse_mesh_bytes,
+    repair_mesh_boost_ids,
+    swap_mesh_head_and_weapons,
 )
 
 __all__ = [
@@ -42,5 +44,7 @@ __all__ = [
     "parse_skeleton_hierarchy_bytes",
     "read_pack_anim_entry",
     "read_skeleton_dat_entry",
+    "repair_mesh_boost_ids",
+    "swap_mesh_head_and_weapons",
     "validate_skeleton_hit_events",
 ]

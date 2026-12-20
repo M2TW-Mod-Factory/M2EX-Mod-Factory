@@ -724,6 +724,116 @@ def _patch_uv_buffer(
     return bytes(ba)
 
 
+_BOOST_GAP0_TMPL = bytes.fromhex(
+    "00 00 00 00 00 00 00 00 00 0a 00 01 00 04 00 00 00 0b 00 03 00 00 00 0b 00 05 00 00 00"
+)
+_BOOST_GAPI_TMPL = bytes.fromhex(
+    "00 00 00 00 00 0a 00 06 00 00 00 0b 00 05 00 00 00 0b 00 07 00 00 00"
+)
+
+
+def repair_mesh_boost_ids(raw: bytes, id_base: int | None = None) -> bytes:
+    """Repair Boost binary archive `submesh_count` and object IDs in a `.mesh` file.
+
+    Handles both vanilla (`first=79`, `id_base=2`) and donor (`first=83`, `id_base=3`)
+    Boost archive layouts. Guarantees a byte-identical no-op on untouched valid meshes.
+    """
+    subs, _, tail, first = _walk_submeshes_ranges(raw)
+    if not subs or first < 14:
+        raise ValueError("Invalid .mesh binary for Boost ID repair")
+    n = len(subs)
+    vc = find_true_vcount_in_mesh(raw)
+    hits = _find_soa_hits(raw, vc, tail)
+    if len(hits) < 8:
+        raise ValueError(f"Unexpected SoA buffer count ({len(hits)}) for Boost ID repair")
+
+    base = struct.unpack_from("<I", raw, first - 4)[0] if id_base is None else int(id_base)
+    out = bytearray()
+    hdr = bytearray(raw[:first])
+    struct.pack_into("<I", hdr, first - 14, n)
+    struct.pack_into("<I", hdr, first - 4, base)
+    out.extend(hdr)
+
+    for i, sm in enumerate(subs):
+        out.extend(raw[sm["start"] : sm["idx_end"]])
+        if i < n - 1:
+            gs = sm["idx_end"]
+            ge = sm["next_start"]
+            gl = ge - gs
+            if i == 0:
+                g = bytearray(raw[gs:ge]) if gl == 29 else bytearray(_BOOST_GAP0_TMPL)
+                if gl != 29 and gl >= 4:
+                    g[:4] = raw[gs : gs + 4]
+                struct.pack_into("<I", g, 13, base + 1)
+                struct.pack_into("<I", g, 19, base)
+                struct.pack_into("<I", g, 25, base + 2)
+            else:
+                g = bytearray(raw[gs:ge]) if gl == 23 else bytearray(_BOOST_GAPI_TMPL)
+                if gl != 23 and gl >= 4:
+                    g[:4] = raw[gs : gs + 4]
+                struct.pack_into("<I", g, 7, base + 2 * i + 1)
+                struct.pack_into("<I", g, 13, base + 2 * i)
+                struct.pack_into("<I", g, 19, base + 2 * i + 2)
+            out.extend(g)
+
+    et = bytearray(raw[tail : hits[0]])
+    if len(et) != 31:
+        raise ValueError(f"Unexpected end_trailer length ({len(et)}) in .mesh")
+    struct.pack_into("<I", et, 7, base + 2 * n - 1)
+    struct.pack_into("<I", et, 13, base + 2 * n - 2)
+    struct.pack_into("<I", et, 21, base + 2 * n)
+    struct.pack_into("<I", et, 27, base - 1)
+    out.extend(et)
+
+    rest = bytearray(raw[hits[0] :])
+    off0 = hits[0]
+    strides = (0, 8, 8, 12, 4, 4, 4, 4)
+
+    def gap_off(k: int) -> int:
+        return hits[k] + 4 + (0 if k == 0 else vc * strides[k]) - off0
+
+    g0 = gap_off(0)
+    struct.pack_into("<I", rest, g0 + 12, base + 2 * n + 1)
+    g1 = gap_off(1)
+    struct.pack_into("<I", rest, g1 + 8, base + 2 * n + 2)
+    struct.pack_into("<I", rest, g1 + 14, base + 2 * n + 1)
+    struct.pack_into("<I", rest, g1 + 20, base + 2 * n + 3)
+    g2 = gap_off(2)
+    struct.pack_into("<I", rest, g2 + 6, base + 2 * n + 4)
+    struct.pack_into("<I", rest, g2 + 12, base + 2 * n + 3)
+    struct.pack_into("<I", rest, g2 + 28, base + 2 * n + 5)
+    g3 = gap_off(3)
+    struct.pack_into("<I", rest, g3 + 8, base + 2 * n + 6)
+    struct.pack_into("<I", rest, g3 + 14, base + 2 * n + 5)
+    struct.pack_into("<I", rest, g3 + 30, base + 2 * n + 7)
+    g4 = gap_off(4)
+    struct.pack_into("<I", rest, g4 + 8, base + 2 * n + 8)
+    struct.pack_into("<I", rest, g4 + 14, base + 2 * n + 7)
+    struct.pack_into("<I", rest, g4 + 20, base + 2 * n + 9)
+    g5 = gap_off(5)
+    struct.pack_into("<I", rest, g5 + 6, base + 2 * n + 10)
+    struct.pack_into("<I", rest, g5 + 12, base + 2 * n + 9)
+    struct.pack_into("<I", rest, g5 + 18, base + 2 * n + 11)
+    g6 = gap_off(6)
+    struct.pack_into("<I", rest, g6 + 6, base + 2 * n + 12)
+    struct.pack_into("<I", rest, g6 + 12, base + 2 * n + 11)
+    struct.pack_into("<I", rest, g6 + 18, base + 2 * n + 13)
+    g7 = gap_off(7)
+    struct.pack_into("<I", rest, g7 + 6, base + 2 * n + 14)
+    struct.pack_into("<I", rest, g7 + 12, base + 2 * n + 13)
+
+    t7 = bytes(rest[g7:])
+    p_03 = t7.index(b"\x03\x00\x01\x00")
+    struct.pack_into("<I", rest, g7 + p_03 + 4, base + 2 * n + 15)
+    p_27 = t7.index(b"\x27\x00\x01\x04", p_03)
+    struct.pack_into("<I", rest, g7 + p_27 + 4, base + 2 * n + 16)
+    p_26 = t7.index(b"\x26\x00\x01\x00", p_27)
+    struct.pack_into("<I", rest, g7 + p_26 + 4, base + 2 * n + 17)
+    struct.pack_into("<I", rest, g7 + p_26 + 10, base + 2 * n + 16)
+    out.extend(rest)
+    return bytes(out)
+
+
 def merge_mesh_bytes(
     body_raw: bytes,
     attach_raw: bytes,
@@ -740,11 +850,13 @@ def merge_mesh_bytes(
     Optionally filters ``attach_raw`` submeshes by ``attach_names``, strips ``strip_groups_a``
     from ``body_raw`` (e.g., old head/helmet/feathers), and patches vertex UVs in the SoA UV
     buffer using ``uv_a_override`` / ``uv_b_override``. Automatically handles already-merged
-    meshes whose true SoA ``vcount`` exceeds ``max_referenced_index + 1``.
+    meshes whose true SoA ``vcount`` exceeds ``max_referenced_index + 1``, preserves the body
+    Boost ``id_base``, uses the 23-byte inter-submesh trailer for ``i >= 1``, and repairs all
+    Boost object IDs across submeshes, ``end_trailer``, SoA gaps, and footer.
     """
     subs_a, _, tail_a, first_a = _walk_submeshes_ranges(body_raw)
     subs_b, _, tail_b, _ = _walk_submeshes_ranges(attach_raw)
-    if not subs_a or not subs_b or first_a < 4:
+    if not subs_a or not subs_b or first_a < 14:
         raise ValueError("Invalid body or attach .mesh binary")
 
     vcount_a = find_true_vcount_in_mesh(body_raw)
@@ -779,18 +891,22 @@ def merge_mesh_bytes(
     if not kept_a:
         kept_a = [subs_a[0]]
 
-    # Standard inter-submesh Boost trailer (captured from body_raw if available, else attach_raw)
-    inter_trailer = b""
+    # Preserve body archive's Boost id_base (2 for first=79, 3 for first=83)
+    id_base_a = struct.unpack_from("<I", body_raw, first_a - 4)[0]
+
+    # Canonical 23-byte inter-submesh Boost trailer (never reuse sub[0]'s 29-byte class header!)
+    inter_trailer = _BOOST_GAPI_TMPL
     for src_raw, src_subs in ((body_raw, subs_a), (attach_raw, subs_b)):
-        if len(src_subs) >= 2 and src_subs[0]["next_start"] > src_subs[0]["idx_end"]:
-            inter_trailer = src_raw[src_subs[0]["idx_end"] : src_subs[0]["next_start"]]
+        if len(src_subs) >= 3 and (src_subs[1]["next_start"] - src_subs[1]["idx_end"]) == 23:
+            inter_trailer = src_raw[src_subs[1]["idx_end"] : src_subs[1]["next_start"]]
             break
     end_trailer = body_raw[tail_a : hits_a[0]]
 
     out = bytearray()
-    # Header up to first submesh, with updated submesh_count at first_a - 4
-    out.extend(body_raw[: first_a - 4])
-    out.extend(struct.pack("<I", len(kept_a) + len(added_b)))
+    # Header up to first submesh: write submesh_count at first_a - 14 and preserve id_base at first_a - 4
+    out.extend(body_raw[:first_a])
+    struct.pack_into("<I", out, first_a - 14, len(kept_a) + len(added_b))
+    struct.pack_into("<I", out, first_a - 4, id_base_a)
 
     merged_list: list[tuple[str, bytes, dict[str, Any]]] = (
         [("A", body_raw, sm) for sm in kept_a] + [("B", attach_raw, sm) for sm in added_b]
@@ -813,10 +929,13 @@ def merge_mesh_bytes(
         if is_last:
             out.extend(end_trailer)
         else:
-            if sm["next_start"] > sm["idx_end"]:
+            gl = sm["next_start"] - sm["idx_end"]
+            if m_idx == 0 and gl == 29:
+                out.extend(src_raw[sm["idx_end"] : sm["next_start"]])
+            elif m_idx > 0 and gl == 23:
                 out.extend(src_raw[sm["idx_end"] : sm["next_start"]])
             else:
-                out.extend(inter_trailer)
+                out.extend(_BOOST_GAP0_TMPL if m_idx == 0 else inter_trailer)
 
     # Merge SoA tail buffers: hit 0 is scalar vcount, hits 1..7 are vertex arrays
     vcount_new = vcount_a + vcount_b
@@ -841,4 +960,176 @@ def merge_mesh_bytes(
         out.extend(seg_b)
         out.extend(body_raw[ha + 4 + va_bytes : next_a])
 
+    return repair_mesh_boost_ids(bytes(out), id_base=id_base_a)
+
+
+_SOA_STRIDES: tuple[int, ...] = (8, 8, 12, 4, 4, 4, 4)
+
+
+def _read_mesh_soa(raw: bytes) -> tuple[list[dict[str, Any]], int, int, int, list[int], list[bytearray], int, int]:
+    subs, _, tail, first = _walk_submeshes_ranges(raw)
+    if not subs or first < 14:
+        raise ValueError("Invalid .mesh binary")
+    vc = find_true_vcount_in_mesh(raw)
+    hits = _find_soa_hits(raw, vc, tail)
+    if len(hits) < 8:
+        raise ValueError(f"Unexpected SoA buffer count ({len(hits)})")
+    pos_off, uv_off = _find_soa_buffers(raw, vc, tail)
+    bufs = [bytearray(raw[hits[k] + 4 : hits[k] + 4 + vc * st]) for k, st in enumerate(_SOA_STRIDES, start=1)]
+    data_offs = [hits[k] + 4 for k in range(1, 8)]
+    pos_k = data_offs.index(pos_off) if (pos_off in data_offs and _SOA_STRIDES[data_offs.index(pos_off)] == 12) else 2
+    uv_k = data_offs.index(uv_off) if (uv_off in data_offs and _SOA_STRIDES[data_offs.index(uv_off)] == 8) else 0
+    return subs, tail, first, vc, hits, bufs, pos_k, uv_k
+
+
+def _compact_soa_vertices(bufs: list[bytearray], used_sorted: list[int]) -> tuple[list[bytearray], dict[int, int]]:
+    old_to_new = {old: new for new, old in enumerate(used_sorted)}
+    new_bufs: list[bytearray] = []
+    for buf, st in zip(bufs, _SOA_STRIDES):
+        nb = bytearray()
+        for old in used_sorted:
+            nb.extend(buf[old * st : (old + 1) * st])
+        new_bufs.append(nb)
+    return new_bufs, old_to_new
+
+
+def _encode_submesh_block(group: str, name: str, flat_indices: list[int]) -> bytes:
+    gb, nb = group.encode("ascii"), name.encode("ascii")
+    out = bytearray()
+    out.extend(struct.pack("<I", len(gb)) + gb)
+    out.extend(struct.pack("<I", len(nb)) + nb)
+    out.extend(struct.pack("<I", len(flat_indices) // 3))
+    if flat_indices:
+        out.extend(struct.pack(f"<{len(flat_indices)}H", *flat_indices))
     return bytes(out)
+
+
+def swap_mesh_head_and_weapons(
+    body_raw: bytes,
+    head_raw: bytes,
+    *,
+    head_groups: tuple[str, ...] = ("head", "helmet"),
+    head_names: tuple[str, ...] = (),
+    head_dy: float = 0.0,
+    strip_groups_a: tuple[str, ...] = ("head", "attachments1"),
+    weapon_raw: bytes | None = None,
+    weapon_groups: tuple[str, ...] = ("sword", "primaryactive0"),
+    weapon_names: tuple[str, ...] = (),
+    weapon_target_group: str = "primaryactive0",
+    strip_weapon_groups_a: tuple[str, ...] = ("primaryactive0", "primaryactive1"),
+    att_u_slot: tuple[float, float] = (0.5, 1.0),
+) -> bytes:
+    """Cross-format head & weapon swap aligned to M2TW composed `[body | attSet]` UV space.
+
+    - Body submeshes (`body_raw`) are mapped into the left half of the body texture (`u ∈ [0.00, 0.25]`).
+    - Grafted head submeshes (`head_raw`) are compacted, vertically shifted by `head_dy`,
+      and mapped into the right half of the body texture (`u ∈ [0.25, 0.50]`).
+    - Optional weapon submeshes (`weapon_raw`) and kept `secondaryactive*` submeshes are mapped
+      into `att_u_slot` inside the composed attachment half (`u ∈ [0.50, 1.00]`).
+    - Repairs `submesh_count` (`first-14`), preserves `body_raw` Boost `id_base` (`first-4`),
+      uses the canonical 23-byte inter-submesh trailer for `i >= 1`, and renumbers all Boost IDs.
+    """
+    subs_a, tail_a, first_a, vc_a, hits_a, bufs_a, _, uv_k_a = _read_mesh_soa(body_raw)
+    subs_h, _, _, _, _, bufs_h, pos_k_h, uv_k_h = _read_mesh_soa(head_raw)
+
+    strip_set = {g.lower() for g in strip_groups_a}
+    if weapon_raw is not None:
+        strip_set.update(g.lower() for g in strip_weapon_groups_a)
+    kept_a = [sm for sm in subs_a if sm["group"].lower() not in strip_set]
+    if not kept_a:
+        raise ValueError("All body submeshes were stripped; aborting swap")
+
+    # Remap body vertices -> [0.00, 0.25]; secondaryactive* -> att_u_slot
+    att_lo, att_hi = att_u_slot
+    att_scale = att_hi - att_lo
+    sec_vs: set[int] = set()
+    body_vs: set[int] = set()
+    for sm in kept_a:
+        if sm["group"].lower() in ("secondaryactive0", "secondaryactive1"):
+            sec_vs.update(sm["indices"])
+        else:
+            body_vs.update(sm["indices"])
+    for v in body_vs:
+        u, vv = struct.unpack_from("<2f", bufs_a[uv_k_a], v * 8)
+        struct.pack_into("<2f", bufs_a[uv_k_a], v * 8, u * 0.5, vv)
+    for v in sec_vs:
+        u, vv = struct.unpack_from("<2f", bufs_a[uv_k_a], v * 8)
+        struct.pack_into("<2f", bufs_a[uv_k_a], v * 8, att_lo + (u - 0.5) * att_scale, vv)
+
+    # Compact head donor submeshes & remap u ∈ [0.00, 0.50] -> [0.25, 0.50]
+    h_groups = {g.lower() for g in head_groups}
+    h_names = {n.lower() for n in head_names}
+    head_sms = [
+        sm for sm in subs_h
+        if sm["group"].lower() in h_groups
+        and (not h_names or sm["name"].lower() in h_names)
+    ]
+    if not head_sms:
+        raise ValueError(f"No matching head submeshes in head_raw for groups={head_groups}, names={head_names}")
+    h_used = sorted({v for sm in head_sms for v in sm["indices"]})
+    h_bufs, h_map = _compact_soa_vertices(bufs_h, h_used)
+    for v in range(len(h_used)):
+        if head_dy != 0.0:
+            x, y, z = struct.unpack_from("<3f", h_bufs[pos_k_h], v * 12)
+            struct.pack_into("<3f", h_bufs[pos_k_h], v * 12, x, y + head_dy, z)
+        u, vv = struct.unpack_from("<2f", h_bufs[uv_k_h], v * 8)
+        struct.pack_into("<2f", h_bufs[uv_k_h], v * 8, 0.25 + u * 0.5, vv)
+
+    # Optional weapon donor submeshes
+    w_sms: list[dict[str, Any]] = []
+    w_bufs: list[bytearray] | None = None
+    w_map: dict[int, int] = {}
+    w_used_len = 0
+    if weapon_raw is not None:
+        subs_w, _, _, _, _, bufs_w, _, uv_k_w = _read_mesh_soa(weapon_raw)
+        w_grp_set = {g.lower() for g in weapon_groups}
+        w_name_set = {n.lower() for n in weapon_names}
+        w_sms = [
+            sm for sm in subs_w
+            if sm["group"].lower() in w_grp_set
+            and (not w_name_set or sm["name"].lower() in w_name_set)
+        ]
+        if not w_sms:
+            raise ValueError(f"No matching weapon submeshes in weapon_raw for groups={weapon_groups}, names={weapon_names}")
+        w_used = sorted({v for sm in w_sms for v in sm["indices"]})
+        w_bufs, w_map = _compact_soa_vertices(bufs_w, w_used)
+        w_used_len = len(w_used)
+        for v in range(w_used_len):
+            u, vv = struct.unpack_from("<2f", w_bufs[uv_k_w], v * 8)
+            struct.pack_into("<2f", w_bufs[uv_k_w], v * 8, att_lo + (u - 0.5) * att_scale, vv)
+
+    v_new = vc_a + len(h_used) + w_used_len
+    if v_new > 65535:
+        raise ValueError(f"Merged vertex count {v_new} exceeds uint16 limit (65535)")
+
+    id_base = struct.unpack_from("<I", body_raw, first_a - 4)[0]
+    sub_blobs = [body_raw[sm["start"] : sm["idx_end"]] for sm in kept_a]
+    for sm in head_sms:
+        sub_blobs.append(_encode_submesh_block(sm["group"], sm["name"], [h_map[v] + vc_a for v in sm["indices"]]))
+    if w_sms:
+        w_base = vc_a + len(h_used)
+        for sm in w_sms:
+            sub_blobs.append(_encode_submesh_block(weapon_target_group, sm["name"], [w_map[v] + w_base for v in sm["indices"]]))
+
+    n_total = len(sub_blobs)
+    out = bytearray(body_raw[:first_a])
+    struct.pack_into("<I", out, first_a - 14, n_total)
+    struct.pack_into("<I", out, first_a - 4, id_base)
+    for i, sb in enumerate(sub_blobs):
+        out.extend(sb)
+        if i < n_total - 1:
+            out.extend(_BOOST_GAP0_TMPL if i == 0 else _BOOST_GAPI_TMPL)
+    out.extend(body_raw[tail_a : hits_a[0]])
+    out.extend(struct.pack("<I", v_new))
+    out.extend(body_raw[hits_a[0] + 4 : hits_a[1]])
+    for k, st in enumerate(_SOA_STRIDES, start=1):
+        ha = hits_a[k]
+        next_a = hits_a[k + 1] if k + 1 < len(hits_a) else len(body_raw)
+        out.extend(struct.pack("<I", v_new))
+        out.extend(bufs_a[k - 1])
+        out.extend(h_bufs[k - 1])
+        if w_bufs is not None:
+            out.extend(w_bufs[k - 1])
+        out.extend(body_raw[ha + 4 + vc_a * st : next_a])
+
+    return repair_mesh_boost_ids(bytes(out), id_base=id_base)

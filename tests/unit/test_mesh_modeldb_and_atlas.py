@@ -70,17 +70,22 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
         from m2tw_mesh.mesh import extract_mesh_geometry_bytes, merge_mesh_bytes, parse_mesh_bytes
 
         def _make_mesh(grp: str, name: str, vcount: int, tris: list[tuple[int, int, int]]) -> bytes:
-            out = bytearray(b"\x16\x00\x00\x00serialization::archive\x03" + b"\x00" * (0x4C - 27))
-            out.extend(struct.pack("<I", 1))
+            # Real vanilla Boost archive layout: first=79, m14=submesh_count, m4=id_base=2
+            hdr = bytearray(b"\x16\x00\x00\x00serialization::archive\x03" + b"\x00" * (79 - 27))
+            struct.pack_into("<I", hdr, 79 - 14, 1)
+            struct.pack_into("<I", hdr, 79 - 4, 2)
+            out = bytearray(hdr)
             gb, nb = grp.encode("ascii"), name.encode("ascii")
             out.extend(struct.pack("<I", len(gb)) + gb)
             out.extend(struct.pack("<I", len(nb)) + nb)
             out.extend(struct.pack("<I", len(tris)))
             for a, b, c in tris:
                 out.extend(struct.pack("<3H", a, b, c))
-            out.extend(b"\x00" * 24)
-            # 8 SoA vcount blocks: scalar + (8, 8, 12, 4, 4, 4, 4)
-            out.extend(struct.pack("<I", vcount) + b"\x00" * 10)
+            # 31-byte end_trailer
+            out.extend(b"\x00" * 31)
+            # 8 SoA vcount blocks: scalar + (8, 8, 12, 4, 4, 4, 4) with real gap lengths
+            gap_lens = (22, 28, 38, 40, 28, 26, 26)
+            out.extend(struct.pack("<I", vcount) + b"\x00" * gap_lens[0])
             for idx, stride in enumerate((8, 8, 12, 4, 4, 4, 4)):
                 out.extend(struct.pack("<I", vcount))
                 if idx == 0:  # UVs
@@ -91,7 +96,16 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
                         out.extend(struct.pack("<3f", 0.1 * (v + 1), 0.5, 0.2 * v))
                 else:
                     out.extend(b"\x00" * (vcount * stride))
-                out.extend(b"\x00" * 8)
+                if idx < 6:
+                    out.extend(b"\x00" * gap_lens[idx + 1])
+                else:
+                    # g7 tail with Boost markers 03 00 01 00 / 27 00 01 04 / 26 00 01 00
+                    out.extend(
+                        b"\x00" * 16
+                        + b"\x03\x00\x01\x00" + b"\x00" * 4
+                        + b"\x27\x00\x01\x04" + b"\x00" * 4
+                        + b"\x26\x00\x01\x00" + b"\x00" * 14
+                    )
             return bytes(out)
 
         body = _make_mesh("body", "base_body", 3, [(0, 1, 2)])
@@ -103,6 +117,8 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
         self.assertTrue(g["valid"])
         self.assertEqual(p["submeshes"], 2)
         self.assertEqual(p["vertices"], 6)
+        self.assertEqual(struct.unpack_from("<I", merged, 79 - 14)[0], 2)
+        self.assertEqual(struct.unpack_from("<I", merged, 79 - 4)[0], 2)
         self.assertIn("body", g["groups"])
         self.assertIn("primaryactive0", g["groups"])
 
@@ -149,6 +165,131 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
         issues2 = lint_modeldb_char_counts(missing_mount)
         self.assertEqual(len(issues2), 1)
         self.assertIn(issues2[0].rule_id, ("modeldb.char_count_mismatch", "modeldb.boost_archive_corrupt"))
+
+    def test_texture_header_validator_catches_bad_dds_magic(self) -> None:
+        import struct
+        from m2tw_linter.texture_validator import validate_texture_bytes
+
+        good = bytearray(48 + 128)
+        good[0x0C:0x10] = b"dds\x00"
+        good[0x30:0x34] = b"DDS "
+        struct.pack_into("<I", good, 0x34, 124)
+        struct.pack_into("<II", good, 0x3C, 1024, 2048)
+        self.assertEqual(validate_texture_bytes(bytes(good), source_file="ok.texture"), [])
+
+        # Simulate exact b38 bug: overwriting 0x30 ("DDS ") with height=1024
+        bad = bytearray(good)
+        struct.pack_into("<I", bad, 0x30, 1024)
+        issues = validate_texture_bytes(bytes(bad), source_file="bad.texture")
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0].rule_id, "texture.bad_dds_magic")
+        self.assertEqual(issues[0].severity, "error")
+
+    def test_swap_mesh_head_and_weapons_and_2x1_atlas(self) -> None:
+        import io
+        import struct
+        from PIL import Image
+        from m2tw_atlas import compose_2x1_m2tw_texture
+        from m2tw_linter.texture_validator import validate_texture_bytes
+        from m2tw_mesh import extract_mesh_geometry_bytes, repair_mesh_boost_ids, swap_mesh_head_and_weapons
+
+        def _make_mesh(first: int, id_base: int, grp: str, name: str, vcount: int, u_base: float) -> bytes:
+            hdr = bytearray(b"\x16\x00\x00\x00serialization::archive\x03" + b"\x00" * (first - 27))
+            struct.pack_into("<I", hdr, first - 14, 1)
+            struct.pack_into("<I", hdr, first - 4, id_base)
+            out = bytearray(hdr)
+            gb, nb = grp.encode("ascii"), name.encode("ascii")
+            out.extend(struct.pack("<I", len(gb)) + gb)
+            out.extend(struct.pack("<I", len(nb)) + nb)
+            out.extend(struct.pack("<I", 1))
+            out.extend(struct.pack("<3H", 0, 1, 2))
+            out.extend(b"\x00" * 31)
+            gap_lens = (22, 28, 38, 40, 28, 26, 26)
+            out.extend(struct.pack("<I", vcount) + b"\x00" * gap_lens[0])
+            for idx, stride in enumerate((8, 8, 12, 4, 4, 4, 4)):
+                out.extend(struct.pack("<I", vcount))
+                if idx == 0:
+                    for v in range(vcount):
+                        out.extend(struct.pack("<2f", u_base + 0.1 * (v % 3), 0.2 + 0.1 * (v % 2)))
+                elif idx == 2:
+                    for v in range(vcount):
+                        out.extend(struct.pack("<3f", 0.1 * (v + 1), 0.5, 0.2 * v))
+                else:
+                    out.extend(b"\x00" * (vcount * stride))
+                if idx < 6:
+                    out.extend(b"\x00" * gap_lens[idx + 1])
+                else:
+                    out.extend(
+                        b"\x00" * 16
+                        + b"\x03\x00\x01\x00" + b"\x00" * 4
+                        + b"\x27\x00\x01\x04" + b"\x00" * 4
+                        + b"\x26\x00\x01\x00" + b"\x00" * 14
+                    )
+            return bytes(out)
+
+        # Cross-format: body first=79/id_base=2, head first=83/id_base=3, weapon first=83/id_base=3
+        body = _make_mesh(79, 2, "body", "base_body", 120, 0.10)  # unused verts must NOT inflate head offset
+        head = _make_mesh(83, 3, "head", "donor_head", 110, 0.10)  # compacted to 3 verts
+        weapon = _make_mesh(83, 3, "sword", "donor_sword", 105, 0.60)  # compacted to 3 verts
+        swapped = swap_mesh_head_and_weapons(
+            body,
+            head,
+            head_groups=("head",),
+            head_dy=-0.02,
+            strip_groups_a=(),
+            weapon_raw=weapon,
+            weapon_groups=("sword",),
+            att_u_slot=(0.75, 1.00),
+        )
+        self.assertEqual(repair_mesh_boost_ids(swapped), swapped)
+        self.assertEqual(struct.unpack_from("<I", swapped, 79 - 14)[0], 3)
+        self.assertEqual(struct.unpack_from("<I", swapped, 79 - 4)[0], 2)
+        g = extract_mesh_geometry_bytes(swapped)
+        flat_u = g["uvs"]
+        uvs = [(flat_u[i], flat_u[i + 1]) for i in range(0, len(flat_u), 2)]
+        body_u = [uvs[v][0] for v in g["groups"]["body"][0]["indices"]]
+        head_u = [uvs[v][0] for v in g["groups"]["head"][0]["indices"]]
+        weap_u = [uvs[v][0] for v in g["groups"]["primaryactive0"][0]["indices"]]
+        self.assertTrue(all(0.0 <= u <= 0.25 for u in body_u), body_u)
+        self.assertTrue(all(0.25 <= u <= 0.50 for u in head_u), head_u)
+        self.assertTrue(all(0.75 <= u <= 1.00 for u in weap_u), weap_u)
+
+        # Compose 2x1 M2TW .texture and confirm blocking validator passes
+        b1, b2 = io.BytesIO(), io.BytesIO()
+        Image.new("RGBA", (64, 64), (180, 120, 90, 255)).save(b1, format="PNG")
+        Image.new("RGBA", (64, 64), (90, 140, 200, 255)).save(b2, format="PNG")
+        tex = compose_2x1_m2tw_texture(b1.getvalue(), b2.getvalue(), cell_size=64)
+        self.assertEqual(validate_texture_bytes(tex, source_file="atlas_2x1.texture"), [])
+
+    def test_pack_attachment_patches_dedup_and_gates(self) -> None:
+        import io
+        from PIL import Image
+        from m2tw_atlas import AttPatchSpec, pack_attachment_patches
+        from m2tw_linter.texture_validator import validate_texture_bytes
+
+        buf_a, buf_b = io.BytesIO(), io.BytesIO()
+        Image.new("RGBA", (256, 256), (200, 160, 120, 255)).save(buf_a, format="PNG")
+        Image.new("RGBA", (256, 256), (80, 120, 220, 255)).save(buf_b, format="PNG")
+        raw_a, raw_b = buf_a.getvalue(), buf_b.getvalue()
+
+        res = pack_attachment_patches(
+            [
+                AttPatchSpec("sword_a", raw_a, (0.0, 0.0, 0.25, 0.25), label="sword_a"),
+                AttPatchSpec("sword_a_dup", raw_a, (0.0, 0.0, 0.25, 0.25), label="sword_a_dup"),
+                AttPatchSpec("musket_b", raw_b, (0.1, 0.2, 0.5, 0.35), label="musket_b"),
+            ],
+            padding=4,
+            min_atlas_size=256,
+            max_atlas_size=4096,
+        )
+        self.assertEqual(res["input_patches"], 3)
+        self.assertEqual(res["unique_patches"], 2)
+        self.assertEqual(res["dedup_saved"], 1)
+        self.assertEqual(validate_texture_bytes(res["diff_texture"], source_file="att.texture"), [])
+        self.assertEqual(validate_texture_bytes(res["norm_texture"], source_file="att_norm.texture"), [])
+        for pid, tf in res["uv_transforms"].items():
+            u0, v0, u1, v1 = tf["dst_composed_bbox"]
+            self.assertTrue(0.5 <= u0 < u1 <= 1.0 and 0.0 <= v0 < v1 <= 1.0, (pid, tf))
 
 
 if __name__ == "__main__":

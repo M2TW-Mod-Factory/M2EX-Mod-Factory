@@ -20,7 +20,7 @@ def _run_generator_lint_gate(
     from m2tw_linter.linter import lint_mod_dir
 
     rep = lint_mod_dir(out_path, standalone=standalone)
-    blocking_prefixes = ("syntax.", "modeldb.char_count", "modeldb.boost_archive", "modeldb.mount_skeleton", "edu.missing_mount", "text.")
+    blocking_prefixes = ("syntax.", "modeldb.char_count", "modeldb.boost_archive", "modeldb.mount_skeleton", "edu.missing_mount", "text.", "texture.")
     blocking = [
         i
         for i in rep.issues
