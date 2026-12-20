@@ -46,7 +46,7 @@ L2  shells/         CLI / Web API / 靜態工作台 UI（只呼叫 L1，不直�
 |---|---|---|---|---|---|
 | `uv_island_packer` | `packages/m2tw-atlas/m2tw_atlas/uv_island_packer.py` | 連通 UV island 切圖、`O(verts)` bbox、雙層 Diff/Norm 打包、DirectX UV 重算、`dissect_attachment_patch`、`composite_attachment_atlas` | `tests/unit/test_uv_island_packer.py`（7 passed） | `dlv_ext@6.2` + `FoC@2.0.13` 1,651/1,695 武器（97.4%，10s，平均省 **94.2%**） | **`GOLD`**（`57773e2`） |
 | `mesh_pairing` | `packages/m2tw-linter/m2tw_linter/mesh_pairing.py` | 配套規則檢查（劍↔劍鞘、騎兵↔馬具）與原子貼圖組檢查 `check_texture_bundle` | `tests/unit/test_mesh_pairing.py`（7 passed） | 純規則防呆，單元測試全綠 | **`GOLD`**（`1eeefce`） |
-| `mesh_core_merge` | `packages/m2tw-mesh/m2tw_mesh/mesh.py` | `.mesh` 解析、骨架家族分類、`merge_mesh_bytes`（含 `strip_groups_a` 與 SoA UV override） | `tests/unit/test_mesh_modeldb_and_atlas.py` | 已產出 `b22`/`b23`，待補「已合併 mesh `true_vcount`」原生支援與 `M2EX.exe` 實測 | `BETA` |
+| `mesh_core_merge` | `packages/m2tw-mesh/m2tw_mesh/mesh.py` | `.mesh` 解析、骨架家族分類、`find_true_vcount_in_mesh`、`merge_mesh_bytes`（含 `strip_groups_a`、`attach_names` 與 SoA UV override） | `tests/unit/test_mesh_modeldb_and_atlas.py` | 已下沉 `find_true_vcount_in_mesh` 進 L0；待 `b23` `M2EX.exe` 實測 | `BETA` |
 | `reskin` | `packages/m2tw-atlas/m2tw_atlas/reskin.py` | `.texture` ↔ `.png`、`ug0/1/2`、TGA unit card | `tests/unit/test_mesh_modeldb_and_atlas.py` | 多輪打包驗證 | `BETA` |
 | `rocss_toolkit` | `packages/m2tw-linter/m2tw_linter/rocss_toolkit/` | 73 活躍依賴 + 54 獨立未接入工具（詳見 `INDEX.md`） | 透過 `rocss_api` 間接覆蓋 | AST 閉包已盤點 | `LEGACY-INDEXED`（保留不刪） |
 
@@ -55,7 +55,11 @@ L2  shells/         CLI / Web API / 靜態工作台 UI（只呼叫 L1，不直�
 | 原子名稱 | 檔案 | 單一職責 | 測試檔 | 實測證據 | 狀態 |
 |---|---|---|---|---|---|
 | `project_atlas` | `orchestrator/project_atlas.py` | 專案級 `AttachmentSets`（1～2 張共用大圖）去重打包 + Pillow 原生 `DXT1/DXT5/RGBA8` DDS 編碼 + JSON Recipe 編譯 | `tests/unit/test_project_atlas.py`（3 passed） | CLI `pack-attachments` 已接線；待 `b23` `M2EX.exe` 實測混合尺寸/武器貼圖 | `BETA` |
-| `mod_exporter` | `orchestrator/mod_exporter.py`（2,775 行） | 總協調與匯出（**Phase 1 拆分目標**：`serializers` / `gates` / `copyright` / `vault_io`） | `tests/unit/test_export_gates.py`（8 passed）等 | `b19–b23` 皆經靜態閘門驗證 | `UNSPLIT-BETA` |
+| `exporter.vault_io` | `orchestrator/exporter/vault_io.py`（95 行） | Vault CAS 讀取與路徑解析 | `tests/unit/test_export_gates.py` | Facade re-export 驗證通過 | `BETA` |
+| `exporter.serializers` | `orchestrator/exporter/serializers.py`（340 行） | EDU / modeldb / descr_* 純文字與二進位序列化 | `tests/unit/test_export_gates.py` | Facade re-export 驗證通過 | `BETA` |
+| `exporter.copyright` | `orchestrator/exporter/copyright.py`（139 行） | 來源分級與 `Copyright Manifest` | `tests/unit/test_export_gates.py` | Facade re-export 驗證通過 | `BETA` |
+| `exporter.gates` | `orchestrator/exporter/gates.py`（280 行） | Squirrel 語法／相位、EDU/modeldb 引用、tag-switch 靜態閘門 | `tests/unit/test_export_gates.py`（8 passed） | 已通過 `sq_check` 與全套單測 | `BETA` |
+| `mod_exporter` | `orchestrator/mod_exporter.py`（1,989 行，自 2,775 行瘦身） | Facade re-export + `compile_mod_from_spec_json` 主調度 | `tests/unit/test_export_gates.py`（8 passed）等 | `b19–b23` 皆經靜態閘門驗證 | `BETA` |
 | `squirrel_campaigns` | `orchestrator/squirrel_campaigns.py`（1,361 行） | 科技樹、Re-arm 轉型與 `openTreeForUnit` 圖形化彈窗 | `tests/unit/test_tech_and_rearm.py` | `b20` 實機通過；`b21` 圖形樹狀彈窗待實測 | `BETA` |
 
 ### L2 — `shells/`

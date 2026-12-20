@@ -687,6 +687,29 @@ def _find_soa_hits(raw: bytes, vcount: int, tail_offset: int) -> list[int]:
     return hits
 
 
+def find_true_vcount_in_mesh(raw: bytes, *, max_scan_bytes: int = 256, max_vcount: int = 120_000) -> int:
+    """Return the true SoA vertex count for a `.mesh` (supports already-merged meshes).
+
+    Normal meshes satisfy ``vcount == max_referenced_index + 1``. Merged/stripped meshes
+    may retain extra unreferenced vertices, in which case we scan the tail header right
+    after the last submesh for a candidate ``uint32`` matching 8 SoA buffer hits and a
+    valid UV buffer.
+    """
+    subs, max_v, tail, _ = _walk_submeshes_ranges(raw)
+    if not subs or max_v < 0:
+        raise ValueError("Invalid or empty M2TW .mesh binary")
+    base_vc = max_v + 1
+    if len(_find_soa_hits(raw, base_vc, tail)) >= 8 and _find_soa_buffers(raw, base_vc, tail)[1] != -1:
+        return base_vc
+    scan_end = min(len(raw) - 4, tail + max_scan_bytes)
+    for off in range(tail, scan_end):
+        cand = struct.unpack_from("<I", raw, off)[0]
+        if base_vc <= cand <= max_vcount:
+            if len(_find_soa_hits(raw, cand, tail)) >= 8 and _find_soa_buffers(raw, cand, tail)[1] != -1:
+                return cand
+    raise ValueError(f"Could not determine true SoA vcount (max_referenced_index={max_v})")
+
+
 def _patch_uv_buffer(
     buf_bytes: bytes,
     vcount: int,
@@ -706,6 +729,7 @@ def merge_mesh_bytes(
     attach_raw: bytes,
     *,
     attach_groups: tuple[str, ...] = ("primaryactive0", "primaryactive1", "shield"),
+    attach_names: tuple[str, ...] = (),
     replace_weapon_groups: bool = True,
     strip_groups_a: tuple[str, ...] = (),
     uv_a_override: dict[int, tuple[float, float]] | None = None,
@@ -713,16 +737,18 @@ def merge_mesh_bytes(
 ) -> bytes:
     """Merge selected submeshes from ``attach_raw`` onto ``body_raw`` in Boost binary `.mesh` format.
 
-    Optionally strips ``strip_groups_a`` from ``body_raw`` (e.g., old head/helmet/feathers) and
-    patches vertex UVs in the SoA UV buffer using ``uv_a_override`` / ``uv_b_override``.
+    Optionally filters ``attach_raw`` submeshes by ``attach_names``, strips ``strip_groups_a``
+    from ``body_raw`` (e.g., old head/helmet/feathers), and patches vertex UVs in the SoA UV
+    buffer using ``uv_a_override`` / ``uv_b_override``. Automatically handles already-merged
+    meshes whose true SoA ``vcount`` exceeds ``max_referenced_index + 1``.
     """
-    subs_a, max_va, tail_a, first_a = _walk_submeshes_ranges(body_raw)
-    subs_b, max_vb, tail_b, _ = _walk_submeshes_ranges(attach_raw)
+    subs_a, _, tail_a, first_a = _walk_submeshes_ranges(body_raw)
+    subs_b, _, tail_b, _ = _walk_submeshes_ranges(attach_raw)
     if not subs_a or not subs_b or first_a < 4:
         raise ValueError("Invalid body or attach .mesh binary")
 
-    vcount_a = max_va + 1
-    vcount_b = max_vb + 1
+    vcount_a = find_true_vcount_in_mesh(body_raw)
+    vcount_b = find_true_vcount_in_mesh(attach_raw)
     hits_a = _find_soa_hits(body_raw, vcount_a, tail_a)
     hits_b = _find_soa_hits(attach_raw, vcount_b, tail_b)
     if len(hits_a) < 8 or len(hits_b) < 8:
@@ -734,8 +760,13 @@ def merge_mesh_bytes(
     uv_hit_b = uv_off_b - 4
 
     wanted_groups = {g.lower() for g in attach_groups}
+    wanted_names = {n.lower() for n in attach_names}
     strip_a_set = {g.lower() for g in strip_groups_a}
-    added_b = [sm for sm in subs_b if sm["group"].lower() in wanted_groups]
+    added_b = [
+        sm for sm in subs_b
+        if sm["group"].lower() in wanted_groups
+        and (not wanted_names or sm["name"].lower() in wanted_names)
+    ]
     if not added_b:
         raise ValueError(f"No matching attach submeshes in attach .mesh for groups={attach_groups}")
 

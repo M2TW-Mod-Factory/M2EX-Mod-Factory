@@ -19,6 +19,8 @@ from .mesh import (
     classify_mesh_rig_bytes,
     classify_submesh_role,
     extract_mesh_geometry_bytes,
+    find_true_vcount_in_mesh,
+    merge_mesh_bytes,
     parse_mesh_bytes,
 )
 
@@ -28,6 +30,8 @@ __all__ = [
     "classify_submesh_role",
     "extract_cas_texture_refs",
     "extract_mesh_geometry_bytes",
+    "find_true_vcount_in_mesh",
+    "merge_mesh_bytes",
     "normalize_cas_texture_ref",
     "parse_cas_skeleton_bytes",
     "parse_cas_static_bytes",
