@@ -107,5 +107,49 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
         self.assertIn("primaryactive0", g["groups"])
 
 
+    def test_boost_modeldb_archive_validator_catches_bad_skeleton_and_len(self) -> None:
+        from m2tw_linter.linter import lint_modeldb_char_counts
+
+        def _lp(s: str) -> str:
+            return f"{len(s)} {s}"
+
+        pad = " " * 1020
+        good = (
+            f"{_lp('serialization::archive')} 3 0 0 0 0 1 0 0 "
+            f"{_lp('test_inf')} 1 1 0 0 {_lp('unit_models/a.mesh')} 121 "
+            f"1 0 0 {_lp('england')} {_lp('unit_models/a.texture')} {_lp('unit_models/n.texture')} {_lp('unit_sprites/a.spr')} "
+            f"0 0 0 1 0 0 {_lp('None')} {_lp('MTW2_Spear')} 0 "
+            f"2 {_lp('MTW2_Spear_primary')} {_lp('fs_test_shield')} 0 "
+            f"0 0 16 -0.09 0 0 -0.35 0.8 0.6{pad}"
+        )
+        self.assertEqual(lint_modeldb_char_counts(good), [])
+
+        bad = (
+            f"{_lp('serialization::archive')} 3 0 0 0 0 1 0 0 "
+            f"{_lp('kiwi_zelda_gendarme')} 1 1 0 0 {_lp('unit_models/a.mesh')} 121 "
+            f"1 0 0 {_lp('prussia')} {_lp('unit_models/a.texture')} {_lp('unit_models/n.texture')} {_lp('unit_sprites/a.spr')} "
+            f"0 0 0 1 0 0 13 MTW2_Sword_Pri 0 "
+            f"1 {_lp('fs_test_shield')} 0 "
+            f"0 0 16 -0.09 0 0 -0.35 0.8 0.6{pad}"
+        )
+        issues = lint_modeldb_char_counts(bad)
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0].rule_id, "modeldb.char_count_mismatch")
+        self.assertIn("kiwi_zelda_gendarme", issues[0].message)
+        self.assertIn("MTW2_Sword_Pr", issues[0].message)
+
+        missing_mount = (
+            f"{_lp('serialization::archive')} 3 0 0 0 0 1 0 0 "
+            f"{_lp('kiwi_bad_mount')} 1 1 0 0 {_lp('unit_models/a.mesh')} 121 "
+            f"1 0 0 {_lp('prussia')} {_lp('unit_models/a.texture')} {_lp('unit_models/n.texture')} {_lp('unit_sprites/a.spr')} "
+            f"0 0 0 1 0 0 {_lp('MTW2_Spear')} 0 "
+            f"1 {_lp('fs_test_shield')} 0 "
+            f"0 0 16 -0.09 0 0 -0.35 0.8 0.6{pad}"
+        )
+        issues2 = lint_modeldb_char_counts(missing_mount)
+        self.assertEqual(len(issues2), 1)
+        self.assertIn(issues2[0].rule_id, ("modeldb.char_count_mismatch", "modeldb.boost_archive_corrupt"))
+
+
 if __name__ == "__main__":
     unittest.main()

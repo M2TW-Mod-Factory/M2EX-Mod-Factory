@@ -36,16 +36,157 @@ def _is_num_list(text: str) -> bool:
     return bool(parts) and all(p.lstrip("+-").replace(".", "", 1).isdigit() for p in parts)
 
 
+def validate_modeldb_boost_archive(
+    text: str,
+    source_file: str = "data/unit_models/battle_models.modeldb",
+) -> list[DiagnosticIssue]:
+    """Strictly validate a Boost ``serialization::archive 3`` ``battle_models.modeldb`` stream.
+
+    Walks every declared model entry sequentially (header, LODs, faction textures, attachment
+    textures, skeleton/mount/weapon-attachment blocks, and trailing bbox floats) and enforces
+    that every length-prefixed string ends on a whitespace (or EOF) boundary.
+    """
+    from m2tw_modeldb.modeldb import _BoostCursor
+
+    c = _BoostCursor(text, 0, len(text))
+
+    def _read_lstr(field: str) -> str:
+        ln = c.read_int()
+        if ln < 0:
+            raise ValueError(f"negative length {ln} for {field}")
+        if ln == 0:
+            return ""
+        if c.pos < c.end and c.s[c.pos] == " ":
+            c.pos += 1
+        else:
+            c.skip_ws()
+        if c.pos + ln > c.end:
+            raise ValueError(f"length {ln} exceeds EOF for {field}")
+        val = c.s[c.pos : c.pos + ln]
+        c.pos += ln
+        if c.pos < c.end and not c.s[c.pos].isspace():
+            raise ValueError(
+                f"char_count_mismatch: declared length {ln} for {field} reads {val!r}, "
+                f"followed by non-whitespace {c.s[c.pos]!r}"
+            )
+        return val
+
+    last_entry = "<header>"
+    entry_idx = -1
+    try:
+        sig = _read_lstr("archive_signature")
+        if sig != "serialization::archive":
+            raise ValueError(f"unexpected archive signature {sig!r}")
+        c.read_int()  # archive version
+        for _ in range(4):
+            c.read_int()  # class tracking zeros
+        count = c.read_int()
+        if count < 0:
+            raise ValueError(f"negative model count {count}")
+        c.peek_two_zeros()
+
+        for i in range(count):
+            entry_idx = i
+            name = _read_lstr("model_name")
+            last_entry = name
+            float(c.read_token())  # scale
+            c.peek_two_zeros()
+            n_lods = c.read_int()
+            if n_lods < 0 or n_lods > 32:
+                raise ValueError(f"implausible lod_count {n_lods}")
+            c.peek_two_zeros()
+            for _ in range(n_lods):
+                _read_lstr("mesh_path")
+                float(c.read_token())  # lod distance
+            c.peek_two_zeros()
+            n_tex = c.read_int()
+            if n_tex < 0 or n_tex > 512:
+                raise ValueError(f"implausible texture_count {n_tex}")
+            c.peek_two_zeros()
+            for _ in range(n_tex):
+                _read_lstr("tex_faction")
+                _read_lstr("tex_diffuse")
+                _read_lstr("tex_normal")
+                _read_lstr("tex_sprite")
+            c.peek_two_zeros()
+            n_att = c.read_int()
+            if n_att < 0 or n_att > 512:
+                raise ValueError(f"implausible attachment_count {n_att}")
+            c.peek_two_zeros()
+            for _ in range(n_att):
+                _read_lstr("att_faction")
+                _read_lstr("att_diffuse")
+                _read_lstr("att_normal")
+                c.read_int()  # attachment flag
+            if i == 0:
+                c.peek_two_zeros()
+            n_skel = c.read_int()
+            if n_skel < 0 or n_skel > 32:
+                raise ValueError(f"implausible skeleton_count {n_skel}")
+            if i == 0:
+                c.peek_two_zeros()
+            for _ in range(n_skel):
+                _read_lstr("mount_type")
+                _read_lstr("primary_skeleton")
+                _read_lstr("secondary_skeleton")
+                n_pri_att = c.read_int()
+                if n_pri_att < 0 or n_pri_att > 32:
+                    raise ValueError(f"implausible primary_attachment_count {n_pri_att}")
+                for _ in range(n_pri_att):
+                    _read_lstr("primary_attachment")
+                n_sec_att = c.read_int()
+                if n_sec_att < 0 or n_sec_att > 32:
+                    raise ValueError(f"implausible secondary_attachment_count {n_sec_att}")
+                for _ in range(n_sec_att):
+                    _read_lstr("secondary_attachment")
+            if i == 0:
+                c.peek_two_zeros()
+            c.read_int()  # trailing flags (-1 or 16)
+            for _ in range(6):
+                float(c.read_token())  # bbox floats
+            saved = c.pos
+            try:
+                t1 = c.read_token()
+                if t1 == "0":
+                    t2 = c.read_token()
+                    if t2 != "0":
+                        c.pos = saved
+                else:
+                    c.pos = saved
+            except ValueError:
+                pass
+
+        c.skip_ws()
+        if c.pos < c.end:
+            raise ValueError(f"trailing unparsed data ({c.end - c.pos} chars) after {count} model entries")
+        return []
+    except Exception as exc:
+        msg = str(exc)
+        rule_id = "modeldb.char_count_mismatch" if "char_count_mismatch" in msg else "modeldb.boost_archive_corrupt"
+        ctx = text[max(0, c.pos - 40) : min(len(text), c.pos + 40)]
+        lineno = text.count("\n", 0, c.pos) + 1
+        return [
+            DiagnosticIssue(
+                rule_id=rule_id,
+                severity="error",
+                source_file=source_file,
+                line_number=lineno,
+                message=f"Boost modeldb error at entry #{entry_idx} ({last_entry}): {msg} [near {ctx!r}]",
+                suggested_fix="Fix length prefixes and ensure every skeleton block includes mount_type (e.g. '4 None'), primary_skeleton, secondary_skeleton, and attachment lists.",
+            )
+        ]
+
+
 def lint_modeldb_char_counts(text: str, source_file: str = "data/unit_models/battle_models.modeldb") -> list[DiagnosticIssue]:
-    """Validate `<len> <value>` length-prefixed lines in `battle_models.modeldb`."""
+    """Validate `<len> <value>` length-prefixed entries in `battle_models.modeldb`."""
+    stripped_head = text.lstrip()
+    if stripped_head.startswith("22 serialization::archive") and len(stripped_head) > 1000:
+        return validate_modeldb_boost_archive(text, source_file=source_file)
+
     issues: list[DiagnosticIssue] = []
     for lineno, raw in enumerate(text.splitlines(), start=1):
         stripped = raw.strip()
         if not stripped:
-            continue
-        # Single-line vanilla Boost serialization::archive dumps contain all models on line 1;
-        # line-oriented <len> <token> checks only apply to multi-line / synthesized modeldb files.
-        if stripped.startswith("22 serialization::archive") and len(stripped) > 1000:
             continue
         m = _MODELDB_LEN_RE.match(stripped)
         if not m:

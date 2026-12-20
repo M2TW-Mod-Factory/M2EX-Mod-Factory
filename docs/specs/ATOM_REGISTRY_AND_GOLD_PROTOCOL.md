@@ -1,6 +1,6 @@
 # Atom Registry & `GOLD` Freeze Protocol
 
-> 建立日期：2026-12-20｜基準 commit：`M2EX-Mod-Factory` `57773e2`｜測試基準：`117 passed, 1 warning`
+> 建立日期：2026-12-20｜基準 commit：`M2EX-Mod-Factory` `293cc1d`｜測試基準：`118 passed, 1 warning`
 
 本文件定義 **M2EX-Mod-Factory** 的「**拆分原子化 → 分級調用 → 單一原子 `GOLD` 凍結**」標準，避免功能高速推進時改壞已經驗證穩定的底層能力。
 
@@ -47,6 +47,9 @@ L2  shells/         CLI / Web API / 靜態工作台 UI（只呼叫 L1，不直�
 | `uv_island_packer` | `packages/m2tw-atlas/m2tw_atlas/uv_island_packer.py` | 連通 UV island 切圖、`O(verts)` bbox、雙層 Diff/Norm 打包、DirectX UV 重算、`dissect_attachment_patch`、`composite_attachment_atlas` | `tests/unit/test_uv_island_packer.py`（7 passed） | `dlv_ext@6.2` + `FoC@2.0.13` 1,651/1,695 武器（97.4%，10s，平均省 **94.2%**） | **`GOLD`**（`57773e2`） |
 | `mesh_pairing` | `packages/m2tw-linter/m2tw_linter/mesh_pairing.py` | 配套規則檢查（劍↔劍鞘、騎兵↔馬具）與原子貼圖組檢查 `check_texture_bundle` | `tests/unit/test_mesh_pairing.py`（7 passed） | 純規則防呆，單元測試全綠 | **`GOLD`**（`1eeefce`） |
 | `mesh_core_merge` | `packages/m2tw-mesh/m2tw_mesh/mesh.py` | `.mesh` 解析、骨架家族分類、`find_true_vcount_in_mesh`、`merge_mesh_bytes`（含 `strip_groups_a`、`attach_names` 與 SoA UV override） | `tests/unit/test_mesh_modeldb_and_atlas.py` | 已下沉 `find_true_vcount_in_mesh` 進 L0；待 `b23` `M2EX.exe` 實測 | `BETA` |
+| `unit_card` | `packages/m2tw-atlas/m2tw_atlas/unit_card.py` | 補齊缺漏的 `#{dict}.tga`（48×64）與 `{dict}_info.tga`（160×210） | `tests/unit/test_mesh_modeldb_and_atlas.py`（5 passed） | `b24` auto-fill（`filled_cards=4, filled_info=4`） | `BETA` |
+| `unit_text` | `packages/m2tw-core/m2tw_core/unit_text.py` | 補齊缺漏的 `{dict}` / `_descr` / `_descr_short`（UTF-16LE BOM + CRLF） | `tests/unit/test_mesh_modeldb_and_atlas.py`（5 passed） | `b24` auto-fill（`filled_keys=6, lint_utf16le_crlf=0`） | `BETA` |
+| `unit_assets` | `packages/m2tw-linter/m2tw_linter/unit_assets.py` | 純唯讀阻擋 Gate（同步掃描 `export_descr_unit.txt` 與 `data/custom_units/*.txt`） | `tests/unit/test_mesh_modeldb_and_atlas.py`（5 passed） | `b24` 攔截 10 缺漏 → 補齊後 `0`；`b26` `0` 缺漏 | **`GOLD`** |
 | `reskin` | `packages/m2tw-atlas/m2tw_atlas/reskin.py` | `.texture` ↔ `.png`、`ug0/1/2`、TGA unit card | `tests/unit/test_mesh_modeldb_and_atlas.py` | 多輪打包驗證 | `BETA` |
 | `rocss_toolkit` | `packages/m2tw-linter/m2tw_linter/rocss_toolkit/` | 73 活躍依賴 + 54 獨立未接入工具（詳見 `INDEX.md`） | 透過 `rocss_api` 間接覆蓋 | AST 閉包已盤點 | `LEGACY-INDEXED`（保留不刪） |
 

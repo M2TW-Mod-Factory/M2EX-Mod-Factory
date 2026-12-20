@@ -262,79 +262,30 @@ def compute_project_semantic_diff(
 _TEXT_KEY_RE = re.compile(r"^\{([^}]+)\}", re.M)
 
 
-def check_missing_unit_cards_and_texts(mod_dir: Path | str) -> dict[str, Any]:
-    """Verify every unit in `export_descr_unit.txt` has unit cards and `export_units.txt` keys."""
-    root = Path(mod_dir).resolve()
-    edu_path = resolve_case_insensitive(root, "data/export_descr_unit.txt")
-    if edu_path is None or not edu_path.is_file():
-        return {
-            "checked_units": 0,
-            "missing_unit_cards": [],
-            "missing_unit_info": [],
-            "missing_unit_texts": [],
-            "missing_count": 0,
-            "ok": True,
-        }
+def auto_fill_missing_unit_cards_and_texts(mod_dir: Path | str) -> dict[str, Any]:
+    """Compose atomic card and text generators *before* the strict missing-asset gate."""
+    from m2tw_atlas.unit_card import fill_missing_unit_cards
+    from m2tw_core.unit_text import fill_missing_unit_texts
+    from m2tw_linter.unit_assets import collect_mod_units
 
-    units = parse_edu_text(edu_path.read_text(encoding="latin-1", errors="ignore"))
-    text_keys: set[str] = set()
-    txt_path = resolve_case_insensitive(root, "data/text/export_units.txt")
-    if txt_path is not None and txt_path.is_file():
-        txt_content = decode_m2tw_text(txt_path.read_bytes())
-        text_keys = {m.group(1).strip() for m in _TEXT_KEY_RE.finditer(txt_content)}
+    units = collect_mod_units(mod_dir)
+    if not units:
+        return {"generated_cards": [], "generated_info": [], "added_text_keys": []}
 
-    missing_cards: list[dict[str, str]] = []
-    missing_info: list[dict[str, str]] = []
-    missing_texts: list[dict[str, Any]] = []
-
-    for u in units:
-        utype = str(u.get("type") or "")
-        dkey = str(u.get("dictionary") or "").strip()
-        if not dkey:
-            continue
-        factions = [str(f).strip() for f in (u.get("ownership") or []) if str(f).strip()]
-        for fid in factions:
-            card_rel = f"data/ui/units/{fid}/#{dkey}.tga"
-            if resolve_case_insensitive(root, card_rel) is None:
-                missing_cards.append(
-                    {
-                        "unit_type": utype,
-                        "dictionary": dkey,
-                        "faction": fid,
-                        "expected_path": card_rel,
-                    }
-                )
-            info_rel = f"data/ui/unit_info/{fid}/{dkey}_info.tga"
-            if resolve_case_insensitive(root, info_rel) is None:
-                missing_info.append(
-                    {
-                        "unit_type": utype,
-                        "dictionary": dkey,
-                        "faction": fid,
-                        "expected_path": info_rel,
-                    }
-                )
-
-        required_text_keys = [dkey, f"{dkey}_descr", f"{dkey}_descr_short"]
-        missing_k = [k for k in required_text_keys if k not in text_keys]
-        if missing_k:
-            missing_texts.append(
-                {
-                    "unit_type": utype,
-                    "dictionary": dkey,
-                    "missing_keys": missing_k,
-                }
-            )
-
-    missing_count = len(missing_cards) + len(missing_info) + len(missing_texts)
+    cards_rep = fill_missing_unit_cards(mod_dir, units)
+    added_text_keys = fill_missing_unit_texts(mod_dir, units)
     return {
-        "checked_units": len(units),
-        "missing_unit_cards": missing_cards,
-        "missing_unit_info": missing_info,
-        "missing_unit_texts": missing_texts,
-        "missing_count": missing_count,
-        "ok": missing_count == 0,
+        "generated_cards": cards_rep["generated_cards"],
+        "generated_info": cards_rep["generated_info"],
+        "added_text_keys": added_text_keys,
     }
+
+
+def check_missing_unit_cards_and_texts(mod_dir: Path | str) -> dict[str, Any]:
+    """Strict read-only gate delegated to `m2tw_linter.unit_assets`."""
+    from m2tw_linter.unit_assets import check_missing_unit_cards_and_texts as _check
+
+    return _check(mod_dir)
 
 
 def run_one_click_cook(
@@ -344,8 +295,9 @@ def run_one_click_cook(
     *,
     output_override: Path | str | None = None,
     workers: int | None = None,
+    auto_fill: bool = False,
 ) -> dict[str, Any]:
-    """Orchestrate semantic diff, `build_project`, missing unit card/text checks, and `lint_mod_dir`."""
+    """Orchestrate semantic diff, `build_project`, optional auto-fill, strict missing card/text gate, and `lint_mod_dir`."""
     pdir = Path(project_dir).resolve()
     semantic_diff = compute_project_semantic_diff(pdir, cfg, profile_name=profile_name)
     build_rep = build_project(
@@ -355,6 +307,9 @@ def run_one_click_cook(
         output_override=output_override,
         workers=workers,
     )
+    auto_fill_report: dict[str, Any] | None = None
+    if auto_fill:
+        auto_fill_report = auto_fill_missing_unit_cards_and_texts(build_rep.output_dir)
     missing_cards = check_missing_unit_cards_and_texts(build_rep.output_dir)
     lint_rep = lint_mod_dir(build_rep.output_dir)
     lint_dict = lint_rep.to_dict()
@@ -366,6 +321,7 @@ def run_one_click_cook(
         "output_dir": build_rep.output_dir,
         "semantic_diff": semantic_diff,
         "build": build_rep.to_dict(),
+        "auto_fill": auto_fill_report,
         "missing_cards": missing_cards,
         "lint": lint_dict,
     }
