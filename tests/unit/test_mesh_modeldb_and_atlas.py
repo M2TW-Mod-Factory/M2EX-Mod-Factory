@@ -291,6 +291,66 @@ class TestMeshModelDBAndAtlas(unittest.TestCase):
             u0, v0, u1, v1 = tf["dst_composed_bbox"]
             self.assertTrue(0.5 <= u0 < u1 <= 1.0 and 0.0 <= v0 < v1 <= 1.0, (pid, tf))
 
+    def test_pack_attachment_patches_unions_overlaps_and_texture_dedup(self) -> None:
+        import io
+        import tempfile
+        from pathlib import Path
+        from PIL import Image
+        from m2tw_atlas import AttPatchSpec, pack_attachment_patches
+        from m2tw_linter.texture_dedup import audit_mod_textures, dedup_mod_textures
+
+        buf = io.BytesIO()
+        Image.new("RGBA", (256, 256), (180, 140, 100, 255)).save(buf, format="PNG")
+        raw = buf.getvalue()
+
+        # Overlapping rects on the same source texture must union into 1 group
+        res = pack_attachment_patches(
+            [
+                AttPatchSpec("w1", raw, (0.10, 0.10, 0.40, 0.40), label="w1"),
+                AttPatchSpec("w2", raw, (0.20, 0.20, 0.50, 0.50), label="w2"),
+            ],
+            padding=4,
+            merge_overlapping_rects=True,
+        )
+        self.assertEqual(res["input_patches"], 2)
+        self.assertEqual(res["union_patches"], 1)
+        self.assertEqual(res["unique_patches"], 1)
+        r1 = res["uv_transforms"]["w1"]["rect_px"]
+        r2 = res["uv_transforms"]["w2"]["rect_px"]
+        # w2 starts 0.10*256 ≈ 25-26px after w1 inside the same union crop
+        self.assertGreater(r2[0], r1[0])
+        self.assertGreater(r2[1], r1[1])
+
+        # Test audit_mod_textures + dedup_mod_textures on synthetic mod dir
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            tdir = root / "data" / "unit_models" / "textures"
+            tdir.mkdir(parents=True)
+            t_canon = "unit_models/textures/a.texture"
+            t_dup = "unit_models/textures/a_dup.texture"
+            t_orph = "unit_models/textures/orphan.texture"
+            (root / "data" / t_canon).write_bytes(b"SAME_BYTES_123")
+            (root / "data" / t_dup).write_bytes(b"SAME_BYTES_123")
+            (root / "data" / t_orph).write_bytes(b"ORPHAN_999")
+            pad = " " * 1020
+            mdb = (
+                f"22 serialization::archive 3 0 0 0 0 1 0 0 "
+                f"4 test 1 1 0 0 15 unit_models/a.m 121 "
+                f"1 0 0 1 p {len(t_canon)} {t_canon} {len(t_dup)} {t_dup} 1 s "
+                f"0 0 0 1 0 0 4 None 10 MTW2_Spear 0 "
+                f"1 14 fs_test_shield 0 "
+                f"0 0 16 -0.09 0 0 -0.35 0.8 0.6{pad}"
+            )
+            (root / "data" / "unit_models" / "battle_models.modeldb").write_bytes(mdb.encode("ascii"))
+            aud = audit_mod_textures(root)
+            self.assertEqual(len(aud["orphans"]), 1)
+            self.assertEqual(len(aud["duplicate_groups"]), 1)
+            done = dedup_mod_textures(root)
+            self.assertEqual(done["rewritten_refs"], 1)
+            self.assertFalse((root / "data" / t_dup).exists())
+            self.assertFalse((root / "data" / t_orph).exists())
+            self.assertTrue((root / "data" / t_canon).exists())
+
 
 if __name__ == "__main__":
     unittest.main()
